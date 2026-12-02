@@ -137,6 +137,7 @@ object Driver {
                 "create-catalog-release" -> createCatalogRelease(baseUrl, config)
                 "list-catalog-releases" -> listCatalogReleases(baseUrl, config)
                 "get-catalog-release" -> getCatalogRelease(baseUrl, config)
+                "get-template" -> getTemplate(baseUrl, config)
                 "update-catalog-release" -> updateCatalogRelease(baseUrl, config)
                 "set-catalog-release-theme-settings" -> setCatalogReleaseThemeSettings(baseUrl, config)
                 "preview-catalog-draft-release" -> previewCatalogDraftRelease(baseUrl, config)
@@ -1061,6 +1062,26 @@ object Driver {
     }
 
     /** Reports the release data, with each dependency named as registry/namespace/catalogKey. */
+    /** Reads one template (`getTemplate`), reporting its key and the theme it names. */
+    private fun getTemplate(baseUrl: String, config: ObjectNode) {
+        val template = TemplatesApi(restClient(baseUrl, config)).getTemplate(
+            config["tenantKey"].asText(),
+            config["registry"].asText(),
+            config["namespace"].asText(),
+            config["catalogKey"].asText(),
+            config["release"].asText(),
+            config["templateKey"].asText(),
+        )
+        report(
+            baseUrl,
+            mapOf(
+                "key" to template.key,
+                "themeKey" to (template.theme?.key ?: "null"),
+                "themeCatalogKey" to (template.theme?.catalogKey ?: "null"),
+            ),
+        )
+    }
+
     private fun getCatalogRelease(baseUrl: String, config: ObjectNode) {
         val release = CatalogsApi(restClient(baseUrl, config)).getCatalogRelease(
             config["tenantKey"].asText(),

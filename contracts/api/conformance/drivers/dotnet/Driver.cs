@@ -71,6 +71,7 @@ public static class Driver
                 case "create-catalog-release": CreateCatalogRelease(baseUrl, config); break;
                 case "list-catalog-releases": ListCatalogReleases(baseUrl, config); break;
                 case "get-catalog-release": GetCatalogRelease(baseUrl, config); break;
+                case "get-template": GetTemplate(baseUrl, config); break;
                 case "update-catalog-release": UpdateCatalogRelease(baseUrl, config); break;
                 case "set-catalog-release-theme-settings": SetCatalogReleaseThemeSettings(baseUrl, config); break;
                 case "preview-catalog-draft-release": PreviewCatalogDraftRelease(baseUrl, config); break;
@@ -1071,6 +1072,22 @@ public static class Driver
             ["createdFrom"] = string.Join(",", items.Select(v => Show(v.CreatedFrom))),
             ["behindCounts"] = string.Join(",", items.Select(v => (v.Behind ?? new List<BehindReleaseDto>()).Count)),
             ["contentHashes"] = string.Join(",", items.Select(v => Show(v.ContentHash))),
+        });
+    }
+
+    /// <summary>Reads one template (getTemplate), reporting its key and the theme it names.</summary>
+    private static void GetTemplate(string baseUrl, JsonElement config)
+    {
+        var (http, apiBase) = Client(baseUrl, config);
+        var template = new TemplatesApi(http, apiBase).GetTemplate(
+            Str(config, "tenantKey"), Str(config, "registry"), Str(config, "namespace"), Str(config, "catalogKey"),
+            Str(config, "release"), Str(config, "templateKey"));
+
+        Report(baseUrl, new Dictionary<string, object>
+        {
+            ["key"] = Show(template.Key),
+            ["themeKey"] = Show(template.Theme?.Key),
+            ["themeCatalogKey"] = Show(template.Theme?.CatalogKey),
         });
     }
 

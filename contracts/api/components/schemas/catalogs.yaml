@@ -838,9 +838,8 @@ CatalogReleaseDto:
       $ref: '#/CatalogThemeReference'
       description: |
         The release's default theme. A render uses the variant's own theme when its
-        template model overrides it (`themeRef`), else the theme its template names (part of the
-        template's catalog content, `themeKey` in the archive; this API does not expose it), else
-        this one. It is part of the release's content, as
+        template model overrides it (`themeRef`), else the theme its template names
+        (`TemplateDto.theme`, part of the template's catalog content), else this one. It is part of the release's content, as
         `catalog.defaultTheme` in its catalog archive, so once released it renders with exactly
         this theme. Absent when the release has none: such a template renders with the rendering
         defaults alone. No render reads a tenant-wide default theme.

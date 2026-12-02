@@ -185,6 +185,7 @@ public final class Driver {
                 case "create-catalog-release" -> createCatalogRelease(baseUrl, config);
                 case "list-catalog-releases" -> listCatalogReleases(baseUrl, config);
                 case "get-catalog-release" -> getCatalogRelease(baseUrl, config);
+                case "get-template" -> getTemplate(baseUrl, config);
                 case "update-catalog-release" -> updateCatalogRelease(baseUrl, config);
                 case "set-catalog-release-theme-settings" -> setCatalogReleaseThemeSettings(baseUrl, config);
                 case "preview-catalog-draft-release" -> previewCatalogDraftRelease(baseUrl, config);
@@ -1127,6 +1128,26 @@ public final class Driver {
                         "createdFrom", joined(releases, release -> String.valueOf(release.getCreatedFrom())),
                         "behindCounts", joined(releases, release -> String.valueOf(behind(release).size())),
                         "contentHashes", joined(releases, CatalogReleaseDto::getContentHash)));
+    }
+
+    /** Reads one template ({@code getTemplate}), reporting its key and the theme it names. */
+    private static void getTemplate(String baseUrl, JsonObject config) {
+        TemplateDto template = clients(baseUrl, config)
+                .api(TemplatesApi.class)
+                .getTemplate(
+                        config.getString("tenantKey"),
+                        config.getString("registry"),
+                        config.getString("namespace"),
+                        config.getString("catalogKey"),
+                        config.getString("release"),
+                        config.getString("templateKey"));
+        CatalogThemeReference theme = template.getTheme();
+        report(
+                baseUrl,
+                Map.of(
+                        "key", String.valueOf(template.getKey()),
+                        "themeKey", theme == null ? "null" : String.valueOf(theme.getKey()),
+                        "themeCatalogKey", theme == null ? "null" : String.valueOf(theme.getCatalogKey())));
     }
 
     private static void getCatalogRelease(String baseUrl, JsonObject config) {

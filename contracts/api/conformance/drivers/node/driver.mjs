@@ -66,6 +66,7 @@ const ACTIONS = {
   'create-catalog-release': createCatalogRelease,
   'list-catalog-releases': listCatalogReleases,
   'get-catalog-release': getCatalogRelease,
+  'get-template': getTemplate,
   'update-catalog-release': updateCatalogRelease,
   'set-catalog-release-theme-settings': setCatalogReleaseThemeSettings,
   'preview-catalog-draft-release': previewCatalogDraftRelease,
@@ -728,6 +729,23 @@ async function listCatalogReleases(baseUrl, config) {
 }
 
 /** Reads one release, with the releases it renders with and the environments that serve it. */
+/** Reads one template (`getTemplate`), reporting its key and the theme it names. */
+async function getTemplate(baseUrl, config) {
+  const template = await new TemplatesApi(client(baseUrl, config)).getTemplate({
+    tenantKey: config.tenantKey,
+    registry: config.registry,
+    namespace: config.namespace,
+    catalogKey: config.catalogKey,
+    release: config.release,
+    templateKey: config.templateKey,
+  })
+  await report(baseUrl, {
+    key: show(template.key),
+    themeKey: show(template.theme?.key),
+    themeCatalogKey: show(template.theme?.catalogKey),
+  })
+}
+
 async function getCatalogRelease(baseUrl, config) {
   const release = await new CatalogsApi(client(baseUrl, config)).getCatalogRelease({
     tenantKey: config.tenantKey,
