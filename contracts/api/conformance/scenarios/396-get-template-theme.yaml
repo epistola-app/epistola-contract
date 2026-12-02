@@ -1,0 +1,49 @@
+# SPDX-FileCopyrightText: Epistola Nederland B.V.
+#
+# SPDX-License-Identifier: EUPL-1.2
+
+id: get-template-theme
+title: A template's own default theme is read, also from another catalog
+why: >
+  A template may name a default theme of its own (its Default theme setting), from the catalog itself
+  or from a catalog its release declares as a dependency, which a render uses before the release's
+  default theme. `TemplateDto.theme` carries it as a theme reference: the theme's key, and the alias
+  of the catalog holding it when that is another catalog. A client reads both, so a caller can tell
+  which theme a template renders with without unpacking the catalog archive.
+
+action:
+  name: get-template
+  config:
+    nodeId: conformance-node-1
+    tenantKey: acme-corp
+    registry: exchange.epistola.app
+    namespace: acme-corp
+    catalogKey: letters
+    release: 1.2.0
+    templateKey: offer
+
+script:
+  - status: 200
+    contentType: application/vnd.epistola.v2+json
+    body:
+      key: offer
+      tenantKey: acme-corp
+      name: Offer
+      description: null
+      dataModel: {}
+      theme:
+        key: styling
+        catalogKey: house-style
+      variants: []
+      createdAt: "2026-10-20T09:00:00Z"
+      lastModified: "2026-10-21T12:00:00Z"
+
+expect:
+  requestCount: 1
+  requests:
+    - method: GET
+      path: /api/tenants/acme-corp/catalogs/exchange.epistola.app/acme-corp/letters/releases/1.2.0/templates/offer
+  report:
+    key: offer
+    themeKey: styling
+    themeCatalogKey: house-style

@@ -138,6 +138,15 @@ TemplateDto:
       format: date-time
       description: Timestamp when the template was last modified
       example: "2026-01-22T16:45:00Z"
+    theme:
+      $ref: './catalogs.yaml#/CatalogThemeReference'
+      description: |
+        The template's own default theme, as its Default theme setting names it: a theme in the
+        catalog itself, or in a catalog the release declares as a dependency, named by the
+        declaration's alias. A render uses the variant's own theme when its template model overrides
+        it (`themeRef`), else this one, else the release's `defaultTheme`. It is part of the template's
+        catalog content (`themeKey` and `themeCatalogKey` in the archive). Absent when the template
+        names none. A server that does not expose it yet leaves it out.
   example:
     key: invoice
     tenantKey: acme-corp

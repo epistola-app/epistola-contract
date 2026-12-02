@@ -1,0 +1,43 @@
+# SPDX-FileCopyrightText: Epistola Nederland B.V.
+#
+# SPDX-License-Identifier: EUPL-1.2
+
+id: get-template-without-theme
+title: A template that names no theme, or a server that does not say, reads as no theme
+why: >
+  `TemplateDto.theme` is absent when the template names no default theme of its own, and a server
+  that does not expose it yet leaves it out. A client must read both as "no theme" rather than fail,
+  and a theme from the template's own catalog has no catalog alias.
+
+action:
+  name: get-template
+  config:
+    nodeId: conformance-node-1
+    tenantKey: acme-corp
+    registry: exchange.epistola.app
+    namespace: acme-corp
+    catalogKey: letters
+    release: 1.2.0
+    templateKey: invoice
+
+script:
+  - status: 200
+    contentType: application/vnd.epistola.v2+json
+    body:
+      key: invoice
+      tenantKey: acme-corp
+      name: Invoice
+      dataModel: {}
+      variants: []
+      createdAt: "2026-10-20T09:00:00Z"
+      lastModified: "2026-10-21T12:00:00Z"
+
+expect:
+  requestCount: 1
+  requests:
+    - method: GET
+      path: /api/tenants/acme-corp/catalogs/exchange.epistola.app/acme-corp/letters/releases/1.2.0/templates/invoice
+  report:
+    key: invoice
+    themeKey: "null"
+    themeCatalogKey: "null"
