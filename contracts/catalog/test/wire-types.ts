@@ -4,6 +4,7 @@
 
 import type {
   DataExampleEntry,
+  DataTypeResource,
   ImageResource,
   AttributeAssignment,
   CatalogDependency,
@@ -42,7 +43,7 @@ import {
 } from '../ts/index.js'
 
 const manifest: CatalogManifest = {
-  schemaVersion: 8,
+  schemaVersion: 9,
   catalog: {
     registry: 'exchange.epistola.app',
     namespace: 'epistola',
@@ -145,7 +146,7 @@ const asset: ImageResource = {
   contentHash: '0000000000000000000000000000000000000000000000000000000000000000',
 }
 
-const detail: ResourceDetail = { schemaVersion: 8, resource: asset }
+const detail: ResourceDetail = { schemaVersion: 9, resource: asset }
 const acceptsTemplate = (resource: TemplateResource): TemplateResource => resource
 const pdfaEnabled: TemplateResource['pdfaEnabled'] = false
 
@@ -256,3 +257,19 @@ void unthemedCatalog
 void defaultThemeOf
 void presetKeysOf
 void presetRules
+
+// A data type (wire v9): any root type, examples of any JSON value, one of them taken from another.
+const address: DataTypeResource = {
+  type: 'dataType',
+  key: 'address',
+  name: 'Address',
+  schema: { type: 'object', properties: { city: { type: 'string' }, country: { $ref: 'epistola:dataType/geo/country' } } },
+  dataExamples: [
+    { key: 'utrecht', name: 'Utrecht', data: { city: 'Utrecht' } },
+    { key: 'again', name: 'Again', data: { $example: 'epistola:dataType/address#utrecht' } },
+  ],
+}
+const currency: DataTypeResource = { type: 'dataType', key: 'currency', name: 'Currency', schema: { enum: ['EUR'] }, dataExamples: [{ key: 'euro', name: 'Euro', data: 'EUR' }] }
+const dataTypeDetail: ResourceDetail = { schemaVersion: 9, resource: address }
+void currency
+void dataTypeDetail

@@ -27,6 +27,8 @@ const schemaNames = [
   'resource-detail-v7.schema.json',
   'catalog-manifest-v8.schema.json',
   'resource-detail-v8.schema.json',
+  'catalog-manifest-v9.schema.json',
+  'resource-detail-v9.schema.json',
   'catalog-manifest.schema.json',
   'resource-detail.schema.json',
 ];
@@ -52,10 +54,14 @@ const cases = [
   ['resource-detail-v8.schema.json', 'fixtures/v1/migrations/v7-to-v8/stencil-expected.json'],
   ['resource-detail-v7.schema.json', 'fixtures/v1/migrations/v7-to-v8/template-input.json'],
   ['resource-detail-v8.schema.json', 'fixtures/v1/migrations/v7-to-v8/template-expected.json'],
-  ['catalog-manifest.schema.json', 'fixtures/v1/wire-v8/catalog.json'],
-  ['resource-detail.schema.json', 'fixtures/v1/wire-v8/resources/theme/default.json'],
+  ['catalog-manifest-v9.schema.json', 'fixtures/v1/wire-v9/catalog.json'],
+  ['resource-detail-v9.schema.json', 'fixtures/v1/wire-v9/resources/theme/default.json'],
+  ['catalog-manifest.schema.json', 'fixtures/v1/wire-v9/catalog.json'],
+  ['resource-detail.schema.json', 'fixtures/v1/wire-v9/resources/theme/default.json'],
   ['resource-detail-v8.schema.json', 'fixtures/v1/wire-v8/resources/template/letter.json'],
-  ['resource-detail.schema.json', 'fixtures/v1/wire-v8/resources/template/letter.json'],
+  ['resource-detail-v9.schema.json', 'fixtures/v1/wire-v9/resources/template/letter.json'],
+  ['resource-detail.schema.json', 'fixtures/v1/wire-v9/resources/template/letter.json'],
+  ['resource-detail-v9.schema.json', 'fixtures/v1/data-types/address-detail.json'],
   ['catalog-manifest.schema.json', 'fixtures/v1/conformance/catalog/valid-minimal/catalog.json'],
   ['resource-detail.schema.json', 'fixtures/v1/conformance/catalog/valid-minimal/resources/theme/default.json'],
   ['resource-detail.schema.json', 'fixtures/v1/conformance/catalog/missing-resource-reference/resources/attribute/locale.json'],
@@ -316,7 +322,7 @@ const v7Stencil = await readJson('fixtures/v1/migrations/v7-to-v8/stencil-input.
 assert.equal(validateV8Detail({ ...v7Stencil, schemaVersion: 8 }), false, 'v8 accepted a stencil with its v7 version');
 
 const attribute = await readJson('fixtures/v1/conformance/catalog/missing-resource-reference/resources/attribute/locale.json');
-const withBinding = (binding) => ({ ...attribute, resource: { ...attribute.resource, codeListBinding: { key: 'countries', ...binding } } });
+const withBinding = (binding) => ({ ...attribute, schemaVersion: 8, resource: { ...attribute.resource, codeListBinding: { key: 'countries', ...binding } } });
 for (const binding of [
   {},
   { catalogKey: 'shared' },

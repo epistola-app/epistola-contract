@@ -87,7 +87,11 @@ export type {
   QualityBinding,
   QualityProfileRef,
   QualityRuleOverride,
+  DataTypeResource,
+  DataTypeExampleEntry,
 } from '../generated/resource-detail.js'
+
+export * from './data-types.js'
 
 /** A quality rule's severities (wire v8, contract ADR 0010). */
 export const QUALITY_SEVERITIES = ['info', 'warning', 'error'] as const

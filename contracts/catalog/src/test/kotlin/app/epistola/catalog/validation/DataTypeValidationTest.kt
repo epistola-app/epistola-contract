@@ -9,6 +9,9 @@ import app.epistola.catalog.archive.CatalogArchive
 import app.epistola.catalog.archive.CatalogArchiveReader
 import app.epistola.catalog.archive.CatalogArchiveWriter
 import app.epistola.catalog.canonical.CatalogCanonicalizer
+import app.epistola.catalog.migration.CatalogMigrationCodes
+import app.epistola.catalog.migration.CatalogMigrationContext
+import app.epistola.catalog.migration.CatalogSchemaMigrator
 import app.epistola.catalog.migration.CatalogWireSchema.CURRENT_VERSION
 import app.epistola.catalog.protocol.CatalogDependency
 import app.epistola.catalog.protocol.CatalogInfo
@@ -53,7 +56,7 @@ class DataTypeValidationTest {
             dataModel = mapOf("type" to "object", "properties" to mapOf("billing" to mapOf("\$ref" to "epistola:dataType/address", "description" to "Where it goes"))),
             examples = listOf(DataExampleEntry("Standard", mapOf("billing" to mapOf("\$example" to "epistola:dataType/address#utrecht")), key = "standard")),
         )
-        val bytes = ByteArrayOutputStream().also { CatalogArchiveWriter.write(archive(address, invoice), it) }.toByteArray()
+        val bytes = archiveBytes(address, invoice)
 
         val report = CatalogValidator.validate(ByteArrayInputStream(bytes))
 
@@ -63,6 +66,19 @@ class DataTypeValidationTest {
         assertEquals(CURRENT_VERSION, archive.manifest.schemaVersion)
         assertEquals(address, archive.resourceDetails.getValue("dataType/address").resource)
         assertEquals(invoice, archive.resourceDetails.getValue("template/invoice").resource, "references, in schemas and in examples, are stored as written")
+    }
+
+    @Test
+    fun `a data type's detail binds through the published v9 schema, and an unknown member is refused`() {
+        val bytes = requireNotNull(javaClass.getResourceAsStream("/META-INF/epistola-catalog/fixtures/v1/data-types/address-detail.json")).use { it.readAllBytes() }
+        val context = CatalogMigrationContext(CURRENT_VERSION, CatalogArchiveReader.read(ByteArrayInputStream(archiveBytes(address))).archive!!.manifest)
+        val bound = CatalogSchemaMigrator.migrateResourceDetail("dataType", ByteArrayInputStream(bytes), context, "resources/dataType/address.json")
+        val resource = assertNotNull(bound.value, bound.findings.toString()).resource as DataTypeResource
+        assertEquals("utrecht", resource.dataExamples!!.first().key)
+
+        val misspelled = String(bytes).replace("\"dataExamples\"", "\"examples\"").toByteArray()
+        val refused = CatalogSchemaMigrator.migrateResourceDetail("dataType", ByteArrayInputStream(misspelled), context, "resources/dataType/address.json")
+        assertEquals(listOf(CatalogMigrationCodes.SCHEMA_UNKNOWN to "resources/dataType/address.json.resource.examples"), refused.findings.map { it.code to it.path })
     }
 
     @Test
@@ -239,6 +255,8 @@ class DataTypeValidationTest {
         val fingerprint = CatalogCanonicalizer.currentQualifiedFingerprint(CatalogArchive(manifest, details, paths, content)).toString()
         return CatalogArchive(manifest.copy(release = manifest.release.copy(fingerprint = fingerprint)), details, paths, content)
     }
+
+    private fun archiveBytes(vararg resources: app.epistola.catalog.protocol.CatalogResource): ByteArray = ByteArrayOutputStream().also { CatalogArchiveWriter.write(archive(*resources), it) }.toByteArray()
 
     private fun List<CatalogValidationFinding>.codesAndPaths() = map { it.code to it.path }
 

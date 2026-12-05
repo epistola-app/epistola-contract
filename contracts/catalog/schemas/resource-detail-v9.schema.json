@@ -1088,7 +1088,27 @@
           "type": "string"
         },
         "data": {
-          "description": "Any JSON value."
+          "description": "Any JSON value.",
+          "anyOf": [
+            {
+              "type": "object"
+            },
+            {
+              "type": "array"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
