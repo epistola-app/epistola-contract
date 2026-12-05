@@ -378,11 +378,14 @@ nothing, and references v8's frozen template document schemas unchanged.
   reading part of it, as the compatibility rules expect: an old consumer is not expected to read
   a newer wire version, and an installation that receives one upgrades.
 
-Writing v8 for releases without data types was considered and rejected. It would let a 2.2
-installation keep exchanging releases with 2.0 and 2.1 ones, but every later wire change would
-have to say which version it needs, and the writer would have to find the lowest one a release
-fits. The schemas cannot decide that alone: a v8 consumer refuses a component type it does not
-know, which v8's schemas accept as a free string.
+A producer always writes v9, data types or not. So while two installations run different
+versions, the newer one's releases do not install on the older one at all: promoting a release
+from acceptance to production stops until production is upgraded too, and so does publishing to an
+Exchange built on an older contract. The installation that receives releases is upgraded first.
+Writing v8 where it suffices would avoid that, but every later wire change would then have to say
+which version it needs, and the writer would have to find the lowest one a release fits. The
+schemas cannot decide that alone: a v8 consumer refuses a component type it does not know, which
+v8's schemas accept as a free string.
 
 One rule does tighten existing content: a reference outside part 3, such as a `dataModel` that
 refers to a schema on the web. Such a contract does not work today either. The catalog validator
@@ -421,8 +424,9 @@ of the catalog that holds it.
   must carry as the one exception. Every client, its README, and a conformance driver action and
   scenario for each new operation, including one that checks the media type. All of it is
   additive, so contract 2.2 is a minor release.
-- **Deleting a data type** that is still referenced is allowed in a draft. It blocks the release
-  (part 6), as deleting a used stencil does.
+- **A reference to a data type that is not there** blocks the release (part 6), as a reference to
+  a missing stencil does. Whether a producer lets an author delete a data type that is still used
+  is its own choice: Epistola Suite refuses it, as it refuses deleting anything in use.
 - **A change to a data type reaches every template that includes it**: at once in its own
   catalog, and in another catalog when that catalog moves its pin (part 4). The release's change
   list, and the planned release preview (ADR 0006), name those templates.
@@ -445,8 +449,8 @@ of the catalog that holds it.
   permission) instead of `schema`, after weighing the name from an author's and a developer's
   side (Options, "What the resource is called").
 - Wire v8 has shipped in contract 2.0, so data types arrive in wire v9 with a contract minor
-  (part 9). The earlier text changed v8 in place. Writing v8 for releases without data types was
-  weighed and rejected.
+  (part 9). The earlier text changed v8 in place. Releases without data types are written at v9
+  too: a producer always writes the current wire version (part 9).
 - A built-in schema is matched by its exact id, and every other URL is refused when a schema is
   saved as well as when it is released (part 3).
 - A contract holds a reference, never a copy: when a data type's change reaches it, in its own
