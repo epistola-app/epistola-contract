@@ -303,6 +303,19 @@ parameter subset on the **resolved** schema in both:
 - **As one parameter:** a data type that is a primitive or an array of primitives (`currency` as a
   string enum, `iban` as a pattern).
 
+The parameter subset keeps its shape, an object of primitives and arrays of primitives, but widens
+within it, because a data type is written for contracts, which use more than the subset did:
+
+- a type may allow null (`"type": ["string", "null"]`);
+- any string format is accepted, not only `date` and `date-time`;
+- value rules (`enum`, `const`, `pattern`, `minLength`, `maxLength`, `minimum`, `maximum` and the
+  like) are allowed. Rendering does not enforce them on a parameter's value: the template's data is
+  validated by the template's contract, and a parameter must not fail a document its template
+  accepted.
+
+A data type used at the root must have property names that follow the parameter name rule and use
+no reserved name; a finding names the data type and the property.
+
 An object as one parameter (`"address": { "$ref": "epistola:dataType/address" }` inside a
 stencil's parameters) stays outside the subset. How a template binds an object to a parameter, and
 how an editor shows it, is a separate decision. Once it is allowed, object data types work as
@@ -408,9 +421,9 @@ of the catalog that holds it.
   fixtures. The dialect rule of part 2 applies to `dataModel` and `parameterSchema`.
 - **Catalog validation:** reference parsing and resolution (part 3 and 4), the checks of part 6
   with new codes for an unknown data type, a fragment, an external reference and a cycle, the
-  external reference refused when a schema is saved (part 3), the
-  parameter subset on resolved schemas at the root and per parameter (part 7), `withDefaults`
-  reading the field view, and data type compatibility.
+  external reference refused when a schema is saved (part 3), the parameter subset, widened, on
+  resolved schemas at the root and per parameter (part 7), `withDefaults` reading the field view,
+  and data type compatibility.
 - **Shared reading of a contract:** resolution, bundling (part 8) and the field view (part 3b) live
   in the catalog module, exported to Kotlin and TypeScript with parity tests, so Suite, Exchange
   and the editor resolve and read a contract the same way. The module also exports the built-in
@@ -463,7 +476,8 @@ of the catalog that holds it.
   catalog module provides one field view of a contract (part 3b). A `#…` reference inside a data
   type is rewritten when bundling (part 8).
 - A stencil's `parameterSchema` may refer to a data type at its root, making its properties the
-  stencil's parameters (part 7).
+  stencil's parameters, and the parameter subset widens within its shape: null in a type, any
+  string format, value rules (part 7).
 - Compatibility judges a data type itself as well as the resolved contracts that include it,
   because another catalog may include a data type its own catalog does not use (part 6).
 - A reference resolves in a draft as it does in a release (part 4).
