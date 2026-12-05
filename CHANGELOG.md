@@ -9,6 +9,24 @@ libraries.
 
 ## [Unreleased]
 
+### Added
+
+- **Catalog wire v9: data types** (contract ADR 0009). A `dataType` resource holds one reusable JSON
+  Schema that data contracts, stencil parameter schemas and other data types include with
+  `$ref: epistola:dataType/{key}`, or `epistola:dataType/{alias}/{key}` for another catalog. An
+  example can take a value from a data type's example with `{ "$example": "…#{exampleKey}" }`. The
+  catalog module (Kotlin and npm) checks references, bundles a contract into one self-contained
+  schema, reads its fields (the field view) and resolves examples, held to shared fixtures. The
+  v8 to v9 migration only moves the version; an older consumer refuses a v9 archive as a whole.
+- The stencil parameter subset widens within its shape: a type may allow null, any string format
+  is accepted, and value rules are kept.
+
+### Changed
+
+- A `$ref` that is not a data type, a built-in schema id or a local pointer is refused from wire v9
+  (`CATALOG_SCHEMA_REFERENCE_EXTERNAL`), and reported as a warning in content written before it.
+  Such a reference never worked: it was not fetched, and validating against it threw.
+
 ### Docs
 
 - ADR 0009 revised (still proposed): shared schemas are now **data types** (`dataType`,
