@@ -18,6 +18,9 @@ libraries.
   catalog module (Kotlin and npm) checks references, bundles a contract into one self-contained
   schema, reads its fields (the field view) and resolves examples, held to shared fixtures. The
   v8 to v9 migration only moves the version; an older consumer refuses a v9 archive as a whole.
+- `ResourceValidationContext.dataTypeScope`: a consumer that stores catalogs gives the validator the
+  scope data type references resolve in, so references into another catalog, and the examples taken
+  from its data types, are followed and judged instead of left unavailable.
 - The stencil parameter subset widens within its shape: a type may allow null, any string format
   is accepted, and value rules are kept.
 

@@ -404,6 +404,13 @@ data class ResourceValidationContext(
      * ([CatalogArchivePaths]), where earlier versions required a `./` path without `..` segments.
      */
     val sourceSchemaVersion: Int = CatalogWireSchema.CURRENT_VERSION,
+    /**
+     * Where data type references resolve, when the caller can follow them further than the archive:
+     * a consumer that stores catalogs gives the version's own data types and the releases its
+     * declarations pin (contract ADR 0009 part 4). Null: the archive's own data types, and a
+     * reference into another catalog unavailable, so it is not followed.
+     */
+    val dataTypeScope: DataTypeScope? = null,
 )
 
 /**
@@ -704,7 +711,7 @@ object ResourceValidator {
      * catalog's content, which the validator does not have; an aliased data type is checked for
      * presence through the consumer's resolver instead, and is not followed.
      */
-    private fun ResourceValidationContext.dataTypeScope(): DataTypeScope = DataTypeScope.of(
+    private fun ResourceValidationContext.dataTypeScope(): DataTypeScope = dataTypeScope ?: DataTypeScope.of(
         DataTypeCatalog(registry = null, namespace = null, key = catalogKey),
         resources.values.filterIsInstance<DataTypeResource>().associateBy { it.key },
     ) { alias -> if (catalogDependencies?.any { it.alias == alias } == false) DataTypeDependency.Undeclared else DataTypeDependency.Unavailable }

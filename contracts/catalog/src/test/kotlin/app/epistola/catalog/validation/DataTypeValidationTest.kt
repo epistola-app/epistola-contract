@@ -26,6 +26,9 @@ import app.epistola.catalog.protocol.ResourceDetail
 import app.epistola.catalog.protocol.ResourceEntry
 import app.epistola.catalog.protocol.StencilResource
 import app.epistola.catalog.protocol.TemplateResource
+import app.epistola.catalog.schema.DataTypeCatalog
+import app.epistola.catalog.schema.DataTypeDependency
+import app.epistola.catalog.schema.DataTypeScope
 import app.epistola.catalog.schema.SchemaFindingCodes
 import app.epistola.template.model.Node
 import app.epistola.template.model.Slot
@@ -215,6 +218,29 @@ class DataTypeValidationTest {
         val path = "resources/template/invoice.json.resource.dataModel#/properties"
         assertEquals(listOf(CatalogValidationCodes.DEPENDENCY_CATALOG_UNDECLARED to "$path/b/\$ref"), resolved.codesAndPaths())
         assertTrue(CatalogValidationCodes.RESOURCE_REFERENCE_MISSING to "$path/a/\$ref" in missing.codesAndPaths(), missing.toString())
+    }
+
+    @Test
+    fun `a consumer's own data type scope is followed into another catalog, its examples too`() {
+        val invoice = template(
+            dataModel = mapOf("type" to "object", "properties" to mapOf("billing" to mapOf("\$ref" to "epistola:dataType/common/address", "required" to listOf("postalCode")))),
+            examples = listOf(DataExampleEntry("Standard", mapOf("billing" to mapOf("\$example" to "epistola:dataType/common/address#utrecht")), key = "standard")),
+        )
+        val common = DataTypeScope.of(DataTypeCatalog(REGISTRY, NAMESPACE, "common", "1.0.0"), mapOf("address" to address))
+        val own = DataTypeScope.of(DataTypeCatalog(REGISTRY, NAMESPACE, "letters"), emptyMap()) { alias ->
+            if (alias == "common") DataTypeDependency.Declared(common) else DataTypeDependency.Undeclared
+        }
+        val dependencies = listOf(CatalogDependency(REGISTRY, NAMESPACE, "common", "1.0.0", "v6:" + "0".repeat(64), alias = "common"))
+        fun findings(scope: DataTypeScope?) = ResourceValidator.validate(
+            ResourceDetail(CURRENT_VERSION, invoice),
+            ResourceValidationContext("letters", mapOf("template/invoice" to invoice), emptySet(), { ResourceResolution.PRESENT }, catalogDependencies = dependencies, dataTypeScope = scope),
+            "resources/template/invoice.json",
+        ).findings
+
+        // Followed, the example taken from the other catalog's data type lacks what the contract adds.
+        assertEquals(listOf(CatalogValidationCodes.TEMPLATE_DATA_EXAMPLE_INVALID to "resources/template/invoice.json.resource.dataExamples[0].data"), findings(own).codesAndPaths())
+        // Not followed (the archive alone), nothing is judged that cannot be.
+        assertEquals(emptyList(), findings(null).codesAndPaths())
     }
 
     private fun template(
