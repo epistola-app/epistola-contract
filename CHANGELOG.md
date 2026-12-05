@@ -9,6 +9,15 @@ libraries.
 
 ## [Unreleased]
 
+### Docs
+
+- ADR 0009 revised (still proposed): shared schemas are now **data types** (`dataType`,
+  `epistola:dataType/{key}`), arriving in wire v9 with a contract minor while content without them
+  stays at v8; a data type's examples hold any JSON value; any keyword may stand beside a
+  reference, read through one field view the catalog module provides; a stencil's parameters may
+  come from a data type at the root of `parameterSchema`; compatibility judges a data type itself
+  as well as the contracts that include it.
+
 ## [2.1.1] - 2026-11-20
 
 ### Changed

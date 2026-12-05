@@ -1,0 +1,435 @@
+# ADR 0009: Data types, included in data contracts by reference
+
+- **Status:** Proposed; revised 2026-12-05 (see "Revisions")
+- **Date:** 2026-10-29
+- **Scope:** portable catalog contract (`contracts/catalog`, wire v9: a new resource type,
+  references inside JSON Schema, validation) and API contract (`contracts/api`), contract 2.2
+- **Related:** [ADR 0002](0002-intermediate-releases.md) (drafts, releases, what counts as
+  breaking), [ADR 0003](0003-catalog-identity-and-distribution.md) (catalog dependencies and
+  aliases), [ADR 0006](0006-stencil-instances-by-reference.md) (stencils by reference, lexical
+  scope)
+
+## Context
+
+Every template has its own data contract (`TemplateResource.dataModel`, a JSON Schema), and every
+stencil its own parameter schema (`StencilResource.parameterSchema`). Templates of one catalog
+mostly describe the same things: a customer, an address, an amount with a currency. Each template
+writes them out again, so they drift apart, and a correction has to be made in every template.
+Authors asked for two things: to define a structure once and include it in a template's
+contract, and to use such a structure for a stencil's parameters instead of defining them by hand.
+
+What already exists:
+
+- A template's data contract is its `dataModel`. Contract 2.0 removed the API's unused `schema`
+  member from the template DTOs, so there is one contract per template.
+- `dataModel` is free-form JSON. The catalog validator checks that it is a valid schema, using
+  JSON Schema 2020-12 as its default dialect (`PortableJsonSchema`), and checks the template's data
+  examples against it. The contract itself does not name the dialect.
+- The validator preloads two built-in schemas by `$id`
+  (`https://epistola.app/schemas/richtext-inline-v1.json`, `…/richtext-block-v1.json`), and a
+  `dataModel` can `$ref` them. An editor already offers them as field types beside text, number
+  and date. A `$ref` to anything else is not described by the contract.
+- A stencil's `parameterSchema` is a restricted subset (`ParameterSchemaValidator`): an object
+  whose properties are primitives (`string`, `number`, `integer`, `boolean`) or arrays of
+  primitives, with string formats `date` and `date-time`.
+- ADR 0006 settled how a reusable resource is used: by reference, resolved in the same release or
+  the dependency's pinned release, with breaks found when releasing.
+- Contract 2.0 shipped wire v8 as a stable wire version. A new resource type is something a v8
+  consumer cannot read whole (`CatalogDependencyRef.type` is a closed enum, and a v8 consumer
+  refuses an unknown resource), so it needs a new wire version (`catalog-compatibility.md`, "What
+  needs a new wire version").
+
+Every template must keep a data contract of its own: it is what the template promises its callers,
+and it is reviewed, marked ready and released with the template. Reuse must therefore not replace
+the template's contract. It has to work as an inclusion inside it.
+
+## Options
+
+### How a contract includes a shared part
+
+- **A. Copy on insert.** The editor offers shared snippets and copies them into the contract.
+  Nothing is linked, so this removes the typing but not the drift.
+- **B. An Epistola keyword** (`x-epistola-include: "address"`), expanded before validating. Every
+  JSON Schema tool would see an unknown keyword and ignore it, so the schema would only mean what
+  it says after Epistola has expanded it.
+- **C. Standard `$ref` to a catalog resource.** The shared part is a resource of its own. A
+  contract refers to it with `$ref` and a URI that names the resource. Any 2020-12 validator
+  resolves it once the referenced schemas are preloaded by `$id`, the same way the richtext
+  schemas already are.
+
+### What the resource is called
+
+- **`schema`.** Exact for a developer: the resource is a JSON Schema. But the word already means
+  `$schema`, the wire version (`schemaVersion`), every `schema:` in the OpenAPI document, the
+  JSON Schemas an authoring client reads, and, in editors, a template's own contract. It needs a
+  sentence of its own to say that a shared schema is not a data contract.
+- **`dataContract`.** The authors' own word. It blurs the line this ADR draws: a template's
+  contract is a promise to its callers, and a shared part promises nothing.
+- **`dataType`.** What an author meets: a field's type, chosen beside text, number, date and rich
+  text. What a developer gets: a type, which a code generator makes of each `$defs` entry of the
+  bundled contract. It clashes with JSON Schema's `type` keyword, which only a developer reads, in
+  a context that tells them apart.
+
+### What may stand beside a reference
+
+JSON Schema 2020-12 lets a `$ref` carry sibling keywords, which apply together with the schema it
+refers to.
+
+- **A. Any keyword**, as JSON Schema allows: a contract can describe a use
+  (`description`), give it a default, and narrow it (`required` inside the referenced type).
+- **B. Annotations only** (`title`, `description`, `default`, `deprecated`, `examples`). Simpler
+  to read, but it refuses standard JSON Schema with a rule and a finding code of its own, which
+  allowing narrowing later would have to take back.
+- **C. Nothing.** A contract could not even say what a field of a data type means in it.
+
+### What the API returns
+
+- **Stored.** The contract as written, references included.
+- **Dereferenced.** Every reference replaced by the schema it points to. Self-contained, but
+  impossible for recursive types, larger with every use, and it loses the shared names: a code
+  generator makes `CustomerAddress` and `BillingAddress` where there was one `Address`.
+- **Bundled.** The referenced schemas embedded once in `$defs`, and every reference rewritten to
+  point there. Self-contained, each schema included once, names kept.
+- **A switch** (`?resolved=true`) on the existing responses, choosing between stored and resolved.
+
+## Decision
+
+### 1. A data type is a catalog resource (option C)
+
+A new resource type, **`dataType`**, holds one reusable JSON Schema: `address`, `party`, `money`,
+`currency`. In wire v9, `DataTypeResource` is
+`{ type: "dataType", key, name, description, tags, metadata, schema, dataExamples }`. `key`
+follows the one resource key rule. `schema` is a JSON Schema object without `$id`; the identity
+comes from where the data type sits (part 3). Its root may be any type: an object (`address`), a
+primitive with rules (`currency` as an enum of codes, `iban` as a pattern) or an array.
+
+`dataExamples` is optional. Its entries (`DataTypeExampleEntry`) have a template example's key and
+name rules, but `data` is any JSON value, because a data type's root need not be an object. Each
+example is validated against the resolved data type when the data type is checked, and an invalid
+one blocks the release. An example catches a mistake before any template includes the data type,
+and gives an editor sample data. A template does not inherit the examples of the data types it
+includes; its own examples stay its own.
+
+A data type is content like any other resource. It is fingerprinted, edited in drafts, marked
+ready, and released with its catalog. It has no version of its own (ADR 0002).
+
+A data type is not a data contract. It promises nothing to a template's callers until a contract
+includes it. The API, the editor and this contract call it a *data type*, and keep *data contract*
+for a template's.
+
+### 2. Every schema is JSON Schema 2020-12
+
+A data type, and every `dataModel` or `parameterSchema` that includes one, is JSON Schema 2020-12.
+That is the dialect the validator already uses by default; the contract now says so. A `$schema`
+naming another dialect there is refused. A contract without `epistola:` references keeps the
+dialect it declares, so existing contracts are not tightened by this rule. 2020-12 matters here
+for two reasons:
+
+- `$ref` may have sibling keywords (part 3b). In draft-07 they would be ignored.
+- `unevaluatedProperties: false` closes an object composed with `allOf`. `additionalProperties:
+  false` cannot do that, because it only sees the properties declared next to it.
+
+### 3. A reference is `$ref` with an `epistola:` URI
+
+| `$ref` | Refers to |
+| --- | --- |
+| `epistola:dataType/{key}` | the data type `key` in the catalog of the document the reference is written in |
+| `epistola:dataType/{alias}/{key}` | the data type `key` in the catalog that the declaration `alias` names (ADR 0003) |
+| `https://epistola.app/schemas/…` | a built-in schema in the contract's set (part 3a) |
+| `#…` | a location in the same schema, such as its own `$defs` |
+
+Nothing else is allowed. An `epistola:` URI is never fetched, and neither is anything else: a
+reference to `http(s)` outside the built-in set is refused, so rendering never touches the network
+and a release always means the same thing. A reference names a whole data type. A fragment into
+one (`epistola:dataType/party#/properties/address`) is refused. Allowing fragments later is
+additive.
+
+`$ref` can appear anywhere in a schema: as a property (`"customer": { "$ref": … }`), as array
+`items`, or at the root, directly or through `allOf`. A data type may refer to other data types,
+and to built-in schemas (part 3a). A `#…` reference inside a data type points into that data type,
+whatever document includes it.
+
+### 3a. Built-in schemas belong to the engine, not to a catalog
+
+Some schemas describe what the renderer accepts, not anyone's content. One example is the
+rich-text documents that a `richTextVariable` node renders. A catalog author cannot define these
+differently. They are therefore not catalog resources, not even in the system catalog. The contract
+defines them, as it defines the component and style registries in `contracts/catalog/registry/`:
+
+- **The set belongs to the contract.** Today it is `https://epistola.app/schemas/richtext-inline-v1.json`
+  and `…/richtext-block-v1.json`, from `contracts/catalog/schemas/`. They are preloaded and never
+  fetched. No catalog can provide or override a schema with one of their `$id`s.
+- **They are versioned in their id**, because no catalog release versions them. A changed format
+  gets a new id (`-v2`), shipped with an Epistola version. Content that uses it says so in
+  `compatibility.epistolaVersions`, which V6 covers. The old id keeps validating.
+- **Their identity is global.** An editor or a bundler recognizes rich text by its `$id`, without
+  resolving an alias.
+- **The ids keep their `https:` form.** They are identifiers, not locations. Changing them would
+  rewrite every contract that uses rich text, for no gain.
+
+Shipping them as data types in the system catalog was considered and rejected. A content release
+would then pin what is really the renderer's input format. Whether a field is rich text would
+depend on which alias names the system catalog. And an archive migration could not rewrite
+existing references, because pointing them at the system catalog needs a pinned declaration of it,
+which the migration cannot create without knowing a system release's fingerprint.
+
+### 3b. Any keyword may stand beside a reference (option A)
+
+A `$ref` may carry any sibling keyword, as JSON Schema 2020-12 allows, and both apply. A contract
+can describe a use, give it a default, and narrow it:
+
+```json
+"billingAddress": {
+  "$ref": "epistola:dataType/address",
+  "description": "Where the invoice goes",
+  "required": ["postalCode"]
+}
+```
+
+Whether the field itself is required stays where it is for every field: in its parent's
+`required`. Validation needs nothing more: the validator applies the siblings with the referenced
+schema.
+
+Tools that list a contract's fields (an editor's field tree, expression completion, a form built
+from a contract, filling defaults, comparing two contracts) need one reading of a reference with
+siblings, so that they agree. The catalog module provides it as the **field view** of a schema:
+
+- a `#…` or `epistola:` reference is followed, and the schema it refers to is merged with the
+  reference's siblings: keywords set on one side only are joined, `properties` that name different
+  fields are joined, and `required` lists are united. On an annotation (`title`, `description`,
+  `default`, `examples`, `deprecated`) set on both, the siblings win: a use describes itself;
+- when both set another keyword differently, the two do not merge: the field view shows the
+  referenced schema, and the siblings as rules it does not read;
+- an `allOf` whose members merge the same way is merged in; any other composition stays as it is;
+- a built-in reference (part 3a) is not followed: it is a type of its own, as rich text is in an
+  editor;
+- a reference already being followed on the way down is not followed again.
+
+This is the reading Epistola Suite's contract comparison already uses for local references and
+`allOf`; the field view extends it to `epistola:` references and fixes which annotation wins.
+
+A narrowing at a use does not show where the data type is edited. Usage listings say which uses of
+a data type carry siblings, so whoever changes the data type can see them.
+
+### 4. References resolve like stencils, by alias, lexically
+
+A reference resolves in the version that holds the document it is written in: a draft for a
+reference written in a draft, a release for one in a release. For another catalog, it resolves in
+the release that the declaration of its alias pins. An alias belongs to the catalog whose content
+uses it: when catalog A includes `epistola:dataType/common/address`, and `address` refers to
+`epistola:dataType/geo/country`, then `geo` is the alias that `common` declares, resolved through
+common's pinned release, not A's.
+
+Aliases are release content (ADR 0003): they are declared in `catalogDependencies`, and the V6
+fingerprint covers them. They change only in a draft, and changing one rewrites no content. A
+reference therefore cannot point anywhere else without a new release.
+
+Diamonds are allowed. A may pin `geo` 1.0 while `common` pins `geo` 2.0. The template's contract
+then contains two different `country` data types, and that is correct, because each part renders
+with what it was released against.
+
+### 5. Every reference is recorded as a resource dependency
+
+A template or stencil that includes a data type depends on it, and so does a data type that
+includes another. The manifest's resource index records these dependencies. A reference into
+another catalog is a `CatalogDependencyRef` with type `dataType`. This lets the usage listing and
+the release check see the references without parsing every schema again. Because they are part of
+the index, V6 covers them.
+
+### 6. Releasing checks the resolved contracts
+
+A draft is not releasable while any schema, in a contract, a parameter schema or a data type, has:
+
+- a reference to a data type that does not exist, or through an alias that no declaration gives
+  (`CATALOG_DEPENDENCY_CATALOG_UNDECLARED`, as for every other reference);
+- a fragment, or a reference outside part 3;
+- a cycle of references, whether a data type includes itself directly or through others.
+  Recursive types are refused for now; allowing them later is additive;
+- a resolved contract that is not a valid schema.
+
+Each finding names the resource and a JSON Pointer to the reference
+(`template/invoice dataModel /properties/billingAddress/$ref`). A reference inside a schema is
+much harder to spot than a `themeCatalogKey`, especially after an alias was renamed.
+
+The other checks work on the **resolved** contract:
+
+- **Data examples** are validated against it. A change to a data type can therefore make another
+  template's examples invalid, which blocks the release and names that template.
+- **Defaults.** Rendering fills an absent property from its schema `default` before it validates
+  the data, and the validator does the same for examples (`withDefaults`). Both read the field
+  view (part 3b) to find the defaults, so a `default` beside a reference applies.
+- **`readsTemplateData`** (ADR 0006, part 5) checks the paths a stencil reads against the
+  resolved contract of each template that uses it.
+- **Compatibility** (ADR 0002). Whether a change is `additive` or `breaking` is judged twice:
+  - on each **data type** itself, by the rule for a contract: it must accept every value it
+    accepted. Another catalog may include the data type, so narrowing it is breaking even when no
+    contract of its own catalog includes it, just as a stencil's changed parameter is breaking
+    whoever uses it. Removing a data type is breaking, as removing any resource is;
+  - on each template's **resolved contract** and each stencil's **resolved parameter schema**, so
+    that the release's reasons name the templates and stencils a data type's change reaches,
+    together with the data type it came from.
+
+  A catalog that moves its lock on a dependency judges the move by what it uses of the dependency
+  (ADR 0002): a narrowed data type it does not include breaks nothing of it.
+
+Marking a data type ready marks only that data type. Changing it does not clear the ready mark of
+the templates that include it. This is the same rule as for stencils (ADR 0006): the release's
+change list names the templates the change reaches.
+
+### 7. Stencil parameters can come from a data type, within the parameter subset
+
+A stencil's `parameterSchema` may `$ref` a data type in two places, and the validator checks the
+parameter subset on the **resolved** schema in both:
+
+- **At the root:** `"parameterSchema": { "$ref": "epistola:dataType/address" }`, when the data type
+  is an object whose properties are primitives or arrays of primitives. The data type's
+  properties are then the stencil's parameters: defined once, used by every stencil that shows an
+  address. Siblings may add to it (part 3b), such as another parameter or a `required` list.
+- **As one parameter:** a data type that is a primitive or an array of primitives (`currency` as a
+  string enum, `iban` as a pattern).
+
+An object as one parameter (`"address": { "$ref": "epistola:dataType/address" }` inside a
+stencil's parameters) stays outside the subset. How a template binds an object to a parameter, and
+how an editor shows it, is a separate decision. Once it is allowed, object data types work as
+parameters without another change here, and a stencil parameter and a template field that include
+the same data type can be bound without comparing their structure.
+
+### 8. The API returns what is stored; a separate operation returns the bundled contract
+
+**Authoring returns the stored form.** `TemplateDto.dataModel`, the stencil DTOs'
+`parameterSchema` and a data type's `schema` come back exactly as written, references included.
+Everything else would break round-tripping: an editor that received an inlined contract would
+write the copy back, and the reuse would be gone without anyone noticing. `ETag` and `If-Match`
+cover the stored form.
+
+**Callers get the bundled form from an operation of its own**, `getTemplateDataContract`, at
+`…/releases/{release}/templates/{templateKey}/data-contract`. It returns one self-contained
+JSON Schema 2020-12 document, the contract resolved in that release, as `application/schema+json`.
+That is a deliberate exception to the versioned vendor media type that every other JSON response
+uses: the response is meant to go straight into validators and code generators, which recognise
+the registered type. The document's shape is JSON Schema's, not the API's, so the API version has
+nothing to say about it:
+
+- each data type the contract reaches, directly or transitively, is placed once in `$defs`, and
+  each reference to it is rewritten to `#/$defs/{name}`. A `#…` reference inside a data type is
+  rewritten to point into its place in `$defs` (`#/$defs/address/$defs/line`). No `$id` is
+  embedded, so tools that handle only local references can read it (quicktype,
+  openapi-generator, older validators). A built-in schema that the contract reaches (part 3a) is
+  embedded the same way, named by its id's file name without `.json` (`richtext-block-v1`), so
+  the document needs nothing it does not contain;
+- `{name}` is the data type's key for the template's own catalog, and `{catalogKey}.{key}` for
+  another catalog, using that catalog's **real** key, never the alias. Aliases are internal
+  wiring. If names came from aliases, renaming one in the next release would rename the types
+  every caller generates, without any structural change;
+- only a genuine clash qualifies a name further: two different data types that would get the same
+  name, from a diamond (part 4) or from two dependencies with the same key. The name then becomes
+  `{namespace}.{catalogKey}.{key}`, and then `…@{version}`. The template's own `$defs` keep their
+  names; a data type that collides with one is qualified in the same way;
+- it is read-only. Nothing stops a client from writing it back as a contract, but that stores a
+  copy, and the editor never does it.
+
+`validateTemplateData` validates against the resolved contract, so its behaviour for callers does
+not change. The field schemas its result carries (`invalidFields[].schema`, `missingFields[].schema`)
+already have local `$ref`s inlined and keep rich-text references as their id. `epistola:`
+references are inlined like local ones, because a caller cannot resolve them; built-in references
+keep their id (part 3a).
+
+A caller that validates in-process (the clients' `TemplateDataValidator` extension point) needs a
+self-contained schema too. It should take it from `getTemplateDataContract`, not from
+`TemplateDto.dataModel`, and the clients' documentation says so.
+
+The **switch** option is rejected. One field would then mean two things depending on the request,
+generated clients would type it the same either way, and a resolved form would be one `PUT` away
+from replacing the stored one.
+
+The **catalog archive** always stores references. It carries the data types as resources, and the
+data types of dependencies come with the dependency's own release.
+
+### 9. Wire v9, written only when the content needs it
+
+Data types arrive in **wire v9**, in a minor contract release (2.2). Wire v9 is wire v8 plus
+`DataTypeResource`, `DataTypeExampleEntry`, `dataType` as a resource type in the manifest's index
+and in `CatalogDependencyRef.type`, and the reference rules of part 3. It renames and removes
+nothing, and references v8's frozen template document schemas unchanged.
+
+- **The v8 → v9 migration changes no content.** An archive at v8 holds no data type, so there is
+  nothing to convert.
+- **A producer writes v9 only when the content needs it:** a release with a data type, or with an
+  `epistola:` reference, is v9; any other is written at v8, so it still installs on a consumer
+  built against contract 2.0 or 2.1. Identity does not depend on the choice: V6 does not cover
+  `schemaVersion` (ADR 0003), so the same release has the same V6 value at either version.
+- **An older consumer refuses a v9 archive as a whole** (`CATALOG_SCHEMA_TOO_NEW`), instead of
+  reading part of it.
+
+One rule does tighten existing content: a reference outside part 3, such as a `dataModel` that
+refers to a schema on the web. Such a contract does not work today either. The catalog validator
+(networknt 3.0.7, as configured in `PortableJsonSchema`) does not fetch it: an `http` reference to
+a local server that would have answered received no request. Instead the reference goes unnoticed
+when the template has no data examples, and when it has one, `CatalogValidator.validate` throws a
+`SchemaException` instead of reporting a finding. Epistola Suite's own validator behaves the same
+way: it accepts such a contract when saved, and generating from it fails with that exception.
+Part 6 turns both into findings. Installing a release that holds such a reference reports it as a
+notice and does not refuse the release, so what is installed keeps installing; the reference
+blocks the next release of the catalog that holds it.
+
+## Consequences
+
+- **Wire v9:** `DataTypeResource` and `DataTypeExampleEntry` in `resource-detail-v9`, `dataType` as
+  a resource type in the manifest's index and in `CatalogDependencyRef.type`, the generated
+  TypeScript types, `CatalogWireSchema.CURRENT_VERSION` 9 with the empty v8 → v9 migration, the
+  writer choosing v8 when the content allows it, `wireSchemaVersion` in the API's
+  `x-epistola-catalog-contract`, and the conformance and golden fixtures. The dialect rule of part
+  2 applies to `dataModel` and `parameterSchema`.
+- **Catalog validation:** reference parsing and resolution (part 3 and 4), the checks of part 6
+  with new codes for an unknown data type, a fragment, an external reference and a cycle, the
+  parameter subset on resolved schemas at the root and per parameter (part 7), `withDefaults`
+  reading the field view, and data type compatibility.
+- **Shared reading of a contract:** resolution, bundling (part 8) and the field view (part 3b) live
+  in the catalog module, exported to Kotlin and TypeScript with parity tests, so Suite, Exchange
+  and the editor resolve and read a contract the same way. The module also exports the built-in
+  set of part 3a, instead of keeping it as a list inside the validator.
+- **API:** data type operations within a release (`listDataTypes`, `getDataType`,
+  `createDataType`, `updateDataType`, `deleteDataType`, `markDataTypeReady`,
+  `listDataTypeUsage`), following the stencil operations, `ETag` and `If-Match` included; the
+  usage listing says which uses carry siblings. A `dataTypes` consumer permission. A release's
+  changes list data types. `getTemplateDataContract`, whose `application/schema+json` response
+  the clients' `Accept` handling (`ContractMediaTypes`, the Node client's `CONTRACT_OPERATIONS`)
+  must carry as the one exception. Every client, its README, and a conformance driver action and
+  scenario for each new operation, including one that checks the media type. All of it is
+  additive, so contract 2.2 is a minor release.
+- **Deleting a data type** that is still referenced is allowed in a draft. It blocks the release
+  (part 6), as deleting a used stencil does.
+- **A change to a data type reaches every template that includes it, at once.** The release's
+  change list, and the planned release preview (ADR 0006), name those templates.
+- **Implementations:** Suite and Exchange resolve references when they validate, render and
+  compare releases. The contract describes the behaviour; Suite may not implement it yet.
+
+## Open questions
+
+- **Selecting a release by range or environment.** A caller can address a release by version or
+  id. A variant that selects the release the way `validateTemplateData` does (`versionRange`,
+  `environmentKey`) can be added if callers need it.
+- **Objects as stencil parameters** (part 7): how a template binds an object to one parameter, and
+  how an editor shows it.
+
+## Revisions
+
+**2026-12-05**, before acceptance:
+
+- The resource is called `dataType` (`epistola:dataType/…`, `listDataTypes`, the `dataTypes`
+  permission) instead of `schema`, after weighing the name from an author's and a developer's
+  side (Options, "What the resource is called").
+- Wire v8 has shipped in contract 2.0, so data types arrive in wire v9 with a contract minor, and
+  producers keep writing v8 for content without data types (part 9). The earlier text changed v8
+  in place.
+- A data type's root may be any type, and its examples hold any JSON value
+  (`DataTypeExampleEntry`); the earlier text reused the template's object-only example entry,
+  which left a primitive data type without examples.
+- Siblings beside a reference are allowed explicitly, after the options were weighed, and the
+  catalog module provides one field view of a contract (part 3b). A `#…` reference inside a data
+  type is rewritten when bundling (part 8).
+- A stencil's `parameterSchema` may refer to a data type at its root, making its properties the
+  stencil's parameters (part 7).
+- Compatibility judges a data type itself as well as the resolved contracts that include it,
+  because another catalog may include a data type its own catalog does not use (part 6).
+- A reference resolves in a draft as it does in a release (part 4).
