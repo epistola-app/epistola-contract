@@ -108,7 +108,7 @@ name rules, but `data` is any JSON value, because a data type's root need not be
 example is validated against the resolved data type when the data type is checked, and an invalid
 one blocks the release. An example catches a mistake before any template includes the data type,
 and gives an editor sample data. A template does not inherit the examples of the data types it
-includes; its own examples stay its own.
+includes, but its examples can refer to them (part 1a).
 
 A data type is content like any other resource. It is fingerprinted, edited in drafts, marked
 ready, and released with its catalog. It has no version of its own (ADR 0002).
@@ -116,6 +116,46 @@ ready, and released with its catalog. It has no version of its own (ADR 0002).
 A data type is not a data contract. It promises nothing to a template's callers until a contract
 includes it. The API, the editor and this contract call it a *data type*, and keep *data contract*
 for a template's.
+
+### 1a. An example can refer to a data type's example, where the value goes
+
+A contract that includes `address` should not make every template type out an address again for
+its examples. An example, a template's or a data type's, can therefore take a value from an example
+of a data type, by reference, at the place in its data where the value goes:
+
+```json
+{
+  "key": "invoice-utrecht",
+  "name": "Invoice, Utrecht",
+  "data": {
+    "amount": 120,
+    "billingAddress": { "$example": "epistola:dataType/address#utrecht" }
+  }
+}
+```
+
+- **The reference** is an object whose only member is `$example`. Its value is the data type's
+  reference as part 3 writes it (`epistola:dataType/{key}` or `epistola:dataType/{alias}/{key}`,
+  resolved as part 4 resolves it), with the example's key as the fragment. A data type's examples
+  carry keys since wire v8, so the fragment always names one.
+- **A whole example** is one reference: an example of a template whose contract is one data type
+  can be `"data": { "$example": "epistola:dataType/case-data#standard" }`.
+- **The example is taken as it is.** An object holding `$example` beside other members is not a
+  reference but an error, so a used example cannot be changed in place. Whoever wants another value
+  copies the example's data in its place instead, which an editor can offer as detaching it.
+- **`$example` is reserved.** A data contract, a parameter schema or a data type may not declare a
+  property named `$example`, so no data can look like a reference.
+
+An example therefore has two forms, as a contract does. The **stored** example holds references:
+it is what is edited, what the catalog archive carries, and what the authoring operations return.
+The **resolved** example is plain data, each reference replaced by the resolved data of the example
+it names; a data type's example may itself refer to another data type's example, so resolving
+repeats, and a cycle is refused. Everything that uses an example's data (validating it, previewing
+with it, marking a template ready) uses the resolved form.
+
+A changed example of a data type therefore changes every example that refers to it, as a changed
+data type changes every contract that includes it, and within the same limits: at once in the same
+catalog, and in another catalog when it moves its pin.
 
 ### 2. Every schema is JSON Schema 2020-12
 
@@ -246,7 +286,8 @@ includes it. When it does follows from where the data type is:
 ### 5. Every reference is recorded as a resource dependency
 
 A template or stencil that includes a data type depends on it, and so does a data type that
-includes another. The manifest's resource index records these dependencies. A reference into
+includes another, and so does a resource whose example refers to a data type's example (part 1a).
+The manifest's resource index records these dependencies. A reference into
 another catalog is a `CatalogDependencyRef` with type `dataType`. This lets the usage listing and
 the release check see the references without parsing every schema again. Because they are part of
 the index, V6 covers them.
@@ -260,7 +301,11 @@ A draft is not releasable while any schema, in a contract, a parameter schema or
 - a fragment, or a reference outside part 3;
 - a cycle of references, whether a data type includes itself directly or through others.
   Recursive types are refused for now; allowing them later is additive;
-- a resolved contract that is not a valid schema.
+- a resolved contract that is not a valid schema;
+- a property named `$example` (part 1a).
+
+Nor while any example has an `$example` reference to a data type or an example that does not exist,
+one beside other members, or a cycle of such references.
 
 Each finding names the resource and a JSON Pointer to the reference
 (`template/invoice dataModel /properties/billingAddress/$ref`). A reference inside a schema is
@@ -268,8 +313,9 @@ much harder to spot than a `themeCatalogKey`, especially after an alias was rena
 
 The other checks work on the **resolved** contract:
 
-- **Data examples** are validated against it. A change to a data type can therefore make another
-  template's examples invalid, which blocks the release and names that template.
+- **Data examples** are validated, resolved (part 1a), against it. A change to a data type, or to
+  an example of one, can therefore make another template's examples invalid, which blocks the
+  release and names that template.
 - **Defaults.** Rendering fills an absent property from its schema `default` before it validates
   the data, and the validator does the same for examples (`withDefaults`). Both read the field
   view (part 3b) to find the defaults, so a `default` beside a reference applies.
@@ -325,7 +371,8 @@ the same data type can be bound without comparing their structure.
 ### 8. The API returns what is stored; a separate operation returns the bundled contract
 
 **Authoring returns the stored form.** `TemplateDto.dataModel`, the stencil DTOs'
-`parameterSchema` and a data type's `schema` come back exactly as written, references included.
+`parameterSchema`, a data type's `schema`, and the data examples of templates and data types come
+back exactly as written, references included (part 1a for examples).
 Everything else would break round-tripping: an editor that received an inlined contract would
 write the copy back, and the reuse would be gone without anyone noticing. `ETag` and `If-Match`
 cover the stored form.
@@ -374,7 +421,8 @@ generated clients would type it the same either way, and a resolved form would b
 from replacing the stored one.
 
 The **catalog archive** always stores references. It carries the data types as resources, and the
-data types of dependencies come with the dependency's own release.
+data types of dependencies come with the dependency's own release. Its examples keep their
+`$example` references the same way.
 
 ### 9. Wire v9
 
@@ -423,11 +471,14 @@ of the catalog that holds it.
   with new codes for an unknown data type, a fragment, an external reference and a cycle, the
   external reference refused when a schema is saved (part 3), the parameter subset, widened, on
   resolved schemas at the root and per parameter (part 7), `withDefaults` reading the field view,
-  and data type compatibility.
-- **Shared reading of a contract:** resolution, bundling (part 8) and the field view (part 3b) live
-  in the catalog module, exported to Kotlin and TypeScript with parity tests, so Suite, Exchange
-  and the editor resolve and read a contract the same way. The module also exports the built-in
-  set of part 3a, instead of keeping it as a list inside the validator.
+  and data type compatibility. For examples (part 1a): resolving `$example` references, with codes
+  for an unknown data type or example, a reference beside other members, a cycle, and a property
+  named `$example`.
+- **Shared reading of a contract:** resolution, bundling (part 8), the field view (part 3b) and
+  resolving examples (part 1a) live in the catalog module, exported to Kotlin and TypeScript with
+  parity tests, so Suite, Exchange and the editor resolve and read a contract the same way. The
+  module also exports the built-in set of part 3a, instead of keeping it as a list inside the
+  validator.
 - **API:** data type operations within a release (`listDataTypes`, `getDataType`,
   `createDataType`, `updateDataType`, `deleteDataType`, `markDataTypeReady`,
   `listDataTypeUsage`), following the stencil operations, `ETag` and `If-Match` included; the
@@ -453,6 +504,9 @@ of the catalog that holds it.
   `environmentKey`) can be added if callers need it.
 - **Objects as stencil parameters** (part 7): how a template binds an object to one parameter, and
   how an editor shows it.
+- **Resolved examples for callers.** `getTemplateDataContract` could carry the template's resolved
+  examples as the bundled schema's standard `examples` annotation, so a caller has sample data
+  without the authoring operations. Additive, if callers ask for it.
 
 ## Revisions
 
@@ -481,3 +535,5 @@ of the catalog that holds it.
 - Compatibility judges a data type itself as well as the resolved contracts that include it,
   because another catalog may include a data type its own catalog does not use (part 6).
 - A reference resolves in a draft as it does in a release (part 4).
+- An example can refer to an example of a data type with an inline `$example` reference, taken as
+  it is; an example has a stored and a resolved form, as a contract has (part 1a).
