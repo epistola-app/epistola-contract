@@ -17,7 +17,9 @@ libraries.
   any JSON value; any keyword may stand beside a reference, read through one field view the
   catalog module provides; a stencil's parameters may come from a data type at the root of
   `parameterSchema`; compatibility judges a data type itself as well as the contracts that
-  include it, and a change reaches another catalog's contracts when it moves its pin.
+  include it, and a change reaches another catalog's contracts when it moves its pin; examples can
+  refer to a data type's examples inline (`$example`), and stencil parameters may come from a
+  data type within a widened parameter subset.
 
 ## [2.1.1] - 2026-11-20
 
