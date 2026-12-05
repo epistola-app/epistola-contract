@@ -40,7 +40,7 @@ data class DataTypeResource(
 /**
  * A named example of a [DataTypeResource]. [data] is any JSON value, because a data type's root need
  * not be an object. [key] follows the one resource key rule ([CatalogKeys.RESOURCE]) and is unique
- * within its data type, as [name] is: it is the fragment of an `$example` reference to it.
+ * within its data type, as [name] is: it is the fragment of an `$epistolaExample` reference to it.
  */
 @JsonPropertyOrder("key", "name", "data")
 data class DataTypeExampleEntry(

@@ -14,7 +14,7 @@ export type SchemaObject = { [keyword: string]: unknown }
 export const DATA_TYPE_REFERENCE_PREFIX = 'epistola:dataType/'
 
 /** A property name no schema may declare: it marks an example reference in data (part 1a). */
-export const EXAMPLE_KEYWORD = '$example'
+export const EXAMPLE_KEYWORD = '$epistolaExample'
 
 /** The built-in schemas (part 3a): preloaded, never fetched, matched by exact id. */
 export const BUILT_IN_SCHEMA_IDS = [
@@ -107,12 +107,33 @@ export function findSchemaReferences(schema: SchemaObject): LocatedSchemaReferen
   return found
 }
 
-function reservedProperties(schema: SchemaObject): string[] {
-  const found: string[] = []
+/**
+ * Every place `schema` uses the example keyword, which only a data example may (part 1a), each with
+ * why: a property named so, and the keyword anywhere in a const, enum, default or examples value.
+ */
+function reservedKeywordUses(schema: SchemaObject): Array<[string, string]> {
+  const found: Array<[string, string]> = []
   walkSchema(schema, '', (pointer, node) => {
-    if (isObject(node.properties) && EXAMPLE_KEYWORD in node.properties) found.push(`${pointer}/properties/${escapePointerSegment(EXAMPLE_KEYWORD)}`)
+    if (isObject(node.properties) && EXAMPLE_KEYWORD in node.properties) {
+      found.push([`${pointer}/properties/${escapePointerSegment(EXAMPLE_KEYWORD)}`, `no property may be named ${EXAMPLE_KEYWORD}: it marks an example reference`])
+    }
+    for (const keyword of DATA_KEYWORDS) {
+      if (!(keyword in node)) continue
+      keywordIn(node[keyword], `${pointer}/${escapePointerSegment(keyword)}`, (at) => {
+        found.push([at, `a schema's ${keyword} may not hold ${EXAMPLE_KEYWORD}: only a data example takes a value from another`])
+      })
+    }
   })
   return found
+}
+
+function keywordIn(value: unknown, pointer: string, found: (pointer: string) => void): void {
+  if (Array.isArray(value)) {
+    value.forEach((child, index) => keywordIn(child, `${pointer}/${index}`, found))
+  } else if (isObject(value)) {
+    if (EXAMPLE_KEYWORD in value) found(pointer)
+    for (const [name, child] of Object.entries(value)) keywordIn(child, `${pointer}/${escapePointerSegment(name)}`, found)
+  }
 }
 
 /** An example reference (part 1a): `epistola:dataType/[{alias}/]{key}#{exampleKey}`. */
@@ -123,7 +144,7 @@ export interface ExampleReference {
   exampleKey: string
 }
 
-/** Parses one `$example` value, or null when it is not one. */
+/** Parses one `$epistolaExample` value, or null when it is not one. */
 export function parseExampleReference(value: string): ExampleReference | null {
   if (!value.startsWith(DATA_TYPE_REFERENCE_PREFIX)) return null
   const rest = value.slice(DATA_TYPE_REFERENCE_PREFIX.length)
@@ -135,7 +156,7 @@ export function parseExampleReference(value: string): ExampleReference | null {
   return parsed ? { raw: value, alias: parsed[0], key: parsed[1], exampleKey } : null
 }
 
-/** The reference `value` is, when it is an object whose only member is `$example`; else null. */
+/** The reference `value` is, when it is an object whose only member is `$epistolaExample`; else null. */
 export function exampleReferenceOf(value: unknown): ExampleReference | null {
   if (!isObject(value) || Object.keys(value).length !== 1) return null
   const raw = value[EXAMPLE_KEYWORD]
@@ -285,8 +306,8 @@ export function checkSchemaReferences(schema: SchemaObject, scope: DataTypeScope
       else if (lookup.kind === 'undeclaredAlias') findings.push(undeclaredFinding(located.pointer, reference.alias))
     }
   }
-  for (const pointer of reservedProperties(schema)) {
-    findings.push({ code: C.PROPERTY_RESERVED, pointer, message: 'no property may be named $example: it marks an example reference' })
+  for (const [pointer, message] of reservedKeywordUses(schema)) {
+    findings.push({ code: C.PROPERTY_RESERVED, pointer, message })
   }
   return findings
 }
@@ -574,8 +595,8 @@ export function resolveExample(data: unknown, scope: DataTypeScope, self: string
   const resolveReference = (value: SchemaObject, current: DataTypeScope, path: Set<string>, at: string): unknown => {
     const raw = value[EXAMPLE_KEYWORD]
     let message: string | null = null
-    if (Object.keys(value).length !== 1) message = 'an example reference is an object whose only member is $example'
-    else if (typeof raw !== 'string') message = '$example must be a string'
+    if (Object.keys(value).length !== 1) message = 'an example reference is an object whose only member is $epistolaExample'
+    else if (typeof raw !== 'string') message = '$epistolaExample must be a string'
     const reference = message === null ? parseExampleReference(raw as string) : null
     if (message === null && reference === null) message = `'${raw}' is not an example reference epistola:dataType/[{alias}/]{key}#{exampleKey}`
     if (message !== null || reference === null) {

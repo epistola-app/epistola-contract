@@ -14,7 +14,9 @@ libraries.
 - **Catalog wire v9: data types** (contract ADR 0009). A `dataType` resource holds one reusable JSON
   Schema that data contracts, stencil parameter schemas and other data types include with
   `$ref: epistola:dataType/{key}`, or `epistola:dataType/{alias}/{key}` for another catalog. An
-  example can take a value from a data type's example with `{ "$example": "…#{exampleKey}" }`. The
+  example can take a value from a data type's example with `{ "$epistolaExample": "…#{exampleKey}" }`;
+  no schema may use that keyword, as a property name or in a `const`, `enum`, `default` or
+  `examples` value. The
   catalog module (Kotlin and npm) checks references, bundles a contract into one self-contained
   schema, reads its fields (the field view) and resolves examples, held to shared fixtures. The
   v8 to v9 migration only moves the version; an older consumer refuses a v9 archive as a whole.
@@ -39,7 +41,7 @@ libraries.
   catalog module provides; a stencil's parameters may come from a data type at the root of
   `parameterSchema`; compatibility judges a data type itself as well as the contracts that
   include it, and a change reaches another catalog's contracts when it moves its pin; examples can
-  refer to a data type's examples inline (`$example`), and stencil parameters may come from a
+  refer to a data type's examples inline (`$epistolaExample`), and stencil parameters may come from a
   data type within a widened parameter subset.
 
 ## [2.1.1] - 2026-11-20

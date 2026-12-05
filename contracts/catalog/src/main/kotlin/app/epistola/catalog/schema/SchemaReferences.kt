@@ -70,7 +70,7 @@ object SchemaReferences {
     const val DATA_TYPE_PREFIX: String = "epistola:dataType/"
 
     /** A property name no schema may declare: it marks an example reference in data (part 1a). */
-    const val EXAMPLE_KEYWORD: String = "\$example"
+    const val EXAMPLE_KEYWORD: String = "\$epistolaExample"
 
     /** The built-in schemas (part 3a): preloaded, never fetched, matched by exact id. */
     val BUILT_IN_IDS: Set<String> = linkedSetOf(
@@ -114,14 +114,43 @@ object SchemaReferences {
         return found
     }
 
-    /** The pointers of every property named [EXAMPLE_KEYWORD] that [schema] declares. */
-    fun reservedProperties(schema: Map<String, Any?>): List<String> {
-        val found = mutableListOf<String>()
+    /**
+     * Every place [schema] uses [EXAMPLE_KEYWORD], which only a data example may (contract ADR 0009
+     * part 1a), by JSON Pointer, each with why: a property named so, which an author would then fill
+     * in an example as data; and the keyword anywhere in a `const`, `enum`, `default` or `examples`
+     * value, which would put a reference-shaped value into data (a default is filled into examples
+     * once they are resolved).
+     */
+    fun reservedKeywordUses(schema: Map<String, Any?>): List<Pair<String, String>> {
+        val found = mutableListOf<Pair<String, String>>()
         walkSchema(schema, "") { pointer, node ->
-            val properties = node["properties"] as? Map<*, *> ?: return@walkSchema
-            if (EXAMPLE_KEYWORD in properties.keys) found += "$pointer/properties/${escape(EXAMPLE_KEYWORD)}"
+            val properties = node["properties"] as? Map<*, *>
+            if (properties != null && EXAMPLE_KEYWORD in properties.keys) {
+                found += "$pointer/properties/${escape(EXAMPLE_KEYWORD)}" to "no property may be named $EXAMPLE_KEYWORD: it marks an example reference"
+            }
+            for (keyword in DATA_KEYWORDS) {
+                if (keyword !in node) continue
+                keywordIn(node[keyword], "$pointer/${escape(keyword)}") { at ->
+                    found += at to "a schema's $keyword may not hold $EXAMPLE_KEYWORD: only a data example takes a value from another"
+                }
+            }
         }
         return found
+    }
+
+    private fun keywordIn(
+        value: Any?,
+        pointer: String,
+        found: (String) -> Unit,
+    ) {
+        when (value) {
+            is Map<*, *> -> {
+                if (EXAMPLE_KEYWORD in value.keys) found(pointer)
+                value.forEach { (name, child) -> keywordIn(child, "$pointer/${escape(name.toString())}", found) }
+            }
+            is List<*> -> value.forEachIndexed { index, child -> keywordIn(child, "$pointer/$index", found) }
+            else -> Unit
+        }
     }
 
     /** Escapes one JSON Pointer segment (RFC 6901). */
@@ -173,7 +202,7 @@ object SchemaReferences {
 
 /**
  * An example reference (contract ADR 0009 part 1a): `epistola:dataType/[{alias}/]{key}#{exampleKey}`,
- * the value of an object whose only member is `$example`, standing for that example's data.
+ * the value of an object whose only member is `$epistolaExample`, standing for that example's data.
  */
 data class ExampleReference(
     val raw: String,
@@ -191,7 +220,7 @@ sealed interface LocatedExampleReference {
         val reference: ExampleReference,
     ) : LocatedExampleReference
 
-    /** An object with `$example` that is not a reference: beside other members, not a string, or malformed. */
+    /** An object with `$epistolaExample` that is not a reference: beside other members, not a string, or malformed. */
     data class Invalid(
         override val pointer: String,
         val message: String,
@@ -200,7 +229,7 @@ sealed interface LocatedExampleReference {
 
 /** Reading the example references in a data example's data. */
 object ExampleReferences {
-    /** Parses one `$example` value, or null when it is not one. */
+    /** Parses one `$epistolaExample` value, or null when it is not one. */
     fun parse(value: String): ExampleReference? {
         if (!value.startsWith(SchemaReferences.DATA_TYPE_PREFIX)) return null
         val rest = value.removePrefix(SchemaReferences.DATA_TYPE_PREFIX)
@@ -211,7 +240,7 @@ object ExampleReferences {
         return ExampleReference(value, alias, key, exampleKey)
     }
 
-    /** The reference [value] is, when it is an object whose only member is `$example`; else null. */
+    /** The reference [value] is, when it is an object whose only member is `$epistolaExample`; else null. */
     fun of(value: Any?): ExampleReference? {
         val map = value as? Map<*, *> ?: return null
         if (map.size != 1) return null
@@ -249,8 +278,8 @@ object ExampleReferences {
     ): LocatedExampleReference {
         val raw = value[SchemaReferences.EXAMPLE_KEYWORD]
         return when {
-            value.size != 1 -> LocatedExampleReference.Invalid(pointer, "an example reference is an object whose only member is \$example")
-            raw !is String -> LocatedExampleReference.Invalid(pointer, "\$example must be a string")
+            value.size != 1 -> LocatedExampleReference.Invalid(pointer, "an example reference is an object whose only member is \$epistolaExample")
+            raw !is String -> LocatedExampleReference.Invalid(pointer, "\$epistolaExample must be a string")
             else -> parse(raw)?.let { LocatedExampleReference.Valid(pointer, it) }
                 ?: LocatedExampleReference.Invalid(pointer, "'$raw' is not an example reference epistola:dataType/[{alias}/]{key}#{exampleKey}")
         }

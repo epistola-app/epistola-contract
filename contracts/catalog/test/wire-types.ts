@@ -266,7 +266,7 @@ const address: DataTypeResource = {
   schema: { type: 'object', properties: { city: { type: 'string' }, country: { $ref: 'epistola:dataType/geo/country' } } },
   dataExamples: [
     { key: 'utrecht', name: 'Utrecht', data: { city: 'Utrecht' } },
-    { key: 'again', name: 'Again', data: { $example: 'epistola:dataType/address#utrecht' } },
+    { key: 'again', name: 'Again', data: { $epistolaExample: 'epistola:dataType/address#utrecht' } },
   ],
 }
 const currency: DataTypeResource = { type: 'dataType', key: 'currency', name: 'Currency', schema: { enum: ['EUR'] }, dataExamples: [{ key: 'euro', name: 'Euro', data: 'EUR' }] }

@@ -86,8 +86,8 @@
   "CATALOG_DATA_TYPE_MISSING": "a reference to a data type the catalog it names does not hold (wire v9)",
   "CATALOG_DATA_TYPE_CYCLE": "a data type that includes itself, directly or through others (wire v9)",
   "CATALOG_DATA_TYPE_ID_PRESENT": "a data type's schema has an $id (wire v9)",
-  "CATALOG_SCHEMA_PROPERTY_RESERVED": "a schema declares a property named $example (wire v9)",
-  "CATALOG_DATA_EXAMPLE_REFERENCE_INVALID": "an object with $example in a data example that is not an example reference (wire v9)",
+  "CATALOG_SCHEMA_PROPERTY_RESERVED": "a schema uses $epistolaExample as a property name or in a const, enum, default or examples value (wire v9)",
+  "CATALOG_DATA_EXAMPLE_REFERENCE_INVALID": "an object with $epistolaExample in a data example that is not an example reference (wire v9)",
   "CATALOG_DATA_EXAMPLE_MISSING": "an example reference to an example the data type does not have (wire v9)",
   "CATALOG_DATA_EXAMPLE_CYCLE": "an example that refers to itself, directly or through others (wire v9)"
 }

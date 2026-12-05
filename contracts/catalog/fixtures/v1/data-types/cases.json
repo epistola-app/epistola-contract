@@ -184,7 +184,7 @@
       ]
     },
     {
-      "name": "data is not walked, names are not keywords, $example is reserved",
+      "name": "data is not walked, names are not keywords, $epistolaExample is reserved",
       "operation": "check",
       "scope": "letters",
       "input": {
@@ -214,7 +214,7 @@
           "nested": {
             "type": "object",
             "properties": {
-              "$example": {
+              "$epistolaExample": {
                 "type": "string"
               }
             }
@@ -224,7 +224,75 @@
       "expected": [
         {
           "code": "CATALOG_SCHEMA_PROPERTY_RESERVED",
-          "pointer": "/properties/nested/properties/$example"
+          "pointer": "/properties/nested/properties/$epistolaExample"
+        }
+      ]
+    },
+    {
+      "name": "no schema value may hold $epistolaExample: not in const, enum, default or examples, however deep",
+      "operation": "check",
+      "scope": "letters",
+      "input": {
+        "type": "object",
+        "properties": {
+          "fixed": {
+            "const": {
+              "$epistolaExample": "epistola:dataType/address#utrecht"
+            }
+          },
+          "choice": {
+            "enum": [
+              "plain",
+              {
+                "inner": {
+                  "$epistolaExample": "epistola:dataType/address#utrecht"
+                }
+              }
+            ]
+          },
+          "fallback": {
+            "type": "object",
+            "default": {
+              "home": [
+                {
+                  "$epistolaExample": "epistola:dataType/address#utrecht"
+                }
+              ]
+            }
+          },
+          "shown": {
+            "type": "object",
+            "examples": [
+              {
+                "$epistolaExample": "epistola:dataType/address#utrecht"
+              }
+            ]
+          },
+          "harmless": {
+            "type": "string",
+            "default": "$epistolaExample",
+            "enum": [
+              "$epistolaExample"
+            ]
+          }
+        }
+      },
+      "expected": [
+        {
+          "code": "CATALOG_SCHEMA_PROPERTY_RESERVED",
+          "pointer": "/properties/fixed/const"
+        },
+        {
+          "code": "CATALOG_SCHEMA_PROPERTY_RESERVED",
+          "pointer": "/properties/choice/enum/1/inner"
+        },
+        {
+          "code": "CATALOG_SCHEMA_PROPERTY_RESERVED",
+          "pointer": "/properties/fallback/default/home/0"
+        },
+        {
+          "code": "CATALOG_SCHEMA_PROPERTY_RESERVED",
+          "pointer": "/properties/shown/examples/0"
         }
       ]
     },
@@ -1146,11 +1214,11 @@
       "input": {
         "amount": 120,
         "billing": {
-          "$example": "epistola:dataType/address#utrecht"
+          "$epistolaExample": "epistola:dataType/address#utrecht"
         },
         "items": [
           {
-            "$example": "epistola:dataType/address#nested"
+            "$epistolaExample": "epistola:dataType/address#nested"
           }
         ]
       },
@@ -1181,7 +1249,7 @@
       "operation": "resolveExample",
       "scope": "letters",
       "input": {
-        "$example": "epistola:dataType/party#jansen"
+        "$epistolaExample": "epistola:dataType/party#jansen"
       },
       "expected": {
         "data": {
@@ -1203,51 +1271,51 @@
       "scope": "letters",
       "input": {
         "missingExample": {
-          "$example": "epistola:dataType/address#amsterdam"
+          "$epistolaExample": "epistola:dataType/address#amsterdam"
         },
         "missingType": {
-          "$example": "epistola:dataType/nothing#utrecht"
+          "$epistolaExample": "epistola:dataType/nothing#utrecht"
         },
         "undeclared": {
-          "$example": "epistola:dataType/elsewhere/address#utrecht"
+          "$epistolaExample": "epistola:dataType/elsewhere/address#utrecht"
         },
         "remote": {
-          "$example": "epistola:dataType/remote/address#utrecht"
+          "$epistolaExample": "epistola:dataType/remote/address#utrecht"
         },
         "beside": {
-          "$example": "epistola:dataType/address#utrecht",
+          "$epistolaExample": "epistola:dataType/address#utrecht",
           "city": "Amsterdam"
         },
         "notString": {
-          "$example": 1
+          "$epistolaExample": 1
         },
         "malformed": {
-          "$example": "epistola:dataType/address"
+          "$epistolaExample": "epistola:dataType/address"
         }
       },
       "expected": {
         "data": {
           "missingExample": {
-            "$example": "epistola:dataType/address#amsterdam"
+            "$epistolaExample": "epistola:dataType/address#amsterdam"
           },
           "missingType": {
-            "$example": "epistola:dataType/nothing#utrecht"
+            "$epistolaExample": "epistola:dataType/nothing#utrecht"
           },
           "undeclared": {
-            "$example": "epistola:dataType/elsewhere/address#utrecht"
+            "$epistolaExample": "epistola:dataType/elsewhere/address#utrecht"
           },
           "remote": {
-            "$example": "epistola:dataType/remote/address#utrecht"
+            "$epistolaExample": "epistola:dataType/remote/address#utrecht"
           },
           "beside": {
-            "$example": "epistola:dataType/address#utrecht",
+            "$epistolaExample": "epistola:dataType/address#utrecht",
             "city": "Amsterdam"
           },
           "notString": {
-            "$example": 1
+            "$epistolaExample": 1
           },
           "malformed": {
-            "$example": "epistola:dataType/address"
+            "$epistolaExample": "epistola:dataType/address"
           }
         },
         "findings": [
@@ -1288,14 +1356,14 @@
       "self": "echo#first",
       "input": {
         "next": {
-          "$example": "epistola:dataType/echo#second"
+          "$epistolaExample": "epistola:dataType/echo#second"
         }
       },
       "expected": {
         "data": {
           "next": {
             "next": {
-              "$example": "epistola:dataType/echo#first"
+              "$epistolaExample": "epistola:dataType/echo#first"
             }
           }
         },

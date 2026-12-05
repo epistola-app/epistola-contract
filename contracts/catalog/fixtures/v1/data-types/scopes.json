@@ -21,7 +21,7 @@
           },
           "dataExamples": [
             { "key": "utrecht", "name": "Utrecht", "data": { "street": "Neude 1", "postalCode": "3512 AD", "city": "Utrecht", "country": "NL" } },
-            { "key": "nested", "name": "Nested", "data": { "$example": "epistola:dataType/address#utrecht" } }
+            { "key": "nested", "name": "Nested", "data": { "$epistolaExample": "epistola:dataType/address#utrecht" } }
           ]
         },
         "party": {
@@ -38,7 +38,7 @@
             "$defs": { "line": { "type": "string", "maxLength": 80 } }
           },
           "dataExamples": [
-            { "key": "jansen", "name": "Jansen", "data": { "name": "Jansen", "address": { "$example": "epistola:dataType/address#utrecht" } } }
+            { "key": "jansen", "name": "Jansen", "data": { "name": "Jansen", "address": { "$epistolaExample": "epistola:dataType/address#utrecht" } } }
           ]
         },
         "money": {
@@ -71,8 +71,8 @@
           "name": "Echo",
           "schema": { "type": "object" },
           "dataExamples": [
-            { "key": "first", "name": "First", "data": { "next": { "$example": "epistola:dataType/echo#second" } } },
-            { "key": "second", "name": "Second", "data": { "next": { "$example": "epistola:dataType/echo#first" } } }
+            { "key": "first", "name": "First", "data": { "next": { "$epistolaExample": "epistola:dataType/echo#second" } } },
+            { "key": "second", "name": "Second", "data": { "next": { "$epistolaExample": "epistola:dataType/echo#first" } } }
           ]
         },
         "rich": {

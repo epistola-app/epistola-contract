@@ -57,7 +57,7 @@ class DataTypeValidationTest {
     fun `a v9 archive with a data type, a contract including it and an example taken from it round-trips and is valid`() {
         val invoice = template(
             dataModel = mapOf("type" to "object", "properties" to mapOf("billing" to mapOf("\$ref" to "epistola:dataType/address", "description" to "Where it goes"))),
-            examples = listOf(DataExampleEntry("Standard", mapOf("billing" to mapOf("\$example" to "epistola:dataType/address#utrecht")), key = "standard")),
+            examples = listOf(DataExampleEntry("Standard", mapOf("billing" to mapOf("\$epistolaExample" to "epistola:dataType/address#utrecht")), key = "standard")),
         )
         val bytes = archiveBytes(address, invoice)
 
@@ -88,7 +88,7 @@ class DataTypeValidationTest {
     fun `an example is validated resolved, against the resolved contract`() {
         val invoice = template(
             dataModel = mapOf("type" to "object", "properties" to mapOf("billing" to mapOf("\$ref" to "epistola:dataType/address", "required" to listOf("postalCode")))),
-            examples = listOf(DataExampleEntry("Standard", mapOf("billing" to mapOf("\$example" to "epistola:dataType/address#utrecht")), key = "standard")),
+            examples = listOf(DataExampleEntry("Standard", mapOf("billing" to mapOf("\$epistolaExample" to "epistola:dataType/address#utrecht")), key = "standard")),
         )
 
         val findings = validate(address, invoice)
@@ -141,14 +141,14 @@ class DataTypeValidationTest {
         val loopA = DataTypeResource("loop-a", "A", schema = mapOf("type" to "object", "properties" to mapOf("b" to mapOf("\$ref" to "epistola:dataType/loop-b"))))
         val loopB = DataTypeResource("loop-b", "B", schema = mapOf("type" to "object", "properties" to mapOf("a" to mapOf("\$ref" to "epistola:dataType/loop-a"))))
         val identified = DataTypeResource("money", "Money", schema = mapOf("\$id" to "https://acme.com/money.json", "type" to "number"))
-        val reserved = DataTypeResource("tagged", "Tagged", schema = mapOf("type" to "object", "properties" to mapOf("\$example" to mapOf("type" to "string"))))
+        val reserved = DataTypeResource("tagged", "Tagged", schema = mapOf("type" to "object", "properties" to mapOf("\$epistolaExample" to mapOf("type" to "string"))))
 
         assertEquals(
             listOf(
                 SchemaFindingCodes.DATA_TYPE_CYCLE to "resources/dataType/loop-a.json.resource.schema#/properties/b/\$ref",
                 SchemaFindingCodes.DATA_TYPE_CYCLE to "resources/dataType/loop-b.json.resource.schema#/properties/a/\$ref",
                 SchemaFindingCodes.DATA_TYPE_ID_PRESENT to "resources/dataType/money.json.resource.schema#/\$id",
-                SchemaFindingCodes.PROPERTY_RESERVED to "resources/dataType/tagged.json.resource.schema#/properties/\$example",
+                SchemaFindingCodes.PROPERTY_RESERVED to "resources/dataType/tagged.json.resource.schema#/properties/\$epistolaExample",
             ),
             validate(loopA, loopB, identified, reserved).codesAndPaths(),
         )
@@ -161,8 +161,8 @@ class DataTypeValidationTest {
             "Party",
             schema = mapOf("type" to "object", "properties" to mapOf("address" to mapOf("\$ref" to "epistola:dataType/address")), "required" to listOf("address")),
             dataExamples = listOf(
-                DataTypeExampleEntry("jansen", "Jansen", mapOf("address" to mapOf("\$example" to "epistola:dataType/address#utrecht"))),
-                DataTypeExampleEntry("jansen", "Jansen", mapOf("address" to mapOf("\$example" to "epistola:dataType/address#amsterdam"))),
+                DataTypeExampleEntry("jansen", "Jansen", mapOf("address" to mapOf("\$epistolaExample" to "epistola:dataType/address#utrecht"))),
+                DataTypeExampleEntry("jansen", "Jansen", mapOf("address" to mapOf("\$epistolaExample" to "epistola:dataType/address#amsterdam"))),
                 DataTypeExampleEntry("Bad", "Empty", emptyMap<String, Any?>()),
             ),
         )
@@ -224,7 +224,7 @@ class DataTypeValidationTest {
     fun `a consumer's own data type scope is followed into another catalog, its examples too`() {
         val invoice = template(
             dataModel = mapOf("type" to "object", "properties" to mapOf("billing" to mapOf("\$ref" to "epistola:dataType/common/address", "required" to listOf("postalCode")))),
-            examples = listOf(DataExampleEntry("Standard", mapOf("billing" to mapOf("\$example" to "epistola:dataType/common/address#utrecht")), key = "standard")),
+            examples = listOf(DataExampleEntry("Standard", mapOf("billing" to mapOf("\$epistolaExample" to "epistola:dataType/common/address#utrecht")), key = "standard")),
         )
         val common = DataTypeScope.of(DataTypeCatalog(REGISTRY, NAMESPACE, "common", "1.0.0"), mapOf("address" to address))
         val own = DataTypeScope.of(DataTypeCatalog(REGISTRY, NAMESPACE, "letters"), emptyMap()) { alias ->

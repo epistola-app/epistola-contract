@@ -596,7 +596,7 @@
         },
         "data": {
           "type": "object",
-          "description": "The example's data. A value, or the whole object, may be an object whose only member is $example, naming an example of a data type (epistola:dataType/{key}#{exampleKey}); it stands for that example's data (wire v9, contract ADR 0009 part 1a)."
+          "description": "The example's data. A value, or the whole object, may be an object whose only member is $epistolaExample, naming an example of a data type (epistola:dataType/{key}#{exampleKey}); it stands for that example's data (wire v9, contract ADR 0009 part 1a)."
         }
       },
       "required": [
@@ -1047,7 +1047,7 @@
           "$ref": "#/$defs/ProducerMetadata"
         },
         "schema": {
-          "description": "The JSON Schema, without $id: its identity is where it sits. Its root may be any type. A $ref in it is an epistola:dataType reference, a built-in schema id, or a #... pointer into this schema; nothing else, and no property may be named $example.",
+          "description": "The JSON Schema, without $id: its identity is where it sits. Its root may be any type. A $ref in it is an epistola:dataType reference, a built-in schema id, or a #... pointer into this schema; nothing else, and no property may be named $epistolaExample.",
           "type": "object"
         },
         "dataExamples": {
@@ -1073,7 +1073,7 @@
       "additionalProperties": false
     },
     "DataTypeExampleEntry": {
-      "description": "A named example of a data type, validated against the resolved data type. Its data is any JSON value, because a data type's root need not be an object, and may refer to another data type's example with an object whose only member is $example (contract ADR 0009 part 1a).",
+      "description": "A named example of a data type, validated against the resolved data type. Its data is any JSON value, because a data type's root need not be an object, and may refer to another data type's example with an object whose only member is $epistolaExample (contract ADR 0009 part 1a).",
       "type": "object",
       "properties": {
         "key": {
@@ -1081,7 +1081,7 @@
           "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
           "minLength": 3,
           "maxLength": 50,
-          "description": "The example's key: its address within its data type, unique there, and the fragment of an $example reference to it."
+          "description": "The example's key: its address within its data type, unique there, and the fragment of an $epistolaExample reference to it."
         },
         "name": {
           "description": "The example's display name, unique within its data type.",

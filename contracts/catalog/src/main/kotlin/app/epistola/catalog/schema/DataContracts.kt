@@ -36,13 +36,13 @@ object SchemaFindingCodes {
     /** A data type that includes itself, directly or through others. */
     const val DATA_TYPE_CYCLE = "CATALOG_DATA_TYPE_CYCLE"
 
-    /** A schema declaring a property named `$example`. */
+    /** A schema using `$epistolaExample`: as a property name, or in a `const`, `enum`, `default` or `examples` value. */
     const val PROPERTY_RESERVED = "CATALOG_SCHEMA_PROPERTY_RESERVED"
 
     /** A data type's schema with an `$id`: its identity is where it sits. */
     const val DATA_TYPE_ID_PRESENT = "CATALOG_DATA_TYPE_ID_PRESENT"
 
-    /** An object with `$example` that is not an example reference. */
+    /** An object with `$epistolaExample` that is not an example reference. */
     const val EXAMPLE_REFERENCE_INVALID = "CATALOG_DATA_EXAMPLE_REFERENCE_INVALID"
 
     /** An example reference to an example the data type does not have. */
@@ -106,7 +106,7 @@ object DataContracts {
     /**
      * The problems with [schema]'s references, resolved in [scope]: a refused reference, a data type
      * that is not there, an undeclared alias, a cycle through a data type, a property named
-     * `$example`. [self] is the key of the data type [schema] belongs to, when it is one, so that a
+     * `$epistolaExample`. [self] is the key of the data type [schema] belongs to, when it is one, so that a
      * reference back to it is a cycle. A reference whose catalog is not at hand is not a problem.
      */
     fun check(
@@ -134,8 +134,8 @@ object DataContracts {
                 is SchemaReference.Local, is SchemaReference.BuiltIn -> Unit
             }
         }
-        SchemaReferences.reservedProperties(schema).forEach { pointer ->
-            findings += SchemaFinding(SchemaFindingCodes.PROPERTY_RESERVED, pointer, "no property may be named \$example: it marks an example reference")
+        SchemaReferences.reservedKeywordUses(schema).forEach { (pointer, why) ->
+            findings += SchemaFinding(SchemaFindingCodes.PROPERTY_RESERVED, pointer, why)
         }
         return findings
     }

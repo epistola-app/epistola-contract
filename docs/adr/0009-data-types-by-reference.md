@@ -129,22 +129,33 @@ of a data type, by reference, at the place in its data where the value goes:
   "name": "Invoice, Utrecht",
   "data": {
     "amount": 120,
-    "billingAddress": { "$example": "epistola:dataType/address#utrecht" }
+    "billingAddress": { "$epistolaExample": "epistola:dataType/address#utrecht" }
   }
 }
 ```
 
-- **The reference** is an object whose only member is `$example`. Its value is the data type's
+- **The reference** is an object whose only member is `$epistolaExample`. Its value is the data type's
   reference as part 3 writes it (`epistola:dataType/{key}` or `epistola:dataType/{alias}/{key}`,
   resolved as part 4 resolves it), with the example's key as the fragment. A data type's examples
   carry keys since wire v8, so the fragment always names one.
 - **A whole example** is one reference: an example of a template whose contract is one data type
-  can be `"data": { "$example": "epistola:dataType/case-data#standard" }`.
-- **The example is taken as it is.** An object holding `$example` beside other members is not a
+  can be `"data": { "$epistolaExample": "epistola:dataType/case-data#standard" }`.
+- **The example is taken as it is.** An object holding `$epistolaExample` beside other members is not a
   reference but an error, so a used example cannot be changed in place. Whoever wants another value
   copies the example's data in its place instead, which an editor can offer as detaching it.
-- **`$example` is reserved.** A data contract, a parameter schema or a data type may not declare a
-  property named `$example`, so no data can look like a reference.
+- **Only a data example reads the keyword, and no schema uses it.** `$epistolaExample` is read as a
+  reference in a template's or data type's data examples and nowhere else: data sent to generate a
+  document is data, whatever its members, and resolving never fetches anything outside the catalog
+  and the catalogs it declares. A data contract, a parameter schema or a data type may not declare a
+  property named `$epistolaExample`, nor hold the keyword anywhere in a `const`, `enum`, `default` or
+  `examples` value: a default is filled into an example once it is resolved, so a reference-shaped
+  default would arrive as data that reads like a reference. The name is Epistola's own rather than
+  `$example`, so that real data is unlikely to use it at all.
+- **Open property names stay open.** A schema that allows other members (`additionalProperties`, or a
+  `patternProperties` pattern the keyword matches) is not refused: refusing every such pattern would
+  rule out maps, and running authors' patterns against the keyword would be one more regex to bound.
+  In a data example the keyword is a reference whatever the schema allows, so such an example
+  cannot carry a member of that name as data, and no other data is affected.
 
 An example therefore has two forms, as a contract does. The **stored** example holds references:
 it is what is edited, what the catalog archive carries, and what the authoring operations return.
@@ -302,9 +313,9 @@ A draft is not releasable while any schema, in a contract, a parameter schema or
 - a cycle of references, whether a data type includes itself directly or through others.
   Recursive types are refused for now; allowing them later is additive;
 - a resolved contract that is not a valid schema;
-- a property named `$example` (part 1a).
+- a property named `$epistolaExample` (part 1a).
 
-Nor while any example has an `$example` reference to a data type or an example that does not exist,
+Nor while any example has an `$epistolaExample` reference to a data type or an example that does not exist,
 one beside other members, or a cycle of such references.
 
 Each finding names the resource and a JSON Pointer to the reference
@@ -422,7 +433,7 @@ from replacing the stored one.
 
 The **catalog archive** always stores references. It carries the data types as resources, and the
 data types of dependencies come with the dependency's own release. Its examples keep their
-`$example` references the same way.
+`$epistolaExample` references the same way.
 
 ### 9. Wire v9
 
@@ -471,9 +482,9 @@ of the catalog that holds it.
   with new codes for an unknown data type, a fragment, an external reference and a cycle, the
   external reference refused when a schema is saved (part 3), the parameter subset, widened, on
   resolved schemas at the root and per parameter (part 7), `withDefaults` reading the field view,
-  and data type compatibility. For examples (part 1a): resolving `$example` references, with codes
+  and data type compatibility. For examples (part 1a): resolving `$epistolaExample` references, with codes
   for an unknown data type or example, a reference beside other members, a cycle, and a property
-  named `$example`.
+  named `$epistolaExample`.
 - **Shared reading of a contract:** resolution, bundling (part 8), the field view (part 3b) and
   resolving examples (part 1a) live in the catalog module, exported to Kotlin and TypeScript with
   parity tests, so Suite, Exchange and the editor resolve and read a contract the same way. The
@@ -535,5 +546,5 @@ of the catalog that holds it.
 - Compatibility judges a data type itself as well as the resolved contracts that include it,
   because another catalog may include a data type its own catalog does not use (part 6).
 - A reference resolves in a draft as it does in a release (part 4).
-- An example can refer to an example of a data type with an inline `$example` reference, taken as
+- An example can refer to an example of a data type with an inline `$epistolaExample` reference, taken as
   it is; an example has a stored and a resolved form, as a contract has (part 1a).

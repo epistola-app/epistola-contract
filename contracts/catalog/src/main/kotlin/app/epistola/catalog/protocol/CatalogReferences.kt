@@ -26,7 +26,7 @@ import app.epistola.template.model.ThemeRefOverride
  * | a variant's attribute key | `<alias>.<key>` (`system.locale`) |
  * | a template's quality binding | `quality.profiles[].catalogKey`, `quality.overrides[].profile.catalogKey` (with `key`) |
  * | a data contract, parameter schema or data type schema (wire v9) | a `$ref` `epistola:dataType/{alias}/{key}` |
- * | a template's or data type's data example (wire v9) | an `$example` `epistola:dataType/{alias}/{key}#{exampleKey}` |
+ * | a template's or data type's data example (wire v9) | an `$epistolaExample` `epistola:dataType/{alias}/{key}#{exampleKey}` |
  *
  * The manifest's own references (`catalog.defaultTheme`, `catalog.quality`, the `dependencies` index) are checked where
  * the manifest is. A reference to the catalog itself names no alias; one that names the catalog's own
