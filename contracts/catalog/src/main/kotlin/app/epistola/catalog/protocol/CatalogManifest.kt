@@ -146,6 +146,7 @@ data class CatalogDependency(
     JsonSubTypes.Type(value = DependencyRef.CodeList::class, name = "codeList"),
     JsonSubTypes.Type(value = DependencyRef.Font::class, name = "font"),
     JsonSubTypes.Type(value = DependencyRef.QualityProfile::class, name = "qualityProfile"),
+    JsonSubTypes.Type(value = DependencyRef.DataType::class, name = "dataType"),
 )
 sealed class DependencyRef {
     /**
@@ -210,6 +211,12 @@ sealed class DependencyRef {
 
     /** Quality profile in another catalog (wire v8, contract ADR 0010). */
     data class QualityProfile(
+        override val catalogKey: String,
+        override val key: String,
+    ) : DependencyRef()
+
+    /** Data type in another catalog, included by a schema or named by an example (wire v9, contract ADR 0009). */
+    data class DataType(
         override val catalogKey: String,
         override val key: String,
     ) : DependencyRef()

@@ -55,9 +55,9 @@ class CatalogValidatorTest {
 
     @Test
     fun `golden current catalog is valid`() {
-        val manifest = fixture("wire-v8/catalog.json").use { mapper.readValue(it, CatalogManifest::class.java) }
+        val manifest = fixture("wire-v9/catalog.json").use { mapper.readValue(it, CatalogManifest::class.java) }
         val details = listOf("theme/default", "template/letter").associateWith { key ->
-            fixture("wire-v8/resources/$key.json").use { mapper.readValue(it, ResourceDetail::class.java) }
+            fixture("wire-v9/resources/$key.json").use { mapper.readValue(it, ResourceDetail::class.java) }
         }
         val archive = archive(manifest, details)
 
@@ -303,7 +303,7 @@ class CatalogValidatorTest {
             val catalog = archive(
                 manifest(resources = listOf(ResourceEntry("theme", "house", "House", detailUrl = "./resources/theme/house.json"))),
                 mapOf("theme/house" to ResourceDetail(CURRENT_VERSION, theme)),
-                fingerprinted = sourceVersion >= CURRENT_VERSION,
+                fingerprinted = sourceVersion >= 8, // a release written from wire v8 carries a fingerprint
             ).also { it.sourceSchemaVersion = sourceVersion }
             return CatalogValidator.validate(catalog).findings.map { it.code to it.path }
         }
@@ -1153,12 +1153,7 @@ class CatalogValidatorTest {
 
     @Test
     fun `a data model reference that does not resolve is a finding, with or without examples`() {
-        val unresolvable = listOf(
-            "#/\$defs/missing",
-            "other.json",
-            "https://epistola.app/schemas/richtext-block-v9.json",
-            "https://example.invalid/address.json",
-        )
+        val unresolvable = listOf("#/\$defs/missing")
         for (ref in unresolvable) {
             val dataModel = mapOf(
                 "type" to "object",
@@ -1282,7 +1277,7 @@ class CatalogValidatorTest {
             val catalog = archive(
                 manifest(resources = listOf(ResourceEntry("template", "letter", "Letter", detailUrl = detailUrl))),
                 mapOf("template/letter" to detail),
-                fingerprinted = sourceVersion >= CURRENT_VERSION,
+                fingerprinted = sourceVersion >= 8, // a release written from wire v8 carries a fingerprint
             )
             catalog.sourceSchemaVersion = sourceVersion
             return CatalogValidator.validate(catalog).findings.map { it.code to it.path }

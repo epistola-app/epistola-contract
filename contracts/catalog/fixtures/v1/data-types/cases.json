@@ -1,0 +1,1341 @@
+{
+  "description": "What each data type operation gives (contract ADR 0009): check (findings by code and JSON Pointer), bundle (part 8), fieldView (part 3b) and resolveExample (part 1a), each in a scope of scopes.json. The Kotlin module and the TypeScript package both run every case; key order is not significant, array order is.",
+  "cases": [
+    {
+      "name": "own and aliased references that resolve",
+      "operation": "check",
+      "scope": "letters",
+      "input": {
+        "type": "object",
+        "properties": {
+          "a": {
+            "$ref": "epistola:dataType/address"
+          },
+          "b": {
+            "$ref": "epistola:dataType/common/address"
+          },
+          "c": {
+            "$ref": "#/$defs/x"
+          },
+          "d": {
+            "$ref": "https://epistola.app/schemas/richtext-block-v1.json"
+          }
+        },
+        "$defs": {
+          "x": {
+            "type": "string"
+          }
+        }
+      },
+      "expected": []
+    },
+    {
+      "name": "refused references",
+      "operation": "check",
+      "scope": "letters",
+      "input": {
+        "type": "object",
+        "properties": {
+          "web": {
+            "$ref": "https://schemas.example.org/address.json"
+          },
+          "relative": {
+            "$ref": "address.json"
+          },
+          "file": {
+            "$ref": "file:///etc/schema.json"
+          },
+          "notBuiltIn": {
+            "$ref": "https://epistola.app/schemas/other.json"
+          },
+          "fragment": {
+            "$ref": "epistola:dataType/party#/properties/address"
+          },
+          "badKey": {
+            "$ref": "epistola:dataType/Bad_Key"
+          },
+          "otherType": {
+            "$ref": "epistola:theme/house"
+          },
+          "tooDeep": {
+            "$ref": "epistola:dataType/common/geo/country"
+          }
+        }
+      },
+      "expected": [
+        {
+          "code": "CATALOG_SCHEMA_REFERENCE_EXTERNAL",
+          "pointer": "/properties/web/$ref"
+        },
+        {
+          "code": "CATALOG_SCHEMA_REFERENCE_EXTERNAL",
+          "pointer": "/properties/relative/$ref"
+        },
+        {
+          "code": "CATALOG_SCHEMA_REFERENCE_EXTERNAL",
+          "pointer": "/properties/file/$ref"
+        },
+        {
+          "code": "CATALOG_SCHEMA_REFERENCE_EXTERNAL",
+          "pointer": "/properties/notBuiltIn/$ref"
+        },
+        {
+          "code": "CATALOG_SCHEMA_REFERENCE_FRAGMENT",
+          "pointer": "/properties/fragment/$ref"
+        },
+        {
+          "code": "CATALOG_SCHEMA_REFERENCE_INVALID",
+          "pointer": "/properties/badKey/$ref"
+        },
+        {
+          "code": "CATALOG_SCHEMA_REFERENCE_INVALID",
+          "pointer": "/properties/otherType/$ref"
+        },
+        {
+          "code": "CATALOG_SCHEMA_REFERENCE_INVALID",
+          "pointer": "/properties/tooDeep/$ref"
+        }
+      ]
+    },
+    {
+      "name": "a data type that is not there, an undeclared alias, and one whose content is not at hand",
+      "operation": "check",
+      "scope": "letters",
+      "input": {
+        "type": "object",
+        "properties": {
+          "a": {
+            "$ref": "epistola:dataType/nothing"
+          },
+          "b": {
+            "$ref": "epistola:dataType/elsewhere/address"
+          },
+          "c": {
+            "$ref": "epistola:dataType/remote/address"
+          },
+          "d": {
+            "$ref": "epistola:dataType/common/nothing"
+          }
+        }
+      },
+      "expected": [
+        {
+          "code": "CATALOG_DATA_TYPE_MISSING",
+          "pointer": "/properties/a/$ref"
+        },
+        {
+          "code": "CATALOG_DEPENDENCY_CATALOG_UNDECLARED",
+          "pointer": "/properties/b/$ref"
+        },
+        {
+          "code": "CATALOG_DATA_TYPE_MISSING",
+          "pointer": "/properties/d/$ref"
+        }
+      ]
+    },
+    {
+      "name": "a contract including a data type that includes itself through another",
+      "operation": "check",
+      "scope": "letters",
+      "input": {
+        "$ref": "epistola:dataType/loop-a"
+      },
+      "expected": [
+        {
+          "code": "CATALOG_DATA_TYPE_CYCLE",
+          "pointer": "/$ref"
+        }
+      ]
+    },
+    {
+      "name": "a data type that includes itself through another",
+      "operation": "check",
+      "scope": "letters",
+      "self": "loop-a",
+      "input": {
+        "type": "object",
+        "properties": {
+          "b": {
+            "$ref": "epistola:dataType/loop-b"
+          }
+        }
+      },
+      "expected": [
+        {
+          "code": "CATALOG_DATA_TYPE_CYCLE",
+          "pointer": "/properties/b/$ref"
+        }
+      ]
+    },
+    {
+      "name": "a data type's schema with an $id",
+      "operation": "check",
+      "scope": "letters",
+      "self": "money",
+      "input": {
+        "$id": "https://acme.com/money.json",
+        "type": "number"
+      },
+      "expected": [
+        {
+          "code": "CATALOG_DATA_TYPE_ID_PRESENT",
+          "pointer": "/$id"
+        }
+      ]
+    },
+    {
+      "name": "data is not walked, names are not keywords, $example is reserved",
+      "operation": "check",
+      "scope": "letters",
+      "input": {
+        "type": "object",
+        "properties": {
+          "$ref": {
+            "type": "string"
+          },
+          "fixed": {
+            "const": {
+              "$ref": "https://example.org/x.json"
+            }
+          },
+          "choice": {
+            "enum": [
+              {
+                "$ref": "https://example.org/x.json"
+              }
+            ]
+          },
+          "fallback": {
+            "type": "object",
+            "default": {
+              "$ref": "https://example.org/x.json"
+            }
+          },
+          "nested": {
+            "type": "object",
+            "properties": {
+              "$example": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "expected": [
+        {
+          "code": "CATALOG_SCHEMA_PROPERTY_RESERVED",
+          "pointer": "/properties/nested/properties/$example"
+        }
+      ]
+    },
+    {
+      "name": "a contract with data types, a local reference inside one, and a built-in schema",
+      "operation": "bundle",
+      "scope": "letters",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "$id": "https://acme.com/invoice.json",
+        "type": "object",
+        "properties": {
+          "billing": {
+            "$ref": "epistola:dataType/address",
+            "description": "Where the invoice goes"
+          },
+          "customer": {
+            "$ref": "epistola:dataType/party"
+          },
+          "total": {
+            "$ref": "epistola:dataType/money"
+          },
+          "note": {
+            "$ref": "https://epistola.app/schemas/richtext-inline-v1.json"
+          },
+          "reference": {
+            "$ref": "#/$defs/reference"
+          }
+        },
+        "$defs": {
+          "reference": {
+            "type": "string",
+            "pattern": "^F-"
+          }
+        }
+      },
+      "expected": {
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "billing": {
+              "$ref": "#/$defs/address",
+              "description": "Where the invoice goes"
+            },
+            "customer": {
+              "$ref": "#/$defs/party"
+            },
+            "total": {
+              "$ref": "#/$defs/money"
+            },
+            "note": {
+              "$ref": "#/$defs/richtext-inline-v1"
+            },
+            "reference": {
+              "$ref": "#/$defs/reference"
+            }
+          },
+          "$defs": {
+            "reference": {
+              "type": "string",
+              "pattern": "^F-"
+            },
+            "address": {
+              "type": "object",
+              "properties": {
+                "street": {
+                  "type": "string",
+                  "description": "Street and number"
+                },
+                "postalCode": {
+                  "type": "string"
+                },
+                "city": {
+                  "type": "string"
+                },
+                "country": {
+                  "$ref": "#/$defs/geo.country"
+                }
+              },
+              "required": [
+                "street",
+                "city"
+              ]
+            },
+            "geo.country": {
+              "type": "string",
+              "enum": [
+                "NL",
+                "BE",
+                "DE"
+              ]
+            },
+            "party": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "address": {
+                  "$ref": "#/$defs/address"
+                },
+                "lines": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/party/$defs/line"
+                  }
+                }
+              },
+              "$defs": {
+                "line": {
+                  "type": "string",
+                  "maxLength": 80
+                }
+              }
+            },
+            "money": {
+              "type": "number",
+              "minimum": 0
+            },
+            "richtext-inline-v1": {
+              "title": "Epistola Rich Text (inline) v1",
+              "description": "ProseMirror document subset accepted as an *inline* rich-text parameter value. The value must be a doc with exactly one paragraph. Allowed inline nodes: text, hard_break. Allowed marks: strong, em, underline, strikethrough, subscript, superscript, link, textStyle. Block-level nodes (lists, multiple paragraphs, headings) and expressions are disallowed — for those, use richtext-block-v1.json. Marks are duplicated here (not $ref'd across schemas) so this schema is self-contained when networknt resolves it standalone.",
+              "type": "object",
+              "required": [
+                "type",
+                "content"
+              ],
+              "properties": {
+                "type": {
+                  "const": "doc"
+                },
+                "content": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 1,
+                  "items": {
+                    "$ref": "#/$defs/richtext-inline-v1/$defs/paragraph"
+                  }
+                }
+              },
+              "additionalProperties": false,
+              "$defs": {
+                "paragraph": {
+                  "type": "object",
+                  "required": [
+                    "type"
+                  ],
+                  "properties": {
+                    "type": {
+                      "const": "paragraph"
+                    },
+                    "attrs": {
+                      "type": "object",
+                      "additionalProperties": true
+                    },
+                    "content": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/$defs/richtext-inline-v1/$defs/inlineNode"
+                      }
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "inlineNode": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/$defs/richtext-inline-v1/$defs/textNode"
+                    },
+                    {
+                      "$ref": "#/$defs/richtext-inline-v1/$defs/hardBreak"
+                    }
+                  ]
+                },
+                "textNode": {
+                  "type": "object",
+                  "required": [
+                    "type",
+                    "text"
+                  ],
+                  "properties": {
+                    "type": {
+                      "const": "text"
+                    },
+                    "text": {
+                      "type": "string"
+                    },
+                    "marks": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/$defs/richtext-inline-v1/$defs/mark"
+                      }
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "hardBreak": {
+                  "type": "object",
+                  "required": [
+                    "type"
+                  ],
+                  "properties": {
+                    "type": {
+                      "enum": [
+                        "hard_break",
+                        "hardBreak"
+                      ]
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "mark": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/$defs/richtext-inline-v1/$defs/markStrong"
+                    },
+                    {
+                      "$ref": "#/$defs/richtext-inline-v1/$defs/markEm"
+                    },
+                    {
+                      "$ref": "#/$defs/richtext-inline-v1/$defs/markUnderline"
+                    },
+                    {
+                      "$ref": "#/$defs/richtext-inline-v1/$defs/markStrikethrough"
+                    },
+                    {
+                      "$ref": "#/$defs/richtext-inline-v1/$defs/markSubscript"
+                    },
+                    {
+                      "$ref": "#/$defs/richtext-inline-v1/$defs/markSuperscript"
+                    },
+                    {
+                      "$ref": "#/$defs/richtext-inline-v1/$defs/markLink"
+                    },
+                    {
+                      "$ref": "#/$defs/richtext-inline-v1/$defs/markTextStyle"
+                    }
+                  ]
+                },
+                "markStrong": {
+                  "type": "object",
+                  "required": [
+                    "type"
+                  ],
+                  "properties": {
+                    "type": {
+                      "enum": [
+                        "strong",
+                        "bold"
+                      ]
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "markEm": {
+                  "type": "object",
+                  "required": [
+                    "type"
+                  ],
+                  "properties": {
+                    "type": {
+                      "enum": [
+                        "em",
+                        "italic"
+                      ]
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "markUnderline": {
+                  "type": "object",
+                  "required": [
+                    "type"
+                  ],
+                  "properties": {
+                    "type": {
+                      "const": "underline"
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "markStrikethrough": {
+                  "type": "object",
+                  "required": [
+                    "type"
+                  ],
+                  "properties": {
+                    "type": {
+                      "enum": [
+                        "strike",
+                        "strikethrough"
+                      ]
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "markSubscript": {
+                  "type": "object",
+                  "required": [
+                    "type"
+                  ],
+                  "properties": {
+                    "type": {
+                      "const": "subscript"
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "markSuperscript": {
+                  "type": "object",
+                  "required": [
+                    "type"
+                  ],
+                  "properties": {
+                    "type": {
+                      "const": "superscript"
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "markLink": {
+                  "type": "object",
+                  "required": [
+                    "type",
+                    "attrs"
+                  ],
+                  "properties": {
+                    "type": {
+                      "const": "link"
+                    },
+                    "attrs": {
+                      "type": "object",
+                      "required": [
+                        "href"
+                      ],
+                      "properties": {
+                        "href": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "target": {
+                          "type": "string"
+                        },
+                        "rel": {
+                          "type": "string"
+                        },
+                        "title": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "markTextStyle": {
+                  "type": "object",
+                  "required": [
+                    "type"
+                  ],
+                  "properties": {
+                    "type": {
+                      "const": "textStyle"
+                    },
+                    "attrs": {
+                      "type": "object",
+                      "properties": {
+                        "color": {
+                          "type": "string",
+                          "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "findings": [],
+        "unavailable": []
+      }
+    },
+    {
+      "name": "a diamond: two releases of geo, named apart by version",
+      "operation": "bundle",
+      "scope": "letters",
+      "input": {
+        "type": "object",
+        "properties": {
+          "home": {
+            "$ref": "epistola:dataType/address"
+          },
+          "office": {
+            "$ref": "epistola:dataType/common/address"
+          }
+        }
+      },
+      "expected": {
+        "schema": {
+          "type": "object",
+          "properties": {
+            "home": {
+              "$ref": "#/$defs/address"
+            },
+            "office": {
+              "$ref": "#/$defs/common.address"
+            }
+          },
+          "$defs": {
+            "address": {
+              "type": "object",
+              "properties": {
+                "street": {
+                  "type": "string",
+                  "description": "Street and number"
+                },
+                "postalCode": {
+                  "type": "string"
+                },
+                "city": {
+                  "type": "string"
+                },
+                "country": {
+                  "$ref": "#/$defs/shared.geo.country@1.0.0"
+                }
+              },
+              "required": [
+                "street",
+                "city"
+              ]
+            },
+            "shared.geo.country@1.0.0": {
+              "type": "string",
+              "enum": [
+                "NL",
+                "BE",
+                "DE"
+              ]
+            },
+            "common.address": {
+              "type": "object",
+              "properties": {
+                "line": {
+                  "type": "string"
+                },
+                "country": {
+                  "$ref": "#/$defs/shared.geo.country@2.0.0"
+                }
+              }
+            },
+            "shared.geo.country@2.0.0": {
+              "type": "string",
+              "pattern": "^[A-Z]{2}$"
+            }
+          }
+        },
+        "findings": [],
+        "unavailable": []
+      }
+    },
+    {
+      "name": "a data type named like one of the contract's own $defs is qualified",
+      "operation": "bundle",
+      "scope": "letters",
+      "input": {
+        "type": "object",
+        "properties": {
+          "a": {
+            "$ref": "epistola:dataType/money"
+          },
+          "b": {
+            "$ref": "#/$defs/money"
+          }
+        },
+        "$defs": {
+          "money": {
+            "type": "string"
+          }
+        }
+      },
+      "expected": {
+        "schema": {
+          "type": "object",
+          "properties": {
+            "a": {
+              "$ref": "#/$defs/acme.letters.money"
+            },
+            "b": {
+              "$ref": "#/$defs/money"
+            }
+          },
+          "$defs": {
+            "money": {
+              "type": "string"
+            },
+            "acme.letters.money": {
+              "type": "number",
+              "minimum": 0
+            }
+          }
+        },
+        "findings": [],
+        "unavailable": []
+      }
+    },
+    {
+      "name": "a whole contract that is one data type",
+      "operation": "bundle",
+      "scope": "letters",
+      "input": {
+        "$ref": "epistola:dataType/party"
+      },
+      "expected": {
+        "schema": {
+          "$ref": "#/$defs/party",
+          "$defs": {
+            "party": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "address": {
+                  "$ref": "#/$defs/address"
+                },
+                "lines": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/party/$defs/line"
+                  }
+                }
+              },
+              "$defs": {
+                "line": {
+                  "type": "string",
+                  "maxLength": 80
+                }
+              }
+            },
+            "address": {
+              "type": "object",
+              "properties": {
+                "street": {
+                  "type": "string",
+                  "description": "Street and number"
+                },
+                "postalCode": {
+                  "type": "string"
+                },
+                "city": {
+                  "type": "string"
+                },
+                "country": {
+                  "$ref": "#/$defs/geo.country"
+                }
+              },
+              "required": [
+                "street",
+                "city"
+              ]
+            },
+            "geo.country": {
+              "type": "string",
+              "enum": [
+                "NL",
+                "BE",
+                "DE"
+              ]
+            }
+          }
+        },
+        "findings": [],
+        "unavailable": []
+      }
+    },
+    {
+      "name": "a contract that cannot be bundled while a catalog's content is not at hand",
+      "operation": "bundle",
+      "scope": "letters",
+      "input": {
+        "type": "object",
+        "properties": {
+          "a": {
+            "$ref": "epistola:dataType/remote/address"
+          }
+        }
+      },
+      "expected": {
+        "schema": null,
+        "findings": [],
+        "unavailable": [
+          "epistola:dataType/remote/address"
+        ]
+      }
+    },
+    {
+      "name": "a contract with a refused reference is not bundled",
+      "operation": "bundle",
+      "scope": "letters",
+      "input": {
+        "type": "object",
+        "properties": {
+          "a": {
+            "$ref": "https://schemas.example.org/address.json"
+          }
+        }
+      },
+      "expected": {
+        "schema": null,
+        "findings": [
+          {
+            "code": "CATALOG_SCHEMA_REFERENCE_EXTERNAL",
+            "pointer": "/properties/a/$ref"
+          }
+        ],
+        "unavailable": []
+      }
+    },
+    {
+      "name": "siblings win on annotations, required lists unite, properties join",
+      "operation": "fieldView",
+      "scope": "letters",
+      "input": {
+        "type": "object",
+        "properties": {
+          "billing": {
+            "$ref": "epistola:dataType/address",
+            "description": "Where the invoice goes",
+            "required": [
+              "postalCode"
+            ],
+            "properties": {
+              "attention": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "expected": {
+        "type": "object",
+        "properties": {
+          "billing": {
+            "type": "object",
+            "properties": {
+              "street": {
+                "type": "string",
+                "description": "Street and number"
+              },
+              "postalCode": {
+                "type": "string"
+              },
+              "city": {
+                "type": "string"
+              },
+              "country": {
+                "type": "string",
+                "enum": [
+                  "NL",
+                  "BE",
+                  "DE"
+                ]
+              },
+              "attention": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "street",
+              "city",
+              "postalCode"
+            ],
+            "description": "Where the invoice goes"
+          }
+        }
+      }
+    },
+    {
+      "name": "siblings that conflict stay a rule the view does not read",
+      "operation": "fieldView",
+      "scope": "letters",
+      "input": {
+        "$ref": "epistola:dataType/money",
+        "type": "string"
+      },
+      "expected": {
+        "type": "number",
+        "minimum": 0,
+        "allOf": [
+          {
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "name": "an allOf whose members merge is merged in",
+      "operation": "fieldView",
+      "scope": "letters",
+      "input": {
+        "allOf": [
+          {
+            "$ref": "epistola:dataType/money"
+          },
+          {
+            "maximum": 1000
+          }
+        ],
+        "title": "Total"
+      },
+      "expected": {
+        "maximum": 1000,
+        "type": "number",
+        "minimum": 0,
+        "title": "Total"
+      }
+    },
+    {
+      "name": "a closed object does not merge with one that adds a property",
+      "operation": "fieldView",
+      "scope": "letters",
+      "input": {
+        "allOf": [
+          {
+            "type": "object",
+            "properties": {
+              "a": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "properties": {
+              "b": {
+                "type": "string"
+              }
+            }
+          }
+        ]
+      },
+      "expected": {
+        "allOf": [
+          {
+            "type": "object",
+            "properties": {
+              "a": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "properties": {
+              "b": {
+                "type": "string"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "a built-in reference is not followed",
+      "operation": "fieldView",
+      "scope": "letters",
+      "input": {
+        "type": "object",
+        "properties": {
+          "body": {
+            "$ref": "https://epistola.app/schemas/richtext-inline-v1.json",
+            "title": "Body"
+          }
+        }
+      },
+      "expected": {
+        "type": "object",
+        "properties": {
+          "body": {
+            "$ref": "https://epistola.app/schemas/richtext-inline-v1.json",
+            "title": "Body"
+          }
+        }
+      }
+    },
+    {
+      "name": "a local recursive reference is followed once",
+      "operation": "fieldView",
+      "scope": "letters",
+      "input": {
+        "$ref": "#/$defs/node",
+        "$defs": {
+          "node": {
+            "type": "object",
+            "properties": {
+              "label": {
+                "type": "string"
+              },
+              "child": {
+                "$ref": "#/$defs/node"
+              }
+            }
+          }
+        }
+      },
+      "expected": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "child": {
+            "$ref": "#/$defs/node"
+          }
+        },
+        "$defs": {
+          "node": {
+            "type": "object",
+            "properties": {
+              "label": {
+                "type": "string"
+              },
+              "child": {
+                "$ref": "#/$defs/node"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a data type's own local references and its includes follow into the view",
+      "operation": "fieldView",
+      "scope": "letters",
+      "input": {
+        "$ref": "epistola:dataType/party"
+      },
+      "expected": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "address": {
+            "type": "object",
+            "properties": {
+              "street": {
+                "type": "string",
+                "description": "Street and number"
+              },
+              "postalCode": {
+                "type": "string"
+              },
+              "city": {
+                "type": "string"
+              },
+              "country": {
+                "type": "string",
+                "enum": [
+                  "NL",
+                  "BE",
+                  "DE"
+                ]
+              }
+            },
+            "required": [
+              "street",
+              "city"
+            ]
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 80
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a reference that cannot be followed stays a reference",
+      "operation": "fieldView",
+      "scope": "letters",
+      "input": {
+        "type": "object",
+        "properties": {
+          "a": {
+            "$ref": "epistola:dataType/remote/address"
+          },
+          "b": {
+            "$ref": "epistola:dataType/nothing"
+          }
+        }
+      },
+      "expected": {
+        "type": "object",
+        "properties": {
+          "a": {
+            "$ref": "epistola:dataType/remote/address"
+          },
+          "b": {
+            "$ref": "epistola:dataType/nothing"
+          }
+        }
+      }
+    },
+    {
+      "name": "a value taken from a data type's example",
+      "operation": "resolveExample",
+      "scope": "letters",
+      "input": {
+        "amount": 120,
+        "billing": {
+          "$example": "epistola:dataType/address#utrecht"
+        },
+        "items": [
+          {
+            "$example": "epistola:dataType/address#nested"
+          }
+        ]
+      },
+      "expected": {
+        "data": {
+          "amount": 120,
+          "billing": {
+            "street": "Neude 1",
+            "postalCode": "3512 AD",
+            "city": "Utrecht",
+            "country": "NL"
+          },
+          "items": [
+            {
+              "street": "Neude 1",
+              "postalCode": "3512 AD",
+              "city": "Utrecht",
+              "country": "NL"
+            }
+          ]
+        },
+        "findings": [],
+        "unavailable": []
+      }
+    },
+    {
+      "name": "a whole example that is one data type's example, resolved through others",
+      "operation": "resolveExample",
+      "scope": "letters",
+      "input": {
+        "$example": "epistola:dataType/party#jansen"
+      },
+      "expected": {
+        "data": {
+          "name": "Jansen",
+          "address": {
+            "street": "Neude 1",
+            "postalCode": "3512 AD",
+            "city": "Utrecht",
+            "country": "NL"
+          }
+        },
+        "findings": [],
+        "unavailable": []
+      }
+    },
+    {
+      "name": "references that do not resolve",
+      "operation": "resolveExample",
+      "scope": "letters",
+      "input": {
+        "missingExample": {
+          "$example": "epistola:dataType/address#amsterdam"
+        },
+        "missingType": {
+          "$example": "epistola:dataType/nothing#utrecht"
+        },
+        "undeclared": {
+          "$example": "epistola:dataType/elsewhere/address#utrecht"
+        },
+        "remote": {
+          "$example": "epistola:dataType/remote/address#utrecht"
+        },
+        "beside": {
+          "$example": "epistola:dataType/address#utrecht",
+          "city": "Amsterdam"
+        },
+        "notString": {
+          "$example": 1
+        },
+        "malformed": {
+          "$example": "epistola:dataType/address"
+        }
+      },
+      "expected": {
+        "data": {
+          "missingExample": {
+            "$example": "epistola:dataType/address#amsterdam"
+          },
+          "missingType": {
+            "$example": "epistola:dataType/nothing#utrecht"
+          },
+          "undeclared": {
+            "$example": "epistola:dataType/elsewhere/address#utrecht"
+          },
+          "remote": {
+            "$example": "epistola:dataType/remote/address#utrecht"
+          },
+          "beside": {
+            "$example": "epistola:dataType/address#utrecht",
+            "city": "Amsterdam"
+          },
+          "notString": {
+            "$example": 1
+          },
+          "malformed": {
+            "$example": "epistola:dataType/address"
+          }
+        },
+        "findings": [
+          {
+            "code": "CATALOG_DATA_EXAMPLE_MISSING",
+            "pointer": "/missingExample"
+          },
+          {
+            "code": "CATALOG_DATA_TYPE_MISSING",
+            "pointer": "/missingType"
+          },
+          {
+            "code": "CATALOG_DEPENDENCY_CATALOG_UNDECLARED",
+            "pointer": "/undeclared"
+          },
+          {
+            "code": "CATALOG_DATA_EXAMPLE_REFERENCE_INVALID",
+            "pointer": "/beside"
+          },
+          {
+            "code": "CATALOG_DATA_EXAMPLE_REFERENCE_INVALID",
+            "pointer": "/notString"
+          },
+          {
+            "code": "CATALOG_DATA_EXAMPLE_REFERENCE_INVALID",
+            "pointer": "/malformed"
+          }
+        ],
+        "unavailable": [
+          "epistola:dataType/remote/address#utrecht"
+        ]
+      }
+    },
+    {
+      "name": "an example that refers to itself through another",
+      "operation": "resolveExample",
+      "scope": "letters",
+      "self": "echo#first",
+      "input": {
+        "next": {
+          "$example": "epistola:dataType/echo#second"
+        }
+      },
+      "expected": {
+        "data": {
+          "next": {
+            "next": {
+              "$example": "epistola:dataType/echo#first"
+            }
+          }
+        },
+        "findings": [
+          {
+            "code": "CATALOG_DATA_EXAMPLE_CYCLE",
+            "pointer": "/next"
+          }
+        ],
+        "unavailable": []
+      }
+    },
+    {
+      "name": "plain data is returned as it is",
+      "operation": "resolveExample",
+      "scope": "letters",
+      "input": [
+        1,
+        "two",
+        null,
+        {
+          "three": [
+            true
+          ]
+        }
+      ],
+      "expected": {
+        "data": [
+          1,
+          "two",
+          null,
+          {
+            "three": [
+              true
+            ]
+          }
+        ],
+        "findings": [],
+        "unavailable": []
+      }
+    }
+  ]
+}

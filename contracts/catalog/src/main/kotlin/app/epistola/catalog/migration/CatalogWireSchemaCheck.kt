@@ -31,8 +31,8 @@ import tools.jackson.databind.node.ObjectNode
 internal object CatalogWireSchemaCheck {
     private const val SCHEMA_BASE = "https://epistola.app/schemas/"
     private val schemaFiles = listOf(
-        "catalog-manifest-v8.schema.json",
-        "resource-detail-v8.schema.json",
+        "catalog-manifest-v9.schema.json",
+        "resource-detail-v9.schema.json",
         "template-document-v8.schema.json",
         "template-shared-v8.schema.json",
         "theme-v8.schema.json",
@@ -49,8 +49,8 @@ internal object CatalogWireSchemaCheck {
         )
     }
 
-    private val manifestSchema: Schema by lazy { schemaAt("catalog-manifest-v8.schema.json") }
-    private val catalogResourceSchema: Schema by lazy { schemaAt("resource-detail-v8.schema.json#/\$defs/CatalogResource") }
+    private val manifestSchema: Schema by lazy { schemaAt("catalog-manifest-v9.schema.json") }
+    private val catalogResourceSchema: Schema by lazy { schemaAt("resource-detail-v9.schema.json#/\$defs/CatalogResource") }
 
     /** Each resource type's own definition, so a resource is judged only by the one its `type` names. */
     private val resourceSchemas: Map<String, Schema> by lazy {
@@ -63,7 +63,8 @@ internal object CatalogWireSchemaCheck {
             "codeList" to "CodeListResource",
             "font" to "FontResource",
             "qualityProfile" to "QualityProfileResource",
-        ).mapValues { (_, definition) -> schemaAt("resource-detail-v8.schema.json#/\$defs/$definition") }
+            "dataType" to "DataTypeResource",
+        ).mapValues { (_, definition) -> schemaAt("resource-detail-v9.schema.json#/\$defs/$definition") }
     }
 
     private fun schemaAt(location: String): Schema = registry.getSchema(SchemaLocation.of(SCHEMA_BASE + location))

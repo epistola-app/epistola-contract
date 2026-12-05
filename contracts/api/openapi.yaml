@@ -443,7 +443,7 @@ info:
 # Catalog wire and template-model versions this API expects. The server stubs' CatalogContractVersionTest
 # holds them to the catalog build.
 x-epistola-catalog-contract:
-  wireSchemaVersion: 8
+  wireSchemaVersion: 9
   templateModelVersion: 1
 
 servers:

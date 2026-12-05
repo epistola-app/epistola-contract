@@ -27,9 +27,14 @@ object ParameterSchemaValidator {
     /**
      * Validates the supported JSON Schema subset.
      *
-     * Supported properties are primitive values or arrays of primitives;
-     * string formats are limited to `date` and `date-time`. The validator also
-     * checks reserved names, required-property closure, and default values.
+     * Supported properties are primitive values or arrays of primitives, a
+     * type of which may also allow null (`["string", "null"]`), with any string
+     * format and any value rule (contract ADR 0009 part 7). Rendering does not
+     * enforce value rules on a parameter's value. The validator also checks
+     * reserved names, required-property closure, and default values.
+     *
+     * A schema that includes data types is validated on its field view
+     * ([app.epistola.catalog.schema.DataContracts.fieldView]), never as written.
      *
      * @param schema schema object to inspect without mutating it.
      * @param path finding-path prefix used by the embedding resource.
@@ -69,24 +74,17 @@ object ParameterSchemaValidator {
                 findings.error(PARAMETER_NAME_RESERVED, "$path.properties", "parameter name '$name' collides with a reserved scope name")
             }
             val definition = rawDefinition as? Map<*, *>
-            val type = definition?.get("type") as? String
+            val (type, nullable) = typeOf(definition?.get("type"))
             if (type !in primitiveTypes && type != "array") {
-                findings.error(PARAMETER_TYPE_UNSUPPORTED, "$path.properties.$name.type", "parameter '$name' has unsupported type '${type ?: "<missing>"}'")
+                findings.error(PARAMETER_TYPE_UNSUPPORTED, "$path.properties.$name.type", "parameter '$name' has unsupported type '${describe(definition?.get("type"))}'")
                 return@forEach
             }
-            val effectiveType = if (type == "array") (definition?.get("items") as? Map<*, *>)?.get("type") as? String else type
+            val effectiveType = if (type == "array") typeOf((definition?.get("items") as? Map<*, *>)?.get("type")).first else type
             if (type == "array" && effectiveType !in primitiveTypes) {
                 findings.error(PARAMETER_TYPE_UNSUPPORTED, "$path.properties.$name.items.type", "array parameter '$name' must contain primitives")
             }
-            val format = if (type == "array") {
-                ((definition?.get("items") as? Map<*, *>)?.get("format") as? String)
-            } else {
-                definition?.get("format") as? String
-            }
-            if (effectiveType == "string" && format != null && format !in setOf("date", "date-time")) {
-                findings.error(PARAMETER_TYPE_UNSUPPORTED, "$path.properties.$name.format", "parameter '$name' has unsupported string format '$format'")
-            }
-            if (definition?.containsKey("default") == true && !defaultMatches(definition["default"], type, effectiveType)) {
+            val default = definition?.get("default")
+            if (definition?.containsKey("default") == true && !(nullable && default == null) && !defaultMatches(default, type, effectiveType)) {
                 findings.error(PARAMETER_DEFAULT_TYPE_MISMATCH, "$path.properties.$name.default", "parameter '$name' default does not match its declared type")
             }
         }
@@ -98,6 +96,26 @@ object ParameterSchemaValidator {
                 findings.error(PARAMETER_REQUIRED_UNKNOWN, "$path.required", "required parameter '$name' is not declared in properties")
             }
         }
+    }
+
+    /**
+     * The one type a parameter has, and whether it also allows null: `"string"`, or a list of one type
+     * and optionally `"null"`. Anything else has no single type (null).
+     */
+    private fun typeOf(raw: Any?): Pair<String?, Boolean> = when (raw) {
+        is String -> raw to false
+        is List<*> -> {
+            val types = raw.filterIsInstance<String>()
+            val nonNull = types.filter { it != "null" }
+            if (types.size == raw.size && nonNull.size == 1 && types.size == types.distinct().size) nonNull.single() to (types.size == 2) else null to false
+        }
+        else -> null to false
+    }
+
+    private fun describe(raw: Any?): String = when (raw) {
+        null -> "<missing>"
+        is List<*> -> raw.joinToString(", ", "[", "]")
+        else -> raw.toString()
     }
 
     private fun defaultMatches(

@@ -32,7 +32,7 @@ import kotlin.test.assertTrue
 /**
  * Quality profiles in catalog wire v8 (contract ADR 0010): the resource and the quality binding of a
  * catalog and a template, as the model binds them, the schema accepts them, the validator judges them
- * and the fingerprint covers them. Built on the golden wire-v8 fixture.
+ * and the fingerprint covers them. Built on the golden wire-v9 fixture.
  */
 class QualityProfileContractTest {
     private val mapper = jsonMapper { addModule(kotlinModule()) }
@@ -205,7 +205,7 @@ class QualityProfileContractTest {
     private fun profile(): QualityProfileResource = mapper.readValue(PROFILE, ResourceDetail::class.java).resource as QualityProfileResource
 
     /**
-     * The golden wire-v8 catalog, with the profile [profile] added unless [withProfile] is false, and
+     * The golden wire-v9 catalog, with the profile [profile] added unless [withProfile] is false, and
      * the catalog's and the template's bindings. Declares no fingerprint unless it is the golden one.
      */
     private fun archive(
@@ -214,9 +214,9 @@ class QualityProfileContractTest {
         catalogQuality: QualityBinding? = null,
         templateQuality: QualityBinding? = null,
     ): CatalogArchive {
-        val manifest = fixture("wire-v8/catalog.json").use { mapper.readValue(it, CatalogManifest::class.java) }
+        val manifest = fixture("wire-v9/catalog.json").use { mapper.readValue(it, CatalogManifest::class.java) }
         val details = listOf("theme/default", "template/letter").associateWith { key ->
-            fixture("wire-v8/resources/$key.json").use { mapper.readValue(it, ResourceDetail::class.java) }
+            fixture("wire-v9/resources/$key.json").use { mapper.readValue(it, ResourceDetail::class.java) }
         }.toMutableMap()
         if (!withProfile && catalogQuality == null && templateQuality == null) {
             return CatalogArchive(manifest, details, paths(details), CONTENT)
