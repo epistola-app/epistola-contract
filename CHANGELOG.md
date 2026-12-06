@@ -65,7 +65,7 @@ libraries.
 
 ### Docs
 
-- ADR 0009 revised (still proposed): shared schemas are now **data types** (`dataType`,
+- ADR 0009 accepted. Revised before acceptance: shared schemas are now **data types** (`dataType`,
   `epistola:dataType/{key}`), arriving in wire v9 with a contract minor; external URLs are refused
   except the built-in rich-text ids, now when a schema is saved too; a data type's examples hold
   any JSON value; any keyword may stand beside a reference, read through one field view the
@@ -73,7 +73,8 @@ libraries.
   `parameterSchema`; compatibility judges a data type itself as well as the contracts that
   include it, and a change reaches another catalog's contracts when it moves its pin; examples can
   refer to a data type's examples inline (`$epistolaExample`), and stencil parameters may come from a
-  data type within a widened parameter subset.
+  data type within a widened parameter subset. At acceptance, `$schema` names 2020-12 over `http`
+  as well as `https` wherever the catalog module reads it.
 
 ## [2.1.1] - 2026-11-20
 
