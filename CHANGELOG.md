@@ -28,8 +28,12 @@ libraries.
 - Where a data type is involved, a schema is JSON Schema 2020-12 and its formats are checked
   (contract ADR 0009 part 2): a data type, or a contract or parameter schema including one, whose
   `$schema` names another dialect is refused (`CATALOG_SCHEMA_DIALECT_UNSUPPORTED`, Kotlin and npm),
-  and their examples must match each `format` (`email`, `date`, `uuid`, …). A contract without data
-  types is judged as before.
+  and their examples must match each `format` (`email`, `date`, `uuid`, …).
+- A template's `checkFormats` (wire v9): whether its contract's formats are checked, in any dialect;
+  a contract that includes a data type is checked either way (`DataContracts.checksFormats`,
+  `checksFormats` in npm). Missing, the contract's dialect decides as before: drafts 4, 6 and 7
+  check formats, 2019-09 and 2020-12 do not (`SchemaDialects.formatsCheckedByDefault`,
+  `formatsCheckedByDefault` in npm), so nothing a contract accepted changes and nothing is migrated.
 - `SchemaDialects.relabelFindings` (Kotlin) and `relabelFindings` (npm): where declaring a schema
   JSON Schema 2020-12 would change what it accepts, keyword by keyword
   (`CATALOG_SCHEMA_KEYWORD_CHANGES_MEANING`), for drafts 4, 6, 7 and 2019-09, so an editor or a

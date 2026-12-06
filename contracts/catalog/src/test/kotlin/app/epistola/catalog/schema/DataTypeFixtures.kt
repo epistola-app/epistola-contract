@@ -66,6 +66,8 @@ internal object DataTypeFixtures {
                 mapOf("data" to it.data, "findings" to findings(it.findings), "unavailable" to it.unavailable)
             }
             "relabel" -> findings(SchemaDialects.relabelFindings(schema()))
+            "formatsCheckedByDefault" -> SchemaDialects.formatsCheckedByDefault(schema())
+            "checksFormats" -> (input as Map<String, Any?>).let { DataContracts.checksFormats(it["checkFormats"] as Boolean?, it["schema"] as Map<String, Any?>) }
             else -> error("unknown operation $operation")
         }
         return mapper.valueToTree(result)

@@ -106,6 +106,16 @@ object DataContracts {
      */
     fun includesDataType(schema: Map<String, Any?>): Boolean = SchemaReferences.find(schema).any { it.reference is SchemaReference.DataType }
 
+    /**
+     * Whether a contract's formats are checked: always when [schema] includes a data type, so that a
+     * data type means the same wherever it is used; otherwise as its template's [checkFormats] says,
+     * and when that is missing as [schema]'s dialect has it ([SchemaDialects.formatsCheckedByDefault]).
+     */
+    fun checksFormats(
+        checkFormats: Boolean?,
+        schema: Map<String, Any?>,
+    ): Boolean = includesDataType(schema) || (checkFormats ?: SchemaDialects.formatsCheckedByDefault(schema))
+
     /** Keywords that describe rather than constrain: on a merge, the use's value wins (part 3b). */
     private val ANNOTATIONS = setOf("title", "description", "default", "examples", "deprecated", "readOnly", "writeOnly", "\$comment")
 

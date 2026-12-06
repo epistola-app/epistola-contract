@@ -51,6 +51,10 @@ function run(testCase) {
     }
     case 'relabel':
       return findings(catalog.relabelFindings(testCase.input));
+    case 'formatsCheckedByDefault':
+      return catalog.formatsCheckedByDefault(testCase.input);
+    case 'checksFormats':
+      return catalog.checksFormats(testCase.input.checkFormats, testCase.input.schema);
     default:
       throw new Error(`unknown operation ${testCase.operation}`);
   }

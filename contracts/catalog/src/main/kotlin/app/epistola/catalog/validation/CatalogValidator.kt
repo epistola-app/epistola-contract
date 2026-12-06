@@ -579,8 +579,8 @@ object ResourceValidator {
             }
             if (schemaErrors.isEmpty()) {
                 val fields = DataContracts.fieldView(schema, scope)
-                // Formats are checked where a data type is involved (part 2); a contract without one is judged as before.
-                val includesDataType = DataContracts.includesDataType(schema)
+                // Formats are checked when the template says so, and always where a data type is involved (part 2).
+                val checkFormats = DataContracts.checksFormats(resource.checkFormats, schema)
                 resource.dataExamples.orEmpty().forEachIndexed { index, example ->
                     val data = resolveExample(example.data, scope, null, context, "$path.dataExamples[$index].data", findings) ?: return@forEachIndexed
 
@@ -588,7 +588,7 @@ object ResourceValidator {
                     val withDefaults = (data as? Map<String, Any?>)?.let { PortableJsonSchema.withDefaults(it, fields) } ?: data
                     // Rendering fills an absent property from its schema default before it validates the
                     // data, so an example is held to what rendering would accept.
-                    PortableJsonSchema.validate(withDefaults, bundled, checkFormats = includesDataType).forEach { message ->
+                    PortableJsonSchema.validate(withDefaults, bundled, checkFormats = checkFormats).forEach { message ->
                         findings.error(CatalogValidationCodes.TEMPLATE_DATA_EXAMPLE_INVALID, "$path.dataExamples[$index].data", message)
                     }
                 }
@@ -1930,8 +1930,11 @@ private object PortableJsonSchema {
     private val mapper = jsonMapper { addModule(kotlinModule()) }
     private val schemaRegistry = registry(formatAssertions = null)
 
-    /** The same, its formats checked: for a data type and a schema including one (contract ADR 0009 part 2). */
+    /** The same, its formats checked: as a template's `checkFormats` asks, and for data types (contract ADR 0009 part 2). */
     private val formatCheckingRegistry = registry(formatAssertions = true)
+
+    /** The same, its formats notes in every dialect, draft 7 included: as a template's `checkFormats` off asks. */
+    private val formatIgnoringRegistry = registry(formatAssertions = false)
 
     /** [formatAssertions] null leaves formats as each dialect has them: an annotation in 2020-12. */
     private fun registry(formatAssertions: Boolean?) = SchemaRegistry.withDefaultDialect(SpecificationVersion.DRAFT_2020_12) { builder ->
@@ -1984,7 +1987,7 @@ private object PortableJsonSchema {
         return result
     }
 
-    /** [value]'s problems against [schema], its formats checked when [checkFormats] says so. */
+    /** [value]'s problems against [schema], its formats checked when [checkFormats] says so and notes otherwise. */
     fun validate(
         value: Any?,
         schema: Map<String, Any?>,
@@ -1992,7 +1995,7 @@ private object PortableJsonSchema {
     ): List<String> {
         val schemaNode = mapper.valueToTree<ObjectNode>(schema)
         relaxDateTimeInPlace(schemaNode)
-        val jsonSchema = (if (checkFormats) formatCheckingRegistry else schemaRegistry).getSchema(mapper.writeValueAsString(schemaNode))
+        val jsonSchema = (if (checkFormats) formatCheckingRegistry else formatIgnoringRegistry).getSchema(mapper.writeValueAsString(schemaNode))
         return jsonSchema.validate(mapper.writeValueAsString(value), InputFormat.JSON)
             .map { "${it.instanceLocation}: ${it.message}" }
             .sorted()

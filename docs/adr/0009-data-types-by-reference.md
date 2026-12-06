@@ -182,13 +182,32 @@ reasons:
 - `unevaluatedProperties: false` closes an object composed with `allOf`. `additionalProperties:
   false` cannot do that, because it only sees the properties declared next to it.
 
-**Formats are checked.** In 2020-12 `format` is only an annotation unless a validator is told to
-assert it, and validators differ in their default, per dialect too. Where a data type is
-involved, a value must match its `format` (`email`, `date`, `uuid` and the others the validator
-knows): a data type's examples, and the examples and data a contract including one judges. A
-contract that includes no data type keeps what its dialect does, for the same reason as above. So
-choosing a data type never loosens what an author had in draft-07, and a data type means the same
-wherever it is checked.
+**Formats are checked where data types are, and where a template asks.** In 2020-12 `format` is
+only an annotation unless a validator is told to assert it, and validators differ in their default,
+per dialect too: measured, networknt checks formats on its own in drafts 4, 6 and 7, not in 2019-09
+or 2020-12, and ajv checks them whenever its client adds `ajv-formats`, whatever the dialect. So
+whether formats are checked is not left to the dialect.
+
+- **Where a data type is involved**, a value must match its `format` (`email`, `date`, `uuid` and
+  the others the validator knows): a data type's examples, and the examples and data a contract
+  including one judges. A data type means the same wherever it is checked.
+- **A template's `checkFormats`** decides for its contract otherwise, in whatever dialect it is
+  written: true, formats are checked; false, they are annotations, in draft-07 too. An editor
+  writes it, true for a new contract. A contract that includes a data type is checked either way
+  (`DataContracts.checksFormats`, `checksFormats` in npm).
+- **Missing, the dialect decides, as before wire v9**: drafts 4, 6 and 7 check formats, 2019-09
+  and 2020-12 do not (`SchemaDialects.formatsCheckedByDefault`, with shared cases and a test
+  measuring the validator). So content from before wire v9 keeps what it checked with nothing
+  migrated. Filling the setting in on migration instead was rejected: a v8 release's fingerprint
+  is verified over its migrated content, so it would no longer match (measured), and a suite would
+  rewrite stored, content-addressed releases.
+
+The setting lives beside the schema, not in it, because a client's validator would not follow it
+there: measured, ajv refuses a schema whose `$schema` is a meta-schema it was not given (a 2020-12
+meta-schema with the format-assertion vocabulary would be the standard way to ask for format
+checks) and, in its default strict mode, a schema with a keyword it does not know. The schema stays
+plain JSON Schema, and a client that wants the suite's judgement reads `checkFormats` and configures
+its validator to match.
 
 **Why not mixed dialects.** The validator could judge a 2020-12 data type inside a draft-07
 contract: measured, it honours an embedded resource's own `$schema`. A client cannot rely on that.
@@ -207,7 +226,7 @@ in draft 7 and earlier, the keywords later drafts brought (`unevaluatedPropertie
 each measured against the validator in a test; a dialect it cannot compare is named at `$schema`.
 An editor relabels a schema the list finds nothing in, and otherwise names what is in the way, so a
 schema is never relabelled into accepting something else. Checking formats is not on the list: it
-follows from the data type, as above.
+follows from the data type and from `checkFormats`, as above, not from the dialect.
 
 ### 3. A reference is `$ref` with an `epistola:` URI
 
@@ -472,7 +491,8 @@ and in `CatalogDependencyRef.type`, and the reference rules of part 3. It rename
 nothing, and references v8's frozen template document schemas unchanged.
 
 - **The v8 → v9 migration changes no content.** An archive at v8 holds no data type, so there is
-  nothing to convert.
+  nothing to convert, and a template without `checkFormats` keeps what its dialect checked
+  (part 2).
 - **A producer built on contract 2.2 writes v9**, whatever the release holds, as every wire
   version so far has been written.
 - **An older consumer refuses a v9 archive as a whole** (`CATALOG_SCHEMA_TOO_NEW`), instead of
@@ -504,7 +524,8 @@ of the catalog that holds it.
 
 - **Wire v9:** `DataTypeResource` and `DataTypeExampleEntry` in `resource-detail-v9`, `dataType` as
   a resource type in the manifest's index and in `CatalogDependencyRef.type`, the generated
-  TypeScript types, `CatalogWireSchema.CURRENT_VERSION` 9 with the empty v8 → v9 migration,
+  TypeScript types, `CatalogWireSchema.CURRENT_VERSION` 9 with the empty v8 → v9 migration, a
+  template's `checkFormats` (part 2),
   `wireSchemaVersion` in the API's `x-epistola-catalog-contract`, and the conformance and golden
   fixtures. The dialect rule of part 2 applies to `dataModel` and `parameterSchema`.
 - **Catalog validation:** reference parsing and resolution (part 3 and 4), the checks of part 6
@@ -525,7 +546,8 @@ of the catalog that holds it.
   usage listing says which uses carry siblings. A `dataTypes` consumer permission. A release's
   changes list data types. `getTemplateDataContract`, whose `application/schema+json` response
   the clients' `Accept` handling (`ContractMediaTypes`, the Node client's `CONTRACT_OPERATIONS`)
-  must carry as the one exception. Every client, its README, and a conformance driver action and
+  must carry as the one exception. A template's `checkFormats` (part 2) on the template operations
+  that carry its contract; `getTemplateDataContract` returns the schema alone, so it cannot. Every client, its README, and a conformance driver action and
   scenario for each new operation, including one that checks the media type. All of it is
   additive, so contract 2.2 is a minor release.
 - **A reference to a data type that is not there** blocks the release (part 6), as a reference to
@@ -580,5 +602,9 @@ of the catalog that holds it.
 - The dialect rule of part 2 is enforced (`CATALOG_SCHEMA_DIALECT_UNSUPPORTED`), and formats are
   checked where a data type is involved: 2020-12 alone left them unchecked, which pushed a producer
   towards draft-07 to keep them, where siblings of a reference are ignored.
+- Whether a contract's formats are checked is a template's `checkFormats`, beside the schema;
+  missing, the dialect decides as before, so nothing is migrated (part 2). Measured: ajv follows
+  neither a format-asserting meta-schema nor an unknown keyword in the schema, and a v8 release's
+  fingerprint would not survive a migration that set the setting.
 - An example can refer to an example of a data type with an inline `$epistolaExample` reference, taken as
   it is; an example has a stored and a resolved form, as a contract has (part 1a).

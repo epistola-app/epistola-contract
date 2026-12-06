@@ -1837,6 +1837,157 @@
         ]
       },
       "expected": []
+    },
+    {
+      "name": "draft 7 checks formats on its own, with or without the trailing #",
+      "operation": "formatsCheckedByDefault",
+      "scope": "letters",
+      "input": {
+        "$schema": "http://json-schema.org/draft-07/schema",
+        "type": "object"
+      },
+      "expected": true
+    },
+    {
+      "name": "draft 4 and draft 6 check formats on their own",
+      "operation": "formatsCheckedByDefault",
+      "scope": "letters",
+      "input": {
+        "$schema": "http://json-schema.org/draft-04/schema#",
+        "type": "object"
+      },
+      "expected": true
+    },
+    {
+      "name": "2020-12 leaves formats as notes",
+      "operation": "formatsCheckedByDefault",
+      "scope": "letters",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object"
+      },
+      "expected": false
+    },
+    {
+      "name": "2019-09 leaves formats as notes",
+      "operation": "formatsCheckedByDefault",
+      "scope": "letters",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2019-09/schema",
+        "type": "object"
+      },
+      "expected": false
+    },
+    {
+      "name": "a schema without $schema is 2020-12, and leaves formats as notes",
+      "operation": "formatsCheckedByDefault",
+      "scope": "letters",
+      "input": {
+        "type": "object"
+      },
+      "expected": false
+    },
+    {
+      "name": "a dialect this cannot name leaves formats as notes",
+      "operation": "formatsCheckedByDefault",
+      "scope": "letters",
+      "input": {
+        "$schema": "https://example.com/mine",
+        "type": "object"
+      },
+      "expected": false
+    },
+    {
+      "name": "checkFormats on checks a 2020-12 contract's formats",
+      "operation": "checksFormats",
+      "scope": "letters",
+      "input": {
+        "checkFormats": true,
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "e": {
+              "type": "string",
+              "format": "email"
+            }
+          }
+        }
+      },
+      "expected": true
+    },
+    {
+      "name": "checkFormats off leaves a draft 7 contract's formats notes",
+      "operation": "checksFormats",
+      "scope": "letters",
+      "input": {
+        "checkFormats": false,
+        "schema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "e": {
+              "type": "string",
+              "format": "email"
+            }
+          }
+        }
+      },
+      "expected": false
+    },
+    {
+      "name": "without checkFormats a draft 7 contract's formats are checked, as before",
+      "operation": "checksFormats",
+      "scope": "letters",
+      "input": {
+        "schema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "e": {
+              "type": "string",
+              "format": "email"
+            }
+          }
+        }
+      },
+      "expected": true
+    },
+    {
+      "name": "without checkFormats a 2020-12 contract's formats are notes, as before",
+      "operation": "checksFormats",
+      "scope": "letters",
+      "input": {
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "e": {
+              "type": "string",
+              "format": "email"
+            }
+          }
+        }
+      },
+      "expected": false
+    },
+    {
+      "name": "a contract that includes a data type is checked even with checkFormats off",
+      "operation": "checksFormats",
+      "scope": "letters",
+      "input": {
+        "checkFormats": false,
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "to": {
+              "$ref": "epistola:dataType/address"
+            }
+          }
+        }
+      },
+      "expected": true
     }
   ]
 }

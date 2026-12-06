@@ -121,6 +121,14 @@ data class TemplateResource(
     override val metadata: Map<String, Map<String, Any?>>? = null,
     @get:JsonInclude(JsonInclude.Include.NON_NULL)
     val quality: QualityBinding? = null,
+    /**
+     * Whether the contract's formats (`email`, `date`, …) are checked, in whatever dialect it is
+     * written; off, they are notes. Missing (null) leaves it to the contract's dialect, as content
+     * from before wire v9 had it: drafts 4, 6 and 7 check formats, 2019-09 and 2020-12 do not. A
+     * contract that includes a data type has them checked either way (contract ADR 0009 part 2).
+     */
+    @get:JsonInclude(JsonInclude.Include.NON_NULL)
+    val checkFormats: Boolean? = null,
 ) : CatalogResource {
     override val type: String get() = "template"
 

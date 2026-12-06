@@ -112,6 +112,10 @@
           "type": "boolean",
           "default": true
         },
+        "checkFormats": {
+          "description": "Whether the data model's formats (email, date, ...) are checked, in whatever dialect it is written; false leaves them annotations, draft 7 included. Missing leaves it to the data model's dialect, as before wire v9: drafts 4, 6 and 7 check formats, 2019-09 and 2020-12 do not. A data model that includes a data type has its formats checked either way (contract ADR 0009 part 2).",
+          "type": "boolean"
+        },
         "dataModel": {
           "type": [
             "object",

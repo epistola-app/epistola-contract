@@ -264,6 +264,15 @@ export function includesDataType(schema: SchemaObject): boolean {
   return findSchemaReferences(schema).some((located) => located.reference.kind === 'dataType')
 }
 
+/**
+ * Whether a contract's formats are checked: always when `schema` includes a data type, so a data type
+ * means the same wherever it is used; otherwise as its template's `checkFormats` says, and when that
+ * is missing as the schema's dialect has it (`formatsCheckedByDefault`; contract ADR 0009 part 2).
+ */
+export function checksFormats(checkFormats: boolean | null | undefined, schema: SchemaObject): boolean {
+  return includesDataType(schema) || (checkFormats ?? formatsCheckedByDefault(schema))
+}
+
 function refusedFinding(pointer: string, reference: Extract<SchemaReference, { kind: 'refused' }>): SchemaFinding {
   switch (reference.reason) {
     case 'external':
@@ -683,6 +692,16 @@ const SINCE_7 = new Set(['if', 'then', 'else'])
 const ONLY_2019 = new Set(['$recursiveRef', '$recursiveAnchor'])
 
 /** `value`, a `$schema`, as a dialect; null when it names none of them. */
+/**
+ * Whether `schema`'s own dialect checks its formats: drafts 4, 6 and 7 do, 2019-09 and 2020-12 leave
+ * them as notes, and so does a schema that declares no dialect or one this cannot name. What a
+ * template without `checkFormats` does, so content from before it keeps what it checked.
+ */
+export function formatsCheckedByDefault(schema: SchemaObject | null | undefined): boolean {
+  const dialect = schemaDialectOf(schema?.$schema)
+  return dialect === 'draft-04' || dialect === 'draft-06' || dialect === 'draft-07'
+}
+
 export function schemaDialectOf(value: unknown): SchemaDialect | null {
   if (typeof value !== 'string') return null
   const name = value.replace(/#$/, '').replace(/^https?:\/\//, '')

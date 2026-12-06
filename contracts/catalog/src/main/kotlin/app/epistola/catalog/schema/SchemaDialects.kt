@@ -58,6 +58,17 @@ object SchemaDialects {
         }
     }
 
+    /** Dialects whose formats a validator checks on its own; later ones leave them as notes. */
+    private val FORMAT_ASSERTING = setOf(Dialect.DRAFT_4, Dialect.DRAFT_6, Dialect.DRAFT_7)
+
+    /**
+     * Whether [schema]'s own dialect checks its formats: drafts 4, 6 and 7 do, 2019-09 and 2020-12
+     * leave them as notes, and so does a schema that declares no dialect (and so is 2020-12) or one
+     * this cannot name. What a template without `checkFormats` does, so that content from before it
+     * keeps what it checked.
+     */
+    fun formatsCheckedByDefault(schema: Map<String, Any?>?): Boolean = dialectOf(schema?.get("\$schema")) in FORMAT_ASSERTING
+
     /**
      * Each place where declaring [schema] 2020-12 would change what it accepts, by JSON Pointer to the
      * keyword, or its `$schema` when it names a dialect this cannot judge. Empty when [schema] is
