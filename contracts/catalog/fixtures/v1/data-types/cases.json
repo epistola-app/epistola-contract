@@ -996,6 +996,41 @@
       }
     },
     {
+      "name": "an annotation beside a $ref wins over the one it refers to, and still merges",
+      "operation": "fieldView",
+      "scope": "letters",
+      "input": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "$ref": "#/$defs/amount",
+            "description": "The total of the letter"
+          }
+        },
+        "$defs": {
+          "amount": {
+            "type": "number",
+            "description": "An amount"
+          }
+        }
+      },
+      "expected": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "number",
+            "description": "The total of the letter"
+          }
+        },
+        "$defs": {
+          "amount": {
+            "type": "number",
+            "description": "An amount"
+          }
+        }
+      }
+    },
+    {
       "name": "an allOf whose members merge is merged in",
       "operation": "fieldView",
       "scope": "letters",
