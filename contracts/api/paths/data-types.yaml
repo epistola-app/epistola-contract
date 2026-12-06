@@ -21,7 +21,7 @@ data-types:
     parameters:
       - name: q
         in: query
-        description: Search term for filtering data types by key, name or description
+        description: Search term for filtering data types by name or description
         schema:
           type: string
       - name: tag

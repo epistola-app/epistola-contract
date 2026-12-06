@@ -2092,7 +2092,7 @@ public final class Driver {
                 Map.of(
                         "resourceTypes", joined(items, DataTypeUsageDto::getResourceType),
                         "resourceKeys", joined(items, DataTypeUsageDto::getResourceKey),
-                        "names", items.stream().map(DataTypeUsageDto::getName).collect(Collectors.joining("|")),
+                        "resourceNames", items.stream().map(DataTypeUsageDto::getResourceName).collect(Collectors.joining("|")),
                         "narrowed", joined(items, usage -> String.valueOf(usage.getNarrowed())),
                         "pageNumber", String.valueOf(response.getPage().getNumber()),
                         "total", String.valueOf(response.getPage().getTotal())));

@@ -295,7 +295,7 @@ DataTypeUsageDto:
   required:
     - resourceType
     - resourceKey
-    - name
+    - resourceName
     - narrowed
   properties:
     resourceType:
@@ -308,7 +308,7 @@ DataTypeUsageDto:
       $ref: './identifiers.yaml#/ResourceKey'
       description: Key of the resource that includes the data type
       example: monthly-invoice
-    name:
+    resourceName:
       type: string
       description: Display name of that resource
       example: Monthly Invoice
@@ -323,7 +323,7 @@ DataTypeUsageDto:
   example:
     resourceType: template
     resourceKey: monthly-invoice
-    name: Monthly Invoice
+    resourceName: Monthly Invoice
     narrowed: false
 
 DataTypeListResponse:

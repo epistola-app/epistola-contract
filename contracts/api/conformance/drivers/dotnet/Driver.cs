@@ -1943,7 +1943,7 @@ public static class Driver
         {
             ["resourceTypes"] = string.Join(",", items.Select(u => Show(u.ResourceType))),
             ["resourceKeys"] = string.Join(",", items.Select(u => Show(u.ResourceKey))),
-            ["names"] = string.Join("|", items.Select(u => Show(u.Name))),
+            ["resourceNames"] = string.Join("|", items.Select(u => Show(u.ResourceName))),
             ["narrowed"] = string.Join(",", items.Select(u => Bool(u.Narrowed))),
             ["pageNumber"] = Show(response.Page?.Number),
             ["total"] = Show(response.Page?.Total),

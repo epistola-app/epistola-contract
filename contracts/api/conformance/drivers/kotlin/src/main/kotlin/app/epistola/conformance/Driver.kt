@@ -1861,7 +1861,7 @@ object Driver {
             mapOf(
                 "resourceTypes" to response.items.joinToString(",") { it.resourceType },
                 "resourceKeys" to response.items.joinToString(",") { it.resourceKey },
-                "names" to response.items.joinToString("|") { it.name },
+                "resourceNames" to response.items.joinToString("|") { it.resourceName },
                 "narrowed" to response.items.joinToString(",") { it.narrowed.toString() },
                 "pageNumber" to response.page.number.toString(),
                 "total" to response.page.total.toString(),

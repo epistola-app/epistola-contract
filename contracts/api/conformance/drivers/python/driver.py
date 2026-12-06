@@ -1608,7 +1608,7 @@ def _list_data_type_usage(base_url: str, config: dict) -> None:
         {
             "resourceTypes": ",".join(_show(u.resource_type) for u in response.items),
             "resourceKeys": ",".join(_show(u.resource_key) for u in response.items),
-            "names": "|".join(_show(u.name) for u in response.items),
+            "resourceNames": "|".join(_show(u.resource_name) for u in response.items),
             "narrowed": ",".join(_show_bool(u.narrowed) for u in response.items),
             "pageNumber": _show(response.page.number),
             "total": _show(response.page.total),

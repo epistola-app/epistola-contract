@@ -399,6 +399,12 @@ template-data-contract:
       further, with the catalog's namespace and then its version. The template's own `$defs` keep
       their names. The document carries no `$id`.
 
+      A name changes only when a clash appears: a data type with the same key arriving from another
+      catalog, or an entry of the template's own `$defs` with that name, qualifies the names involved,
+      in a later release than the one that had them plain. Types generated from the names keep them
+      otherwise. A client that looks up the definition of a field follows the field's `$ref` rather
+      than building the path from a data type's key.
+
       The one response of this API that is not `application/vnd.epistola.v2+json`: its shape is
       JSON Schema's, not the API's, so it carries the registered `application/schema+json`. It is
       computed for each request and read-only: `getTemplate` returns the contract as stored, with

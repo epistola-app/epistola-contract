@@ -1405,7 +1405,7 @@ async function listDataTypeUsage(baseUrl, config) {
   await report(baseUrl, {
     resourceTypes: response.items.map((u) => show(u.resourceType)).join(','),
     resourceKeys: response.items.map((u) => show(u.resourceKey)).join(','),
-    names: response.items.map((u) => show(u.name)).join('|'),
+    resourceNames: response.items.map((u) => show(u.resourceName)).join('|'),
     narrowed: response.items.map((u) => show(u.narrowed)).join(','),
     pageNumber: show(response.page.number),
     total: show(response.page.total),
