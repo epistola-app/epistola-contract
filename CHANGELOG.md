@@ -38,6 +38,20 @@ libraries.
   JSON Schema 2020-12 would change what it accepts, keyword by keyword
   (`CATALOG_SCHEMA_KEYWORD_CHANGES_MEANING`), for drafts 4, 6, 7 and 2019-09, so an editor or a
   consumer relabels a schema that comes to include a data type only when nothing changes meaning.
+- **API: data types** (contract ADR 0009). A `DataTypes` group manages a release's data types as
+  `Stencils` manages its stencils: `listDataTypes`, `createDataType`, `getDataType`,
+  `updateDataType` (conditional with `If-Match`), `deleteDataType`, `markDataTypeReady` and
+  `listDataTypeUsage`, under `…/releases/{release}/data-types`, guarded by `REFERENCE_VIEW` and
+  `REFERENCE_EDIT`. A schema and its examples come back as stored, references included. The usage
+  listing says which uses narrow the data type with keywords beside the reference (`narrowed`).
+  Consumers get a `dataTypes` permission.
+- **API: `getTemplateDataContract`**, `…/releases/{release}/templates/{templateKey}/data-contract`:
+  a template's data contract as one self-contained JSON Schema 2020-12 document, every data type
+  it reaches copied into `$defs`, for validators and code generators. It answers
+  `application/schema+json`, the one JSON response that is not the vendor media type.
+- **API: a template's `checkFormats`** on `TemplateDto`, `CreateTemplateRequest` and
+  `UpdateTemplateRequest`: whether data must match the formats its contract names. Null or
+  omitted, the contract's dialect decides, as before.
 
 ### Changed
 

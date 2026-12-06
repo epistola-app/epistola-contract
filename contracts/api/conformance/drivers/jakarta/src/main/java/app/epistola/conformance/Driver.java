@@ -12,6 +12,7 @@ import app.epistola.client.jakarta.api.EnvironmentsApi;
 import app.epistola.client.jakarta.api.GenerationApi;
 import app.epistola.client.jakarta.api.ImagesApi;
 import app.epistola.client.jakarta.api.StencilsApi;
+import app.epistola.client.jakarta.api.DataTypesApi;
 import app.epistola.client.jakarta.api.SystemApi;
 import app.epistola.client.jakarta.api.TemplatesApi;
 import app.epistola.client.jakarta.api.VariantsApi;
@@ -90,6 +91,14 @@ import app.epistola.client.jakarta.model.ReleasedChangeDto;
 import app.epistola.client.jakarta.model.ReleasedDependencyDto;
 import app.epistola.client.jakarta.model.StencilContentDto;
 import app.epistola.client.jakarta.model.StencilUsageDto;
+import app.epistola.client.jakarta.model.CreateDataTypeRequest;
+import app.epistola.client.jakarta.model.DataTypeDto;
+import app.epistola.client.jakarta.model.DataTypeExampleDto;
+import app.epistola.client.jakarta.model.DataTypeListResponse;
+import app.epistola.client.jakarta.model.DataTypeSummaryDto;
+import app.epistola.client.jakarta.model.DataTypeUsageDto;
+import app.epistola.client.jakarta.model.DataTypeUsageListResponse;
+import app.epistola.client.jakarta.model.UpdateDataTypeRequest;
 import app.epistola.client.jakarta.model.StencilUsageListResponse;
 import app.epistola.client.jakarta.model.CatalogReleaseRefDto;
 import app.epistola.client.jakarta.model.TemplateDocument;
@@ -214,6 +223,14 @@ public final class Driver {
                 case "update-stencil-content" -> updateStencilContent(baseUrl, config);
                 case "mark-stencil-ready" -> markStencilReady(baseUrl, config);
                 case "list-stencil-usage" -> listStencilUsage(baseUrl, config);
+                case "list-data-types" -> listDataTypes(baseUrl, config);
+                case "create-data-type" -> createDataType(baseUrl, config);
+                case "get-data-type" -> getDataType(baseUrl, config);
+                case "update-data-type" -> updateDataType(baseUrl, config);
+                case "delete-data-type" -> deleteDataType(baseUrl, config);
+                case "mark-data-type-ready" -> markDataTypeReady(baseUrl, config);
+                case "list-data-type-usage" -> listDataTypeUsage(baseUrl, config);
+                case "get-template-data-contract" -> getTemplateDataContract(baseUrl, config);
                 case "get-catalog-changes" -> getCatalogChanges(baseUrl, config);
                 case "mark-catalog-ready" -> markCatalogReady(baseUrl, config);
                 case "list-environment-deployments" -> listEnvironmentDeployments(baseUrl, config);
@@ -1932,6 +1949,227 @@ public final class Driver {
                         "total", String.valueOf(response.getPage().getTotal())));
     }
 
+    /** Lists data types with {@code config.q}, {@code config.tag}, {@code config.page} and {@code config.size}, each sent only when set. */
+    private static void listDataTypes(String baseUrl, JsonObject config) {
+        DataTypeListResponse response = clients(baseUrl, config)
+                .api(DataTypesApi.class)
+                .listDataTypes(
+                        config.getString("tenantKey"),
+                        config.getString("registry"),
+                        config.getString("namespace"),
+                        config.getString("catalogKey"),
+                        config.getString("release"),
+                        optional(config, "q"),
+                        optional(config, "tag"),
+                        optionalInt(config, "page"),
+                        optionalInt(config, "size"));
+        List<DataTypeSummaryDto> items = response.getItems();
+        report(
+                baseUrl,
+                Map.of(
+                        "keys", joined(items, DataTypeSummaryDto::getKey),
+                        "names", items.stream().map(DataTypeSummaryDto::getName).collect(Collectors.joining("|")),
+                        "descriptions", items.stream().map(item -> String.valueOf(item.getDescription())).collect(Collectors.joining("|")),
+                        "statuses", joined(items, item -> String.valueOf(item.getStatus())),
+                        "pageNumber", String.valueOf(response.getPage().getNumber()),
+                        "total", String.valueOf(response.getPage().getTotal())));
+    }
+
+    /**
+     * Creates a data type with {@code config.schema} and, when present, {@code config.dataExamples}:
+     * free-form JSON, passed as a caller holding that JSON would, an example's data whatever value it is.
+     */
+    private static void createDataType(String baseUrl, JsonObject config) {
+        CreateDataTypeRequest request = new CreateDataTypeRequest()
+                .key(config.getString("key"))
+                .name(config.getString("name"))
+                .schema(freeForm(config.get("schema")))
+                .description(optional(config, "description"))
+                .dataExamples(dataTypeExamples(config));
+        try (Response response = clients(baseUrl, config)
+                .api(DataTypesApi.class)
+                .createDataTypeWithHttpInfo(
+                        config.getString("tenantKey"),
+                        config.getString("registry"),
+                        config.getString("namespace"),
+                        config.getString("catalogKey"),
+                        config.getString("release"),
+                        request)) {
+            Map<String, Object> values = new java.util.LinkedHashMap<>(dataTypeFields(response.readEntity(DataTypeDto.class)));
+            values.put("location", String.valueOf(response.getHeaderString("Location")));
+            report(baseUrl, values);
+        }
+    }
+
+    private static void getDataType(String baseUrl, JsonObject config) {
+        try (Response response = clients(baseUrl, config)
+                .api(DataTypesApi.class)
+                .getDataTypeWithHttpInfo(
+                        config.getString("tenantKey"),
+                        config.getString("registry"),
+                        config.getString("namespace"),
+                        config.getString("catalogKey"),
+                        config.getString("release"),
+                        config.getString("dataTypeKey"))) {
+            Map<String, Object> values = new java.util.LinkedHashMap<>(dataTypeFields(response.readEntity(DataTypeDto.class)));
+            values.put("etag", String.valueOf(response.getHeaderString("ETag")));
+            report(baseUrl, values);
+        }
+    }
+
+    /** Changes a data type with only {@code config.name}, {@code config.schema} and {@code config.dataExamples}, each when present. */
+    private static void updateDataType(String baseUrl, JsonObject config) {
+        UpdateDataTypeRequest request = new UpdateDataTypeRequest()
+                .name(optional(config, "name"))
+                .dataExamples(dataTypeExamples(config));
+        if (config.containsKey("schema") && !config.isNull("schema")) {
+            request.schema(freeForm(config.get("schema")));
+        }
+        conditionalUpdate(
+                baseUrl,
+                () -> clients(baseUrl, config)
+                        .api(DataTypesApi.class)
+                        .updateDataTypeWithHttpInfo(
+                                config.getString("tenantKey"),
+                                config.getString("registry"),
+                                config.getString("namespace"),
+                                config.getString("catalogKey"),
+                                config.getString("release"),
+                                config.getString("dataTypeKey"),
+                                request,
+                                optional(config, "ifMatch")),
+                response -> dataTypeFields(response.readEntity(DataTypeDto.class)));
+    }
+
+    private static void deleteDataType(String baseUrl, JsonObject config) {
+        try {
+            clients(baseUrl, config)
+                    .api(DataTypesApi.class)
+                    .deleteDataType(
+                            config.getString("tenantKey"),
+                            config.getString("registry"),
+                            config.getString("namespace"),
+                            config.getString("catalogKey"),
+                            config.getString("release"),
+                            config.getString("dataTypeKey"));
+        } catch (ProblemDetailException e) {
+            report(
+                    baseUrl,
+                    Map.of(
+                            "problemTypeSlug", e.getTypeSlug() == null ? "<null>" : e.getTypeSlug(),
+                            "problemStatus", e.getStatusCode()));
+        }
+    }
+
+    private static void markDataTypeReady(String baseUrl, JsonObject config) {
+        DataTypeDto dataType = clients(baseUrl, config)
+                .api(DataTypesApi.class)
+                .markDataTypeReady(
+                        config.getString("tenantKey"),
+                        config.getString("registry"),
+                        config.getString("namespace"),
+                        config.getString("catalogKey"),
+                        config.getString("release"),
+                        config.getString("dataTypeKey"));
+        report(baseUrl, dataTypeFields(dataType));
+    }
+
+    private static void listDataTypeUsage(String baseUrl, JsonObject config) {
+        DataTypeUsageListResponse response = clients(baseUrl, config)
+                .api(DataTypesApi.class)
+                .listDataTypeUsage(
+                        config.getString("tenantKey"),
+                        config.getString("registry"),
+                        config.getString("namespace"),
+                        config.getString("catalogKey"),
+                        config.getString("release"),
+                        config.getString("dataTypeKey"),
+                        optionalInt(config, "page"),
+                        optionalInt(config, "size"));
+        List<DataTypeUsageDto> items = response.getItems();
+        report(
+                baseUrl,
+                Map.of(
+                        "resourceTypes", joined(items, DataTypeUsageDto::getResourceType),
+                        "resourceKeys", joined(items, DataTypeUsageDto::getResourceKey),
+                        "names", items.stream().map(DataTypeUsageDto::getName).collect(Collectors.joining("|")),
+                        "narrowed", joined(items, usage -> String.valueOf(usage.getNarrowed())),
+                        "pageNumber", String.valueOf(response.getPage().getNumber()),
+                        "total", String.valueOf(response.getPage().getTotal())));
+    }
+
+    /** Reads a template's bundled data contract, an {@code application/schema+json} document, as the free-form map it is. */
+    private static void getTemplateDataContract(String baseUrl, JsonObject config) {
+        Object document = clients(baseUrl, config)
+                .api(TemplatesApi.class)
+                .getTemplateDataContract(
+                        config.getString("tenantKey"),
+                        config.getString("registry"),
+                        config.getString("namespace"),
+                        config.getString("catalogKey"),
+                        config.getString("release"),
+                        config.getString("templateKey"));
+        Map<?, ?> schema = (Map<?, ?>) document;
+        report(
+                baseUrl,
+                Map.of(
+                        "members", schema.keySet().stream().map(String::valueOf).sorted().collect(Collectors.joining(",")),
+                        "defs", schema.get("$defs") instanceof Map<?, ?> defs
+                                ? defs.keySet().stream().map(String::valueOf).sorted().collect(Collectors.joining(","))
+                                : "null",
+                        "schemaDialect", String.valueOf(schema.get("$schema"))));
+    }
+
+    /** {@code config.dataExamples} of a data type, or null when the scenario names none; data is any JSON value. */
+    private static List<DataTypeExampleDto> dataTypeExamples(JsonObject config) {
+        if (!config.containsKey("dataExamples") || config.isNull("dataExamples")) return null;
+        return config.getJsonArray("dataExamples").stream()
+                .map(JsonValue::asJsonObject)
+                .map(example -> new DataTypeExampleDto()
+                        .key(example.getString("key"))
+                        .name(example.getString("name"))
+                        .data(anyJson(example.get("data"))))
+                .toList();
+    }
+
+    /** A data type as the client read it; each example's data by its JSON kind, as the client typed it. */
+    private static Map<String, Object> dataTypeFields(DataTypeDto dataType) {
+        Map<?, ?> schema = (Map<?, ?>) dataType.getSchema();
+        List<DataTypeExampleDto> examples = dataType.getDataExamples() == null ? List.of() : dataType.getDataExamples();
+        return Map.of(
+                "key", String.valueOf(dataType.getKey()),
+                "name", String.valueOf(dataType.getName()),
+                "status", String.valueOf(dataType.getStatus()),
+                "schemaMembers", schema.keySet().stream().map(String::valueOf).sorted().collect(Collectors.joining(",")),
+                "schemaType", String.valueOf(schema.get("type")),
+                "dataExampleKeys", joined(examples, DataTypeExampleDto::getKey),
+                "dataExampleKinds", joined(examples, example -> jsonKind(example.getData())));
+    }
+
+    private static String jsonKind(Object value) {
+        if (value == null) return "null";
+        if (value instanceof Map<?, ?>) return "object";
+        if (value instanceof List<?>) return "array";
+        if (value instanceof String) return "string";
+        if (value instanceof Number) return "number";
+        if (value instanceof Boolean) return "boolean";
+        return value.getClass().getName();
+    }
+
+    /** Any JSON value from the scenario, as the plain Java value a caller would hand the client. */
+    private static Object anyJson(JsonValue value) {
+        if (value == null || value.getValueType() == JsonValue.ValueType.NULL) return null;
+        try (var jsonb = JsonbBuilder.create()) {
+            return jsonb.fromJson(value.toString(), Object.class);
+        } catch (Exception e) {
+            throw new IllegalStateException("could not read " + value, e);
+        }
+    }
+
+    private static Integer optionalInt(JsonObject config, String key) {
+        return config.containsKey(key) && !config.isNull(key) ? config.getInt(key) : null;
+    }
+
     private static void getCatalogChanges(String baseUrl, JsonObject config) {
         reportChanges(
                 baseUrl,
@@ -2092,6 +2330,7 @@ public final class Driver {
             request.dataModel(freeForm(config.get("dataModel")));
         }
         request.dataExamples(dataExamples(config));
+        request.checkFormats(optionalBoolean(config, "checkFormats"));
         conditionalUpdate(
                 baseUrl,
                 () -> clients(baseUrl, config)
@@ -2117,7 +2356,8 @@ public final class Driver {
                 .key(config.getString("key"))
                 .name(config.getString("name"))
                 .description(optional(config, "description"))
-                .dataExamples(dataExamples(config));
+                .dataExamples(dataExamples(config))
+                .checkFormats(optionalBoolean(config, "checkFormats"));
         if (config.containsKey("dataModel") && !config.isNull("dataModel")) {
             request.dataModel(freeForm(config.get("dataModel")));
         }
@@ -2154,7 +2394,9 @@ public final class Driver {
         Map<?, ?> dataModel = template.getDataModel() instanceof Map<?, ?> map ? map : null;
         Object required = dataModel == null ? null : dataModel.get("required");
         List<DataExampleDto> examples = template.getDataExamples() == null ? List.of() : template.getDataExamples();
-        return Map.of(
+        Map<String, Object> fields = new java.util.LinkedHashMap<>();
+        fields.put("checkFormats", String.valueOf(template.getCheckFormats()));
+        fields.putAll(Map.of(
                 "key", String.valueOf(template.getKey()),
                 "dataModelMembers", dataModel == null
                         ? "null"
@@ -2163,7 +2405,8 @@ public final class Driver {
                 "dataModelRequired", required instanceof List<?> list
                         ? list.stream().map(String::valueOf).collect(Collectors.joining(","))
                         : "null",
-                "dataExampleKeys", examples.stream().map(DataExampleDto::getKey).collect(Collectors.joining(",")));
+                "dataExampleKeys", examples.stream().map(DataExampleDto::getKey).collect(Collectors.joining(","))));
+        return fields;
     }
 
     /** Hides or shows a code-list entry, conditional on the code list's {@code ETag} when given. */

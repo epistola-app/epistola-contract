@@ -63,13 +63,15 @@ object EpistolaJson {
 
     /**
      * A converter bound to [objectMapper] and to the contract's media types, including
-     * `application/problem+json` so that error bodies are read by the same mapper.
+     * `application/problem+json` so that error bodies are read by the same mapper, and
+     * `application/schema+json`, the bundled data contract `getTemplateDataContract` answers with.
      */
     fun epistolaMessageConverter(): MappingJackson2HttpMessageConverter = MappingJackson2HttpMessageConverter(objectMapper).apply {
         supportedMediaTypes = listOf(
             MediaType.parseMediaType(ContractMediaTypes.VENDOR_JSON),
             MediaType.APPLICATION_JSON,
             MediaType.APPLICATION_PROBLEM_JSON,
+            MediaType.parseMediaType("application/schema+json"),
         )
     }
 }

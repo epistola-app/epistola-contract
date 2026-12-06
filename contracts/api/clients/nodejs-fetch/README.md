@@ -403,6 +403,25 @@ Be aware that a local verdict is its own: `format` assertion, dialect coverage a
 handling are the compiler's choices, so it can accept data Epistola will refuse, or refuse data
 Epistola would render.
 
+## A template's data contract as one JSON Schema
+
+`getTemplate` returns a template's data contract (`dataModel`) as stored, with its references to
+data types (`epistola:dataType/address`) left in, which is what an editor writes back.
+`getTemplateDataContract` returns it as one self-contained JSON Schema 2020-12 document instead,
+every data type it reaches copied into `$defs`, for a validator or a code generator. It is the one
+JSON response that answers `application/schema+json` rather than the vendor media type; the client
+asks for it and parses it like any other JSON body, into a plain object.
+
+```ts
+const schema = await new TemplatesApi(config).getTemplateDataContract({
+  tenantKey: 'acme-corp', registry: '~', namespace: 'acme-corp', catalogKey: 'letters', release: '1.4.0', templateKey: 'invoice',
+})
+const dataTypes = Object.keys(schema.$defs ?? {})   // ['address', …]
+```
+
+Data types themselves are managed through `DataTypesApi` (`listDataTypes`, `getDataType`,
+`createDataType`, `updateDataType`, `deleteDataType`, `markDataTypeReady`, `listDataTypeUsage`).
+
 ## Development
 
 The client is generated from the bundled spec. From the repository root:

@@ -1,0 +1,55 @@
+# SPDX-FileCopyrightText: Epistola Nederland B.V.
+#
+# SPDX-License-Identifier: EUPL-1.2
+
+id: list-data-type-usage
+title: Listing a data type's usage pages as asked, and reads which uses narrow it
+why: >
+  Before changing a data type, an author lists what includes it (contract ADR 0009). A use may add
+  rules beside its reference, which do not show where the data type is edited, so each entry says
+  so in `narrowed`. A client must read `false` beside `true`, in order, and the resource type
+  as a string: a minor version may add types.
+
+action:
+  name: list-data-type-usage
+  config:
+    nodeId: conformance-node-1
+    tenantKey: acme-corp
+    registry: "~"
+    namespace: acme-corp
+    catalogKey: letters
+    release: k7m2x9qa
+    dataTypeKey: address
+    page: 1
+    size: 2
+
+script:
+  - status: 200
+    contentType: application/vnd.epistola.v2+json
+    body:
+      items:
+        - resourceType: template
+          resourceKey: invoice
+          name: Monthly Invoice
+          narrowed: true
+        - resourceType: dataType
+          resourceKey: party
+          name: Party
+          narrowed: false
+      page: { number: 1, size: 2, total: 4, totalPages: 2 }
+
+expect:
+  requestCount: 1
+  requests:
+    - method: GET
+      path: /api/tenants/acme-corp/catalogs/~/acme-corp/letters/releases/k7m2x9qa/data-types/address/usage
+      queryParams:
+        page: "1"
+        size: "2"
+  report:
+    resourceTypes: template,dataType
+    resourceKeys: invoice,party
+    names: Monthly Invoice|Party
+    narrowed: true,false
+    pageNumber: "1"
+    total: "4"

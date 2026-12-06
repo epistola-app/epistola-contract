@@ -511,6 +511,24 @@ using Epistola.Client.Validation;
 var request = new CreateTenantRequest(key: "acme-corp", name: "Acme").Validate();
 ```
 
+## A template's data contract as one JSON Schema
+
+`getTemplate` returns a template's data contract (`dataModel`) as stored, with its references to
+data types (`epistola:dataType/address`) left in, which is what an editor writes back.
+`getTemplateDataContract` returns it as one self-contained JSON Schema 2020-12 document instead,
+every data type it reaches copied into `$defs`, for a validator or a code generator. It is the one
+JSON response that answers `application/schema+json` rather than the vendor media type; the client
+asks for it and parses it like any other JSON body, into a `JObject`.
+
+```csharp
+var schema = (JObject)new TemplatesApi(http, apiBase)
+    .GetTemplateDataContract("acme-corp", "~", "acme-corp", "letters", "1.4.0", "invoice");
+var dataTypes = (JObject?)schema["$defs"];   // address, …
+```
+
+Data types themselves are managed through `DataTypesApi` (`ListDataTypes`, `GetDataType`,
+`CreateDataType`, `UpdateDataType`, `DeleteDataType`, `MarkDataTypeReady`, `ListDataTypeUsage`).
+
 ## Building from source
 
 This module is generated from the bundled OpenAPI spec. From the repository root:

@@ -46,7 +46,8 @@ info:
     - **Template**: one kind of document, with its data contract (the JSON Schema its data must meet)
       and data examples. A **variant** is one rendering of a template, for a language or a brand,
       chosen by its key or by **attributes** (such as `locale`); an attribute's values may come from a
-      **code list** of `{code, label}` entries. A **stencil** is reusable template content, a
+      **code list** of `{code, label}` entries. A **data type** is a reusable JSON Schema that data
+      contracts include, such as an address. A **stencil** is reusable template content, a
       **theme** a reusable set of styles, and a **preset** a named block style a catalog declares and
       its themes style.
     - **Consumer** (experimental): an application registered in a tenant, with its own permissions.
@@ -70,7 +71,8 @@ info:
        `registry`, `namespace`, `catalogKey` and `highestVersion`. `GET
        /tenants/{tenantKey}/catalogs/{registry}/{namespace}/{catalogKey}/releases/{release}/templates`,
        with that version as `{release}`, lists that release's templates, and `getTemplate` shows a
-       template's data contract.
+       template's data contract. `getTemplateDataContract` returns it as one self-contained JSON
+       Schema, for a validator or a code generator.
     4. **Generate.** `POST /tenants/{tenantKey}/documents/generate` with the template and its data:
 
        ```json
@@ -107,7 +109,10 @@ info:
 
     The media type carries the API's major version. Contract 2.x uses
     `application/vnd.epistola.v2+json`, and `application/vnd.epistola.v2+ndjson` for the result
-    stream, in `Accept` and in `Content-Type`. Problems are `application/problem+json`.
+    stream, in `Accept` and in `Content-Type`. Problems are `application/problem+json`. Downloads
+    carry their own type (`application/pdf`, an image's), and so does one JSON response:
+    `getTemplateDataContract` answers `application/schema+json`, because its body is a JSON Schema
+    document meant for validators and code generators, whose shape the API version does not govern.
 
     ## Client identity
 
@@ -306,16 +311,17 @@ info:
 
     ## Concurrency
 
-    Updates can be made conditional. Templates, variants, themes, stencils, code lists, attributes,
-    releases, environments, tenants and consumers carry a revision, which reading or updating
-    one returns as a strong `ETag` header: a quoted decimal integer such as `"7"`. Send it back as
-    `If-Match` on an update: if the resource changed since you read it, the update is refused with 412
-    `resource-modified` and nothing changes; read it again, reapply your change and retry. Without
-    `If-Match` an update applies unconditionally, and the last write wins.
+    Updates can be made conditional. Templates, variants, themes, stencils, data types, code lists,
+    attributes, releases, environments, tenants and consumers carry a revision, which reading or
+    updating one returns as a strong `ETag` header: a quoted decimal integer such as `"7"`. Send it
+    back as `If-Match` on an update: if the resource changed since you read it, the update is
+    refused with 412 `resource-modified` and nothing changes; read it again, reapply your change and
+    retry. Without `If-Match` an update applies unconditionally, and the last write wins.
 
     What a revision covers:
 
-    - a template: its own properties, data contract and data examples;
+    - a template: its own properties, data contract, data examples and `checkFormats`;
+    - a data type: its properties, schema and examples;
     - a variant: its name, description, attributes and template model, so `getVariant` and
       `getVariantContent` return the same `ETag`, and `updateVariant` and `updateVariantContent` take
       either;
@@ -548,10 +554,12 @@ x-authorization:
       description: Create, change and delete themes.
     - name: REFERENCE_VIEW
       grantedBy: [CONTENT_VIEWER]
-      description: Read reference data (attributes, code lists, fonts) and quality profiles.
+      description: Read reference data (attributes, code lists, data types, fonts) and quality profiles.
     - name: REFERENCE_EDIT
       grantedBy: [CONTENT_AUTHOR]
-      description: Create, change and delete attributes and code lists, and refresh code lists.
+      description: >-
+        Create, change and delete attributes, code lists and data types, mark data types ready, and
+        refresh code lists.
     - name: DOCUMENT_VIEW
       grantedBy: [DOCUMENT_GENERATOR, DOCUMENT_READER]
       description: Read generated documents and generation jobs.
@@ -1188,6 +1196,12 @@ tags:
     description: |
       Reusable template content in a release of a catalog: its content, readiness and where it is
       used. A stencil has no releases of its own; it is released with its catalog.
+  - name: DataTypes
+    description: |
+      Reusable JSON Schemas in a release of a catalog (contract ADR 0009), such as an address or an
+      amount of money, that data contracts, stencil parameter schemas and other data types include
+      by reference (`epistola:dataType/[alias/]key`): their schema, examples, readiness and where
+      they are used. A data type has no releases of its own; it is released with its catalog.
   - name: Catalogs
     description: |
       Catalogs and their releases, draft and released: dependencies and changes, releasing a draft;
@@ -1352,6 +1366,8 @@ paths:
     $ref: './paths/templates.yaml#/template-validate'
   /tenants/{tenantKey}/catalogs/{registry}/{namespace}/{catalogKey}/releases/{release}/templates/{templateKey}/mark-ready:
     $ref: './paths/templates.yaml#/template-mark-ready'
+  /tenants/{tenantKey}/catalogs/{registry}/{namespace}/{catalogKey}/releases/{release}/templates/{templateKey}/data-contract:
+    $ref: './paths/templates.yaml#/template-data-contract'
 
   # Variants
   /tenants/{tenantKey}/catalogs/{registry}/{namespace}/{catalogKey}/releases/{release}/templates/{templateKey}/variants:
@@ -1376,6 +1392,16 @@ paths:
     $ref: './paths/stencils.yaml#/stencil-mark-ready'
   /tenants/{tenantKey}/catalogs/{registry}/{namespace}/{catalogKey}/releases/{release}/stencils/{stencilKey}/usage:
     $ref: './paths/stencils.yaml#/stencil-usage'
+
+  # Data types
+  /tenants/{tenantKey}/catalogs/{registry}/{namespace}/{catalogKey}/releases/{release}/data-types:
+    $ref: './paths/data-types.yaml#/data-types'
+  /tenants/{tenantKey}/catalogs/{registry}/{namespace}/{catalogKey}/releases/{release}/data-types/{dataTypeKey}:
+    $ref: './paths/data-types.yaml#/data-types-id'
+  /tenants/{tenantKey}/catalogs/{registry}/{namespace}/{catalogKey}/releases/{release}/data-types/{dataTypeKey}/mark-ready:
+    $ref: './paths/data-types.yaml#/data-type-mark-ready'
+  /tenants/{tenantKey}/catalogs/{registry}/{namespace}/{catalogKey}/releases/{release}/data-types/{dataTypeKey}/usage:
+    $ref: './paths/data-types.yaml#/data-type-usage'
 
   # Catalogs
   /tenants/{tenantKey}/catalogs:
@@ -1768,6 +1794,23 @@ components:
     ResourceStatus:
       $ref: './components/schemas/common.yaml#/ResourceStatus'
 
+    # Data type schemas
+    DataTypeDto:
+      $ref: './components/schemas/data-types.yaml#/DataTypeDto'
+    DataTypeSummaryDto:
+      $ref: './components/schemas/data-types.yaml#/DataTypeSummaryDto'
+    DataTypeExampleDto:
+      $ref: './components/schemas/data-types.yaml#/DataTypeExampleDto'
+    CreateDataTypeRequest:
+      $ref: './components/schemas/data-types.yaml#/CreateDataTypeRequest'
+    UpdateDataTypeRequest:
+      $ref: './components/schemas/data-types.yaml#/UpdateDataTypeRequest'
+    DataTypeUsageDto:
+      $ref: './components/schemas/data-types.yaml#/DataTypeUsageDto'
+    DataTypeListResponse:
+      $ref: './components/schemas/data-types.yaml#/DataTypeListResponse'
+    DataTypeUsageListResponse:
+      $ref: './components/schemas/data-types.yaml#/DataTypeUsageListResponse'
     # Stencil schemas
     StencilDto:
       $ref: './components/schemas/stencils.yaml#/StencilDto'

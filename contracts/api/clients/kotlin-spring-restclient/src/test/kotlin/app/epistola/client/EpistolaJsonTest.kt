@@ -59,4 +59,11 @@ class EpistolaJsonTest {
         assertTrue(supported.contains(ContractMediaTypes.VENDOR_JSON), "$supported")
         assertTrue(supported.contains("application/problem+json"), "$supported")
     }
+
+    @Test
+    fun `the converter reads the bundled data contract, which is application schema json`() {
+        val supported = EpistolaJson.epistolaMessageConverter().supportedMediaTypes.map { it.toString() }
+
+        assertTrue(supported.contains("application/schema+json"), "$supported")
+    }
 }

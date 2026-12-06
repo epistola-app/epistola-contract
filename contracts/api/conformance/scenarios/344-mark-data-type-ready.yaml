@@ -1,0 +1,43 @@
+# SPDX-FileCopyrightText: Epistola Nederland B.V.
+#
+# SPDX-License-Identifier: EUPL-1.2
+
+id: mark-data-type-ready
+title: Marking a data type ready sends no body and reads the ready data type back
+why: >
+  Marking a data type ready records that its schema and examples are reviewed (contract ADR 0009).
+  The request carries nothing but its address; the answer is the data type with status `ready`.
+
+action:
+  name: mark-data-type-ready
+  config:
+    nodeId: conformance-node-1
+    tenantKey: acme-corp
+    registry: "~"
+    namespace: acme-corp
+    catalogKey: letters
+    release: k7m2x9qa
+    dataTypeKey: address
+
+script:
+  - status: 200
+    contentType: application/vnd.epistola.v2+json
+    body:
+      key: address
+      tenantKey: acme-corp
+      name: Address
+      tags: []
+      schema: { type: object }
+      dataExamples: []
+      status: ready
+      createdAt: "2026-12-01T10:00:00Z"
+      lastModified: "2026-12-06T10:00:00Z"
+
+expect:
+  requestCount: 1
+  requests:
+    - method: POST
+      path: /api/tenants/acme-corp/catalogs/~/acme-corp/letters/releases/k7m2x9qa/data-types/address/mark-ready
+  report:
+    key: address
+    status: ready

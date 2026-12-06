@@ -21,6 +21,7 @@ const {
   ClientIdentity,
   CodeListsApi,
   ConsumersApi,
+  DataTypesApi,
   EnvironmentsApi,
   EpistolaClient,
   GenerationApi,
@@ -95,6 +96,14 @@ const ACTIONS = {
   'update-stencil-content': updateStencilContent,
   'mark-stencil-ready': markStencilReady,
   'list-stencil-usage': listStencilUsage,
+  'list-data-types': listDataTypes,
+  'create-data-type': createDataType,
+  'get-data-type': getDataType,
+  'update-data-type': updateDataType,
+  'delete-data-type': deleteDataType,
+  'mark-data-type-ready': markDataTypeReady,
+  'list-data-type-usage': listDataTypeUsage,
+  'get-template-data-contract': getTemplateDataContract,
   'get-catalog-changes': getCatalogChanges,
   'mark-catalog-ready': markCatalogReady,
   'list-environment-deployments': listEnvironmentDeployments,
@@ -1313,6 +1322,134 @@ async function listStencilUsage(baseUrl, config) {
   })
 }
 
+/** Lists data types with `q`, `tag`, `page` and `size`, each sent only when set. */
+async function listDataTypes(baseUrl, config) {
+  const request = { ...releaseAddress(config) }
+  for (const name of ['q', 'tag', 'page', 'size']) {
+    if (config[name] !== undefined) request[name] = config[name]
+  }
+  const response = await new DataTypesApi(client(baseUrl, config)).listDataTypes(request)
+  await report(baseUrl, {
+    keys: response.items.map((d) => show(d.key)).join(','),
+    names: response.items.map((d) => show(d.name)).join('|'),
+    descriptions: response.items.map((d) => show(d.description)).join('|'),
+    statuses: response.items.map((d) => show(d.status)).join(','),
+    pageNumber: show(response.page.number),
+    total: show(response.page.total),
+  })
+}
+
+/**
+ * Creates a data type with `config.schema` and, when present, `config.dataExamples`: free-form JSON,
+ * passed as a caller holding that JSON would, an example's data whatever value it is.
+ */
+async function createDataType(baseUrl, config) {
+  const createDataTypeRequest = { key: config.key, name: config.name, schema: config.schema }
+  if (config.description != null) createDataTypeRequest.description = config.description
+  if (config.dataExamples != null) createDataTypeRequest.dataExamples = dataTypeExamples(config)
+  const response = await new DataTypesApi(client(baseUrl, config)).createDataTypeRaw({
+    ...releaseAddress(config),
+    createDataTypeRequest,
+  })
+  await report(baseUrl, { ...dataTypeFields(await response.value()), location: show(response.raw.headers.get('Location')) })
+}
+
+async function getDataType(baseUrl, config) {
+  const response = await new DataTypesApi(client(baseUrl, config)).getDataTypeRaw({
+    ...releaseAddress(config),
+    dataTypeKey: config.dataTypeKey,
+  })
+  await report(baseUrl, { ...dataTypeFields(await response.value()), etag: show(response.raw.headers.get('ETag')) })
+}
+
+/** Changes a data type with only `name`, `schema` and `dataExamples`, each when present. */
+async function updateDataType(baseUrl, config) {
+  const updateDataTypeRequest = {}
+  if (config.name != null) updateDataTypeRequest.name = config.name
+  if (config.schema != null) updateDataTypeRequest.schema = config.schema
+  if (config.dataExamples != null) updateDataTypeRequest.dataExamples = dataTypeExamples(config)
+  await conditionalUpdate(
+    baseUrl,
+    () => new DataTypesApi(client(baseUrl, config)).updateDataTypeRaw({
+      ...releaseAddress(config),
+      dataTypeKey: config.dataTypeKey,
+      updateDataTypeRequest,
+      ...ifMatch(config),
+    }),
+    dataTypeFields,
+  )
+}
+
+async function deleteDataType(baseUrl, config) {
+  try {
+    await new DataTypesApi(client(baseUrl, config)).deleteDataType({ ...releaseAddress(config), dataTypeKey: config.dataTypeKey })
+  } catch (error) {
+    await reportProblemOnly(baseUrl, error)
+  }
+}
+
+async function markDataTypeReady(baseUrl, config) {
+  const dataType = await new DataTypesApi(client(baseUrl, config)).markDataTypeReady({
+    ...releaseAddress(config),
+    dataTypeKey: config.dataTypeKey,
+  })
+  await report(baseUrl, dataTypeFields(dataType))
+}
+
+async function listDataTypeUsage(baseUrl, config) {
+  const request = { ...releaseAddress(config), dataTypeKey: config.dataTypeKey }
+  for (const name of ['page', 'size']) {
+    if (config[name] !== undefined) request[name] = config[name]
+  }
+  const response = await new DataTypesApi(client(baseUrl, config)).listDataTypeUsage(request)
+  await report(baseUrl, {
+    resourceTypes: response.items.map((u) => show(u.resourceType)).join(','),
+    resourceKeys: response.items.map((u) => show(u.resourceKey)).join(','),
+    names: response.items.map((u) => show(u.name)).join('|'),
+    narrowed: response.items.map((u) => show(u.narrowed)).join(','),
+    pageNumber: show(response.page.number),
+    total: show(response.page.total),
+  })
+}
+
+/** Reads a template's bundled data contract, an `application/schema+json` document, as the free-form object it is. */
+async function getTemplateDataContract(baseUrl, config) {
+  const schema = await new TemplatesApi(client(baseUrl, config)).getTemplateDataContract({
+    ...releaseAddress(config),
+    templateKey: config.templateKey,
+  })
+  const defs = schema.$defs
+  await report(baseUrl, {
+    members: Object.keys(schema).sort().join(','),
+    defs: defs != null && typeof defs === 'object' ? Object.keys(defs).sort().join(',') : 'null',
+    schemaDialect: show(schema.$schema),
+  })
+}
+
+function dataTypeExamples(config) {
+  return config.dataExamples.map(({ key, name, data }) => ({ key, name, data }))
+}
+
+/** A data type as the client read it; each example's data by its JSON kind, as the client typed it. */
+function dataTypeFields(dataType) {
+  const examples = dataType.dataExamples ?? []
+  return {
+    key: show(dataType.key),
+    name: show(dataType.name),
+    status: show(dataType.status),
+    schemaMembers: Object.keys(dataType.schema).sort().join(','),
+    schemaType: show(dataType.schema.type),
+    dataExampleKeys: examples.map((e) => e.key).join(','),
+    dataExampleKinds: examples.map((e) => jsonKind(e.data)).join(','),
+  }
+}
+
+function jsonKind(value) {
+  if (value === null || value === undefined) return 'null'
+  if (Array.isArray(value)) return 'array'
+  return typeof value
+}
+
 async function getCatalogChanges(baseUrl, config) {
   await reportChanges(baseUrl, await new CatalogsApi(client(baseUrl, config)).getCatalogChanges(releaseAddress(config)))
 }
@@ -1475,6 +1612,7 @@ function dataContract(config) {
   if (config.dataExamples != null) {
     contract.dataExamples = config.dataExamples.map(({ key, name, data }) => ({ key, name, data }))
   }
+  if (config.checkFormats != null) contract.checkFormats = config.checkFormats
   return contract
 }
 
@@ -1487,6 +1625,7 @@ function templateFields(template) {
     dataModelType: show(dataModel?.type),
     dataModelRequired: Array.isArray(dataModel?.required) ? dataModel.required.join(',') : 'null',
     dataExampleKeys: (template.dataExamples ?? []).map((example) => example.key).join(','),
+    checkFormats: show(template.checkFormats),
   }
 }
 

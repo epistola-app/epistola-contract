@@ -52,6 +52,11 @@ import app.epistola.client.model.PreviewDocumentRequest
 import app.epistola.client.model.PublishReleaseToRegistryRequest
 import app.epistola.client.model.ReleaseCatalogDraftRequest
 import app.epistola.client.model.TemplateDocument
+import app.epistola.client.model.CreateDataTypeRequest
+import app.epistola.client.model.DataTypeDto
+import app.epistola.client.model.DataTypeExampleDto
+import app.epistola.client.model.UpdateDataTypeRequest
+import app.epistola.client.api.DataTypesApi
 import app.epistola.client.model.TemplateDto
 import app.epistola.client.model.ThemeRef
 import app.epistola.client.model.UpdateAttributeRequest
@@ -166,6 +171,14 @@ object Driver {
                 "update-stencil-content" -> updateStencilContent(baseUrl, config)
                 "mark-stencil-ready" -> markStencilReady(baseUrl, config)
                 "list-stencil-usage" -> listStencilUsage(baseUrl, config)
+                "list-data-types" -> listDataTypes(baseUrl, config)
+                "create-data-type" -> createDataType(baseUrl, config)
+                "get-data-type" -> getDataType(baseUrl, config)
+                "update-data-type" -> updateDataType(baseUrl, config)
+                "delete-data-type" -> deleteDataType(baseUrl, config)
+                "mark-data-type-ready" -> markDataTypeReady(baseUrl, config)
+                "list-data-type-usage" -> listDataTypeUsage(baseUrl, config)
+                "get-template-data-contract" -> getTemplateDataContract(baseUrl, config)
                 "get-catalog-changes" -> getCatalogChanges(baseUrl, config)
                 "mark-catalog-ready" -> markCatalogReady(baseUrl, config)
                 "list-environment-deployments" -> listEnvironmentDeployments(baseUrl, config)
@@ -492,6 +505,7 @@ object Driver {
             UpdateTemplateRequest(
                 dataModel = config.get("dataModel")?.takeUnless { it.isNull }?.let { mapper.convertValue(it, Map::class.java) },
                 dataExamples = dataExamples(config),
+                checkFormats = config.optionalBoolean("checkFormats"),
             ),
             ifMatch = config.optionalText("ifMatch"),
         )
@@ -514,6 +528,7 @@ object Driver {
                 description = config.optionalText("description"),
                 dataModel = config.get("dataModel")?.takeUnless { it.isNull }?.let { mapper.convertValue(it, Map::class.java) },
                 dataExamples = dataExamples(config),
+                checkFormats = config.optionalBoolean("checkFormats"),
             ),
         )
         report(baseUrl, templateFields(response.body!!) + ("location" to (response.headers.getFirst(HttpHeaders.LOCATION) ?: "null")))
@@ -536,6 +551,7 @@ object Driver {
             "dataModelType" to (dataModel?.get("type")?.toString() ?: "null"),
             "dataModelRequired" to ((dataModel?.get("required") as? List<*>)?.joinToString(",") ?: "null"),
             "dataExampleKeys" to template.dataExamples.orEmpty().joinToString(",") { it.key },
+            "checkFormats" to (template.checkFormats?.toString() ?: "null"),
         )
     }
 
@@ -1722,6 +1738,187 @@ object Driver {
                 "total" to response.page.total.toString(),
             ),
         )
+    }
+
+    /** Lists data types with `config.q`, `config.tag`, `config.page` and `config.size`, each sent only when set. */
+    private fun listDataTypes(baseUrl: String, config: ObjectNode) {
+        val response = DataTypesApi(restClient(baseUrl, config)).listDataTypes(
+            config["tenantKey"].asText(),
+            config["registry"].asText(),
+            config["namespace"].asText(),
+            config["catalogKey"].asText(),
+            config["release"].asText(),
+            q = config.optionalText("q"),
+            tag = config.optionalText("tag"),
+            page = config.get("page")?.takeUnless { it.isNull }?.asInt(),
+            size = config.get("size")?.takeUnless { it.isNull }?.asInt(),
+        )
+        report(
+            baseUrl,
+            mapOf(
+                "keys" to response.items.joinToString(",") { it.key },
+                "names" to response.items.joinToString("|") { it.name },
+                "descriptions" to response.items.joinToString("|") { it.description ?: "null" },
+                "statuses" to response.items.joinToString(",") { it.status.value },
+                "pageNumber" to response.page.number.toString(),
+                "total" to response.page.total.toString(),
+            ),
+        )
+    }
+
+    /**
+     * Creates a data type with `config.schema` and, when present, `config.dataExamples`: free-form
+     * JSON, passed as a caller holding that JSON would, an example's data whatever value it is.
+     */
+    private fun createDataType(baseUrl: String, config: ObjectNode) {
+        val response = DataTypesApi(restClient(baseUrl, config)).createDataTypeWithHttpInfo(
+            config["tenantKey"].asText(),
+            config["registry"].asText(),
+            config["namespace"].asText(),
+            config["catalogKey"].asText(),
+            config["release"].asText(),
+            CreateDataTypeRequest(
+                key = config["key"].asText(),
+                name = config["name"].asText(),
+                schema = mapper.convertValue(config["schema"], Map::class.java),
+                description = config.optionalText("description"),
+                dataExamples = dataTypeExamples(config),
+            ),
+        )
+        report(baseUrl, dataTypeFields(response.body!!) + ("location" to (response.headers.getFirst(HttpHeaders.LOCATION) ?: "null")))
+    }
+
+    private fun getDataType(baseUrl: String, config: ObjectNode) {
+        val response = DataTypesApi(restClient(baseUrl, config)).getDataTypeWithHttpInfo(
+            config["tenantKey"].asText(),
+            config["registry"].asText(),
+            config["namespace"].asText(),
+            config["catalogKey"].asText(),
+            config["release"].asText(),
+            config["dataTypeKey"].asText(),
+        )
+        report(baseUrl, dataTypeFields(response.body!!) + ("etag" to (response.headers.eTag ?: "null")))
+    }
+
+    /** Changes a data type with only `config.name`, `config.schema` and `config.dataExamples`, each when present. */
+    private fun updateDataType(baseUrl: String, config: ObjectNode) = conditionalUpdate(baseUrl, {
+        DataTypesApi(restClient(baseUrl, config)).updateDataTypeWithHttpInfo(
+            config["tenantKey"].asText(),
+            config["registry"].asText(),
+            config["namespace"].asText(),
+            config["catalogKey"].asText(),
+            config["release"].asText(),
+            config["dataTypeKey"].asText(),
+            UpdateDataTypeRequest(
+                name = config.optionalText("name"),
+                schema = config.get("schema")?.takeUnless { it.isNull }?.let { mapper.convertValue(it, Map::class.java) },
+                dataExamples = dataTypeExamples(config),
+            ),
+            ifMatch = config.optionalText("ifMatch"),
+        )
+    }, ::dataTypeFields)
+
+    private fun deleteDataType(baseUrl: String, config: ObjectNode) {
+        try {
+            DataTypesApi(restClient(baseUrl, config)).deleteDataType(
+                config["tenantKey"].asText(),
+                config["registry"].asText(),
+                config["namespace"].asText(),
+                config["catalogKey"].asText(),
+                config["release"].asText(),
+                config["dataTypeKey"].asText(),
+            )
+        } catch (e: ProblemDetailException) {
+            report(baseUrl, mapOf("problemTypeSlug" to (e.typeSlug ?: "<null>"), "problemStatus" to e.statusCode.value()))
+        }
+    }
+
+    private fun markDataTypeReady(baseUrl: String, config: ObjectNode) {
+        val dataType = DataTypesApi(restClient(baseUrl, config)).markDataTypeReady(
+            config["tenantKey"].asText(),
+            config["registry"].asText(),
+            config["namespace"].asText(),
+            config["catalogKey"].asText(),
+            config["release"].asText(),
+            config["dataTypeKey"].asText(),
+        )
+        report(baseUrl, dataTypeFields(dataType))
+    }
+
+    private fun listDataTypeUsage(baseUrl: String, config: ObjectNode) {
+        val response = DataTypesApi(restClient(baseUrl, config)).listDataTypeUsage(
+            config["tenantKey"].asText(),
+            config["registry"].asText(),
+            config["namespace"].asText(),
+            config["catalogKey"].asText(),
+            config["release"].asText(),
+            config["dataTypeKey"].asText(),
+            page = config.get("page")?.takeUnless { it.isNull }?.asInt(),
+            size = config.get("size")?.takeUnless { it.isNull }?.asInt(),
+        )
+        report(
+            baseUrl,
+            mapOf(
+                "resourceTypes" to response.items.joinToString(",") { it.resourceType },
+                "resourceKeys" to response.items.joinToString(",") { it.resourceKey },
+                "names" to response.items.joinToString("|") { it.name },
+                "narrowed" to response.items.joinToString(",") { it.narrowed.toString() },
+                "pageNumber" to response.page.number.toString(),
+                "total" to response.page.total.toString(),
+            ),
+        )
+    }
+
+    /** Reads a template's bundled data contract, an `application/schema+json` document, as the free-form map it is. */
+    private fun getTemplateDataContract(baseUrl: String, config: ObjectNode) {
+        val schema = TemplatesApi(restClient(baseUrl, config)).getTemplateDataContract(
+            config["tenantKey"].asText(),
+            config["registry"].asText(),
+            config["namespace"].asText(),
+            config["catalogKey"].asText(),
+            config["release"].asText(),
+            config["templateKey"].asText(),
+        ) as Map<*, *>
+        report(
+            baseUrl,
+            mapOf(
+                "members" to schema.keys.map { it.toString() }.sorted().joinToString(","),
+                "defs" to ((schema["\$defs"] as? Map<*, *>)?.keys?.map { it.toString() }?.sorted()?.joinToString(",") ?: "null"),
+                "schemaDialect" to (schema["\$schema"]?.toString() ?: "null"),
+            ),
+        )
+    }
+
+    private fun dataTypeExamples(config: ObjectNode) = config.get("dataExamples")?.takeUnless { it.isNull }?.map { example ->
+        DataTypeExampleDto(
+            key = example["key"].asText(),
+            name = example["name"].asText(),
+            data = mapper.convertValue(example["data"], Any::class.java),
+        )
+    }
+
+    /** A data type as the client read it; each example's data by its JSON kind, as the client typed it. */
+    private fun dataTypeFields(dataType: DataTypeDto): Map<String, Any> {
+        val schema = dataType.schema as Map<*, *>
+        return mapOf(
+            "key" to dataType.key,
+            "name" to dataType.name,
+            "status" to dataType.status.value,
+            "schemaMembers" to schema.keys.map { it.toString() }.sorted().joinToString(","),
+            "schemaType" to (schema["type"]?.toString() ?: "null"),
+            "dataExampleKeys" to dataType.dataExamples.joinToString(",") { it.key },
+            "dataExampleKinds" to dataType.dataExamples.joinToString(",") { jsonKind(it.data) },
+        )
+    }
+
+    private fun jsonKind(value: Any?): String = when (value) {
+        null -> "null"
+        is Map<*, *> -> "object"
+        is List<*> -> "array"
+        is String -> "string"
+        is Number -> "number"
+        is Boolean -> "boolean"
+        else -> value.javaClass.name
     }
 
     private fun getCatalogChanges(baseUrl: String, config: ObjectNode) = reportChanges(

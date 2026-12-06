@@ -99,6 +99,14 @@ public static class Driver
                 case "update-stencil-content": UpdateStencilContent(baseUrl, config); break;
                 case "mark-stencil-ready": MarkStencilReady(baseUrl, config); break;
                 case "list-stencil-usage": ListStencilUsage(baseUrl, config); break;
+                case "list-data-types": ListDataTypes(baseUrl, config); break;
+                case "create-data-type": CreateDataType(baseUrl, config); break;
+                case "get-data-type": GetDataType(baseUrl, config); break;
+                case "update-data-type": UpdateDataType(baseUrl, config); break;
+                case "delete-data-type": DeleteDataType(baseUrl, config); break;
+                case "mark-data-type-ready": MarkDataTypeReady(baseUrl, config); break;
+                case "list-data-type-usage": ListDataTypeUsage(baseUrl, config); break;
+                case "get-template-data-contract": GetTemplateDataContract(baseUrl, config); break;
                 case "get-catalog-changes": GetCatalogChanges(baseUrl, config); break;
                 case "mark-catalog-ready": MarkCatalogReady(baseUrl, config); break;
                 case "list-environment-deployments": ListEnvironmentDeployments(baseUrl, config); break;
@@ -451,7 +459,7 @@ public static class Driver
         {
             response = new TemplatesApi(http, apiBase).UpdateTemplateWithHttpInfo(
                 Str(config, "tenantKey"), Str(config, "registry"), Str(config, "namespace"), Str(config, "catalogKey"), Str(config, "release"), Str(config, "templateKey"),
-                new UpdateTemplateRequest(dataModel: dataModel!, dataExamples: dataExamples!),
+                new UpdateTemplateRequest(dataModel: dataModel!, dataExamples: dataExamples!, checkFormats: OptBool(config, "checkFormats")),
                 ifMatch: OptStr(config, "ifMatch"));
         }
         catch (ProblemDetailException e)
@@ -480,7 +488,8 @@ public static class Driver
                 name: Str(config, "name"),
                 description: OptStr(config, "description")!,
                 dataModel: DataModel(config)!,
-                dataExamples: DataExamples(config)!));
+                dataExamples: DataExamples(config)!,
+                checkFormats: OptBool(config, "checkFormats")));
         var values = TemplateFields(response.Data);
         values["location"] = Header(response, "Location");
         Report(baseUrl, values);
@@ -513,6 +522,7 @@ public static class Driver
             ["dataModelType"] = Show(model?["type"]),
             ["dataModelRequired"] = required == null ? "null" : string.Join(",", required.Select(value => value.ToString())),
             ["dataExampleKeys"] = string.Join(",", (template.DataExamples ?? new List<DataExampleDto>()).Select(example => example.Key)),
+            ["checkFormats"] = template.CheckFormats == null ? "null" : Bool(template.CheckFormats.Value),
         };
     }
 
@@ -1815,6 +1825,201 @@ public static class Driver
             ["total"] = Show(response.Page?.Total),
         });
     }
+
+    /// <summary>Lists data types with <c>q</c>, <c>tag</c>, <c>page</c> and <c>size</c>, each sent only when set.</summary>
+    private static void ListDataTypes(string baseUrl, JsonElement config)
+    {
+        var (http, apiBase) = Client(baseUrl, config);
+        var response = new DataTypesApi(http, apiBase).ListDataTypes(
+            Str(config, "tenantKey"), Str(config, "registry"), Str(config, "namespace"), Str(config, "catalogKey"), Str(config, "release"),
+            q: OptStr(config, "q"),
+            tag: OptStr(config, "tag"),
+            page: OptInt(config, "page"),
+            size: OptInt(config, "size"));
+        var items = response.Items ?? new List<DataTypeSummaryDto>();
+        Report(baseUrl, new Dictionary<string, object>
+        {
+            ["keys"] = string.Join(",", items.Select(d => Show(d.Key))),
+            ["names"] = string.Join("|", items.Select(d => Show(d.Name))),
+            ["descriptions"] = string.Join("|", items.Select(d => Show(d.Description))),
+            ["statuses"] = string.Join(",", items.Select(d => Wire(d.Status))),
+            ["pageNumber"] = Show(response.Page?.Number),
+            ["total"] = Show(response.Page?.Total),
+        });
+    }
+
+    /// <summary>
+    /// Creates a data type with <c>config.schema</c> and, when present, <c>config.dataExamples</c>:
+    /// free-form JSON, passed as a caller holding that JSON would, an example's data whatever value it is.
+    /// </summary>
+    private static void CreateDataType(string baseUrl, JsonElement config)
+    {
+        var (http, apiBase) = Client(baseUrl, config);
+        var response = new DataTypesApi(http, apiBase).CreateDataTypeWithHttpInfo(
+            Str(config, "tenantKey"), Str(config, "registry"), Str(config, "namespace"), Str(config, "catalogKey"), Str(config, "release"),
+            new CreateDataTypeRequest(
+                key: Str(config, "key"),
+                name: Str(config, "name"),
+                description: OptStr(config, "description")!,
+                schema: FreeFormObject(config, "schema")!,
+                dataExamples: DataTypeExamples(config)!));
+        var values = DataTypeFields(response.Data);
+        values["location"] = Header(response, "Location");
+        Report(baseUrl, values);
+    }
+
+    private static void GetDataType(string baseUrl, JsonElement config)
+    {
+        var (http, apiBase) = Client(baseUrl, config);
+        var response = new DataTypesApi(http, apiBase).GetDataTypeWithHttpInfo(
+            Str(config, "tenantKey"), Str(config, "registry"), Str(config, "namespace"), Str(config, "catalogKey"), Str(config, "release"),
+            Str(config, "dataTypeKey"));
+        var values = DataTypeFields(response.Data);
+        values["etag"] = Header(response, "ETag");
+        Report(baseUrl, values);
+    }
+
+    /// <summary>Changes a data type with only <c>name</c>, <c>schema</c> and <c>dataExamples</c>, each when present.</summary>
+    private static void UpdateDataType(string baseUrl, JsonElement config)
+    {
+        var (http, apiBase) = Client(baseUrl, config);
+        ApiResponse<DataTypeDto> response;
+        try
+        {
+            response = new DataTypesApi(http, apiBase).UpdateDataTypeWithHttpInfo(
+                Str(config, "tenantKey"), Str(config, "registry"), Str(config, "namespace"), Str(config, "catalogKey"), Str(config, "release"),
+                Str(config, "dataTypeKey"),
+                new UpdateDataTypeRequest(
+                    name: OptStr(config, "name")!,
+                    schema: FreeFormObject(config, "schema")!,
+                    dataExamples: DataTypeExamples(config)!),
+                ifMatch: OptStr(config, "ifMatch"));
+        }
+        catch (ProblemDetailException e)
+        {
+            ReportProblem(baseUrl, e);
+            return;
+        }
+
+        var values = DataTypeFields(response.Data);
+        values["etag"] = Header(response, "ETag");
+        Report(baseUrl, values);
+    }
+
+    private static void DeleteDataType(string baseUrl, JsonElement config)
+    {
+        var (http, apiBase) = Client(baseUrl, config);
+        try
+        {
+            new DataTypesApi(http, apiBase).DeleteDataType(
+                Str(config, "tenantKey"), Str(config, "registry"), Str(config, "namespace"), Str(config, "catalogKey"), Str(config, "release"),
+                Str(config, "dataTypeKey"));
+        }
+        catch (ProblemDetailException e)
+        {
+            ReportProblem(baseUrl, e);
+        }
+    }
+
+    private static void MarkDataTypeReady(string baseUrl, JsonElement config)
+    {
+        var (http, apiBase) = Client(baseUrl, config);
+        var dataType = new DataTypesApi(http, apiBase).MarkDataTypeReady(
+            Str(config, "tenantKey"), Str(config, "registry"), Str(config, "namespace"), Str(config, "catalogKey"), Str(config, "release"),
+            Str(config, "dataTypeKey"));
+        Report(baseUrl, DataTypeFields(dataType));
+    }
+
+    private static void ListDataTypeUsage(string baseUrl, JsonElement config)
+    {
+        var (http, apiBase) = Client(baseUrl, config);
+        var response = new DataTypesApi(http, apiBase).ListDataTypeUsage(
+            Str(config, "tenantKey"), Str(config, "registry"), Str(config, "namespace"), Str(config, "catalogKey"), Str(config, "release"),
+            Str(config, "dataTypeKey"),
+            page: OptInt(config, "page"),
+            size: OptInt(config, "size"));
+        var items = response.Items ?? new List<DataTypeUsageDto>();
+        Report(baseUrl, new Dictionary<string, object>
+        {
+            ["resourceTypes"] = string.Join(",", items.Select(u => Show(u.ResourceType))),
+            ["resourceKeys"] = string.Join(",", items.Select(u => Show(u.ResourceKey))),
+            ["names"] = string.Join("|", items.Select(u => Show(u.Name))),
+            ["narrowed"] = string.Join(",", items.Select(u => Bool(u.Narrowed))),
+            ["pageNumber"] = Show(response.Page?.Number),
+            ["total"] = Show(response.Page?.Total),
+        });
+    }
+
+    /// <summary>Reads a template's bundled data contract, an <c>application/schema+json</c> document, as the free-form object it is.</summary>
+    private static void GetTemplateDataContract(string baseUrl, JsonElement config)
+    {
+        var (http, apiBase) = Client(baseUrl, config);
+        var document = new TemplatesApi(http, apiBase).GetTemplateDataContract(
+            Str(config, "tenantKey"), Str(config, "registry"), Str(config, "namespace"), Str(config, "catalogKey"), Str(config, "release"),
+            Str(config, "templateKey"));
+        var schema = (Newtonsoft.Json.Linq.JObject)document;
+        var defs = schema["$defs"] as Newtonsoft.Json.Linq.JObject;
+        Report(baseUrl, new Dictionary<string, object>
+        {
+            ["members"] = string.Join(",", schema.Properties().Select(p => p.Name).OrderBy(n => n, StringComparer.Ordinal)),
+            ["defs"] = defs == null ? "null" : string.Join(",", defs.Properties().Select(p => p.Name).OrderBy(n => n, StringComparer.Ordinal)),
+            ["schemaDialect"] = Show(schema["$schema"]),
+        });
+    }
+
+    /// <summary><c>config[name]</c> as a free-form JSON object, or null when the scenario names none.</summary>
+    private static object? FreeFormObject(JsonElement config, string name) =>
+        config.TryGetProperty(name, out var raw) && raw.ValueKind == JsonValueKind.Object
+            ? Newtonsoft.Json.JsonConvert.DeserializeObject<Dictionary<string, object>>(raw.GetRawText())
+            : null;
+
+    /// <summary>A data type's <c>config.dataExamples</c>, or null when the scenario names none; data is any JSON value.</summary>
+    private static List<DataTypeExampleDto>? DataTypeExamples(JsonElement config) =>
+        config.TryGetProperty("dataExamples", out var raw) && raw.ValueKind == JsonValueKind.Array
+            ? raw.EnumerateArray().Select(example => new DataTypeExampleDto(
+                key: Str(example, "key"),
+                name: Str(example, "name"),
+                data: Newtonsoft.Json.JsonConvert.DeserializeObject<object>(example.GetProperty("data").GetRawText())!)).ToList()
+            : null;
+
+    /// <summary>A data type as the client read it; each example's data by its JSON kind, as the client typed it.</summary>
+    private static Dictionary<string, object> DataTypeFields(DataTypeDto dataType)
+    {
+        var schema = (Newtonsoft.Json.Linq.JObject)dataType.Schema;
+        var examples = dataType.DataExamples ?? new List<DataTypeExampleDto>();
+        return new Dictionary<string, object>
+        {
+            ["key"] = Show(dataType.Key),
+            ["name"] = Show(dataType.Name),
+            ["status"] = Wire(dataType.Status),
+            ["schemaMembers"] = string.Join(",", schema.Properties().Select(p => p.Name).OrderBy(n => n, StringComparer.Ordinal)),
+            ["schemaType"] = Show(schema["type"]),
+            ["dataExampleKeys"] = string.Join(",", examples.Select(e => e.Key)),
+            ["dataExampleKinds"] = string.Join(",", examples.Select(e => JsonKind(e.Data))),
+        };
+    }
+
+    private static string JsonKind(object? value) => value switch
+    {
+        null => "null",
+        Newtonsoft.Json.Linq.JObject => "object",
+        Newtonsoft.Json.Linq.JArray => "array",
+        Newtonsoft.Json.Linq.JValue v => v.Type switch
+        {
+            Newtonsoft.Json.Linq.JTokenType.Null => "null",
+            Newtonsoft.Json.Linq.JTokenType.String => "string",
+            Newtonsoft.Json.Linq.JTokenType.Integer or Newtonsoft.Json.Linq.JTokenType.Float => "number",
+            Newtonsoft.Json.Linq.JTokenType.Boolean => "boolean",
+            _ => v.Type.ToString(),
+        },
+        string => "string",
+        long or int or double or decimal => "number",
+        bool => "boolean",
+        _ => value.GetType().FullName ?? "unknown",
+    };
+
+    private static int? OptInt(JsonElement config, string name) =>
+        config.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number ? value.GetInt32() : null;
 
     private static void GetCatalogChanges(string baseUrl, JsonElement config)
     {
