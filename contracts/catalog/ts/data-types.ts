@@ -252,8 +252,6 @@ export const SCHEMA_FINDING_CODES = {
 
 const C = SCHEMA_FINDING_CODES
 
-/** How JSON Schema 2020-12 is named, with or without its empty fragment: the one dialect a schema with data types may declare (part 2). */
-export const SCHEMA_DIALECTS: readonly string[] = ['https://json-schema.org/draft/2020-12/schema', 'https://json-schema.org/draft/2020-12/schema#']
 
 /**
  * Whether [schema] includes a data type: such a schema, like a data type itself, is judged in JSON
@@ -319,7 +317,9 @@ export function checkSchemaReferences(schema: SchemaObject, scope: DataTypeScope
   const references = findSchemaReferences(schema)
   if (self !== null || references.some((located) => located.reference.kind === 'dataType')) {
     const dialect = schema.$schema
-    if (dialect !== undefined && dialect !== null && !SCHEMA_DIALECTS.includes(dialect as string)) {
+    // JSON Schema 2020-12 is the one dialect a schema with data types may declare (part 2), named as
+    // `schemaDialectOf` reads it.
+    if (dialect !== undefined && dialect !== null && schemaDialectOf(dialect) !== '2020-12') {
       findings.push({ code: C.DIALECT_UNSUPPORTED, pointer: '/$schema', message: `a data type, and a schema including one, is JSON Schema 2020-12, not '${String(dialect)}'` })
     }
   }
@@ -691,7 +691,6 @@ const SINCE_7 = new Set(['if', 'then', 'else'])
 /** Keywords of 2019-09 that 2020-12 replaced and ignores. */
 const ONLY_2019 = new Set(['$recursiveRef', '$recursiveAnchor'])
 
-/** `value`, a `$schema`, as a dialect; null when it names none of them. */
 /**
  * Whether `schema`'s own dialect checks its formats: drafts 4, 6 and 7 do, 2019-09 and 2020-12 leave
  * them as notes, and so does a schema that declares no dialect or one this cannot name. What a
@@ -702,6 +701,7 @@ export function formatsCheckedByDefault(schema: SchemaObject | null | undefined)
   return dialect === 'draft-04' || dialect === 'draft-06' || dialect === 'draft-07'
 }
 
+/** `value`, a `$schema`, as a dialect; null when it names none of them. */
 export function schemaDialectOf(value: unknown): SchemaDialect | null {
   if (typeof value !== 'string') return null
   const name = value.replace(/#$/, '').replace(/^https?:\/\//, '')

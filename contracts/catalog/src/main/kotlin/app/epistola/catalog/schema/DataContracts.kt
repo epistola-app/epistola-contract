@@ -96,9 +96,6 @@ data class ExampleResolution(
 object DataContracts {
     private val mapper = jsonMapper { addModule(kotlinModule()) }
 
-    /** How JSON Schema 2020-12 is named, with or without its empty fragment: the one dialect a schema with data types may declare (part 2). */
-    val DIALECTS = setOf("https://json-schema.org/draft/2020-12/schema", "https://json-schema.org/draft/2020-12/schema#")
-
     /**
      * Whether [schema] includes a data type, or is one ([self]): such a schema is judged in JSON
      * Schema 2020-12 with its formats checked (part 2), where a schema without one keeps its dialect's
@@ -152,8 +149,10 @@ object DataContracts {
         }
         val references = SchemaReferences.find(schema)
         if (self != null || references.any { it.reference is SchemaReference.DataType }) {
+            // JSON Schema 2020-12 is the one dialect a schema with data types may declare (part 2),
+            // named as [SchemaDialects.dialectOf] reads it.
             val dialect = schema["\$schema"]
-            if (dialect != null && dialect !in DIALECTS) {
+            if (dialect != null && SchemaDialects.dialectOf(dialect) != SchemaDialects.Dialect.DRAFT_2020_12) {
                 findings += SchemaFinding(SchemaFindingCodes.DIALECT_UNSUPPORTED, "/\$schema", "a data type, and a schema including one, is JSON Schema 2020-12, not '$dialect'")
             }
         }
@@ -244,7 +243,7 @@ object DataContracts {
     fun fieldView(
         schema: Map<String, Any?>,
         scope: DataTypeScope,
-    ): Map<String, Any?> = view(schema, ViewContext(schema, scope, "root"), emptySet())
+    ): Map<String, Any?> = view(schema, ViewContext(schema, scope, document = null), emptySet())
 
     /**
      * [data] with each example reference replaced by the resolved data of the example it names
@@ -258,7 +257,12 @@ object DataContracts {
     ): ExampleResolution {
         val findings = mutableListOf<SchemaFinding>()
         val unavailable = mutableListOf<String>()
-        val start = setOfNotNull(self?.let { "${scope.catalog}|$it" })
+        val start = setOfNotNull(
+            self?.let {
+                val (dataTypeKey, exampleKey) = it.split('#', limit = 2).let { parts -> parts[0] to parts.getOrElse(1) { "" } }
+                ExampleIdentity(DataTypeIdentity(scope.catalog, dataTypeKey), exampleKey)
+            },
+        )
         val resolved = resolveValue(data, scope, start, "", null, findings, unavailable)
         return ExampleResolution(resolved, findings, unavailable.distinct())
     }
@@ -399,18 +403,33 @@ object DataContracts {
 
     // -- the field view ----------------------------------------------------------------------------
 
-    /** The document local references resolve in, the scope data type references resolve in. */
+    /**
+     * The document local references resolve in, the scope data type references resolve in, and which
+     * document that is: the data type it is, or null for the schema being viewed.
+     */
     private data class ViewContext(
         val root: Map<String, Any?>,
         val scope: DataTypeScope,
-        val id: String,
+        val document: DataTypeIdentity?,
+    )
+
+    /** A schema being followed: [pointer] (`#…`) into [document], the viewed schema when null. */
+    private data class Followed(
+        val document: DataTypeIdentity?,
+        val pointer: String,
+    )
+
+    /** One example of one data type, the step an example reference takes. */
+    private data class ExampleIdentity(
+        val dataType: DataTypeIdentity,
+        val exampleKey: String,
     )
 
     @Suppress("UNCHECKED_CAST")
     private fun view(
         node: Map<String, Any?>,
         context: ViewContext,
-        following: Set<String>,
+        following: Set<Followed>,
     ): Map<String, Any?> {
         val ref = node["\$ref"] as? String
         if (ref != null) {
@@ -442,18 +461,18 @@ object DataContracts {
         return merged ?: out
     }
 
-    /** The schema [ref] refers to, in the context it is read in, and the key that marks it as followed. */
+    /** The schema [ref] refers to, in the context it is read in, and what marks it as followed. */
     private fun follow(
         ref: String,
         context: ViewContext,
-    ): Pair<Pair<Map<String, Any?>, ViewContext>, String>? = when (val reference = SchemaReferences.parse(ref)) {
-        is SchemaReference.Local -> pointer(context.root, reference.raw.removePrefix("#"))?.let { (it to context) to "${context.id}${reference.raw}" }
+    ): Pair<Pair<Map<String, Any?>, ViewContext>, Followed>? = when (val reference = SchemaReferences.parse(ref)) {
+        is SchemaReference.Local -> pointer(context.root, reference.raw.removePrefix("#"))?.let { (it to context) to Followed(context.document, reference.raw) }
         is SchemaReference.DataType -> (context.scope.find(reference.alias, reference.key) as? DataTypeLookup.Found)?.let { found ->
             val schema = found.dataType.resource.schema
-            val id = "${found.dataType.identity}"
+            val identity = found.dataType.identity
             // Its own `#…` references point into it, so it is their root; what only a document's root
             // carries does not belong in the use.
-            ((schema - DOCUMENT_KEYWORDS) to ViewContext(schema, found.dataType.scope, id)) to "$id#"
+            ((schema - DOCUMENT_KEYWORDS) to ViewContext(schema, found.dataType.scope, identity)) to Followed(identity, "#")
         }
         else -> null
     }
@@ -539,7 +558,7 @@ object DataContracts {
     private fun resolveValue(
         value: Any?,
         scope: DataTypeScope,
-        path: Set<String>,
+        path: Set<ExampleIdentity>,
         pointer: String,
         reportAt: String?,
         findings: MutableList<SchemaFinding>,
@@ -559,7 +578,7 @@ object DataContracts {
     private fun resolveReference(
         value: Map<*, *>,
         scope: DataTypeScope,
-        path: Set<String>,
+        path: Set<ExampleIdentity>,
         at: String,
         findings: MutableList<SchemaFinding>,
         unavailable: MutableList<String>,
@@ -592,7 +611,7 @@ object DataContracts {
             findings += SchemaFinding(SchemaFindingCodes.EXAMPLE_MISSING, at, "data type '${dataType.resource.key}' has no example '${reference.exampleKey}'")
             return value
         }
-        val id = "${dataType.scope.catalog}|${dataType.resource.key}#${example.key}"
+        val id = ExampleIdentity(dataType.identity, example.key)
         if (id in path) {
             findings += SchemaFinding(SchemaFindingCodes.EXAMPLE_CYCLE, at, "example '${reference.raw}' refers to itself")
             return value

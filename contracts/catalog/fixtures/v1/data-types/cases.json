@@ -1482,6 +1482,22 @@
       ]
     },
     {
+      "name": "JSON Schema 2020-12 named over http is 2020-12, as relabelling reads it",
+      "operation": "check",
+      "scope": "letters",
+      "self": "party",
+      "input": {
+        "$schema": "http://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "home": {
+            "$ref": "epistola:dataType/address"
+          }
+        }
+      },
+      "expected": []
+    },
+    {
       "name": "a schema without $schema is 2020-12 already, whatever it holds",
       "operation": "relabel",
       "scope": "letters",
