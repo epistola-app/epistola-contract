@@ -155,6 +155,38 @@ class DataTypeValidationTest {
     }
 
     @Test
+    fun `where a data type is involved the schema is 2020-12 and its formats are checked, elsewhere neither changes`() {
+        val draft7 = "http://json-schema.org/draft-07/schema#"
+        val contact = DataTypeResource(
+            "contact",
+            "Contact",
+            schema = mapOf("type" to "object", "properties" to mapOf("email" to mapOf("type" to "string", "format" to "email"))),
+            dataExamples = listOf(DataTypeExampleEntry("broken", "Broken", mapOf("email" to "not an address"))),
+        )
+        val includes = template(
+            dataModel = mapOf("type" to "object", "properties" to mapOf("to" to mapOf("\$ref" to "epistola:dataType/contact"), "on" to mapOf("type" to "string", "format" to "date"))),
+            examples = listOf(DataExampleEntry("Bad date", mapOf("to" to mapOf("email" to "a@b.nl"), "on" to "31-02-2026"), key = "bad-date")),
+        )
+        assertEquals(
+            listOf(
+                CatalogValidationCodes.DATA_TYPE_EXAMPLE_INVALID to "resources/dataType/contact.json.resource.dataExamples[0].data",
+                CatalogValidationCodes.TEMPLATE_DATA_EXAMPLE_INVALID to "resources/template/invoice.json.resource.dataExamples[0].data",
+            ),
+            validate(contact, includes).codesAndPaths(),
+        )
+
+        val inDraft7 = template(dataModel = mapOf("\$schema" to draft7, "type" to "object", "properties" to mapOf("to" to mapOf("\$ref" to "epistola:dataType/address"))), examples = emptyList())
+        assertEquals(listOf(SchemaFindingCodes.DIALECT_UNSUPPORTED to "resources/template/invoice.json.resource.dataModel#/\$schema"), validate(address, inDraft7).codesAndPaths())
+
+        // A contract without data types is judged as before: its dialect kept, its formats as that dialect has them.
+        val plain = template(
+            dataModel = mapOf("\$schema" to draft7, "type" to "object", "properties" to mapOf("on" to mapOf("type" to "string", "format" to "date"))),
+            examples = listOf(DataExampleEntry("Fine", mapOf("on" to "2026-02-28"), key = "fine")),
+        )
+        assertEquals(emptyList(), validate(plain).codesAndPaths())
+    }
+
+    @Test
     fun `a data type's examples are held to its key rules and to the resolved data type, references resolved`() {
         val party = DataTypeResource(
             "party",

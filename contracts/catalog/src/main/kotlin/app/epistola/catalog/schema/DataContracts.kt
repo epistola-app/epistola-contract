@@ -39,6 +39,12 @@ object SchemaFindingCodes {
     /** A schema using `$epistolaExample`: as a property name, or in a `const`, `enum`, `default` or `examples` value. */
     const val PROPERTY_RESERVED = "CATALOG_SCHEMA_PROPERTY_RESERVED"
 
+    /**
+     * A data type, or a schema including one, whose `$schema` names a dialect other than JSON
+     * Schema 2020-12 (part 2): its `$ref` siblings would be ignored, and its formats not checked alike.
+     */
+    const val DIALECT_UNSUPPORTED = "CATALOG_SCHEMA_DIALECT_UNSUPPORTED"
+
     /** A data type's schema with an `$id`: its identity is where it sits. */
     const val DATA_TYPE_ID_PRESENT = "CATALOG_DATA_TYPE_ID_PRESENT"
 
@@ -84,6 +90,16 @@ data class ExampleResolution(
 object DataContracts {
     private val mapper = jsonMapper { addModule(kotlinModule()) }
 
+    /** How JSON Schema 2020-12 is named, with or without its empty fragment: the one dialect a schema with data types may declare (part 2). */
+    val DIALECTS = setOf("https://json-schema.org/draft/2020-12/schema", "https://json-schema.org/draft/2020-12/schema#")
+
+    /**
+     * Whether [schema] includes a data type, or is one ([self]): such a schema is judged in JSON
+     * Schema 2020-12 with its formats checked (part 2), where a schema without one keeps its dialect's
+     * own behaviour.
+     */
+    fun includesDataType(schema: Map<String, Any?>): Boolean = SchemaReferences.find(schema).any { it.reference is SchemaReference.DataType }
+
     /** Keywords that describe rather than constrain: on a merge, the use's value wins (part 3b). */
     private val ANNOTATIONS = setOf("title", "description", "default", "examples", "deprecated", "readOnly", "writeOnly", "\$comment")
 
@@ -106,7 +122,7 @@ object DataContracts {
     /**
      * The problems with [schema]'s references, resolved in [scope]: a refused reference, a data type
      * that is not there, an undeclared alias, a cycle through a data type, a property named
-     * `$epistolaExample`. [self] is the key of the data type [schema] belongs to, when it is one, so that a
+     * `$epistolaExample`, and a dialect other than 2020-12 where data types are involved. [self] is the key of the data type [schema] belongs to, when it is one, so that a
      * reference back to it is a cycle. A reference whose catalog is not at hand is not a problem.
      */
     fun check(
@@ -118,9 +134,16 @@ object DataContracts {
         if (self != null && "\$id" in schema) {
             findings += SchemaFinding(SchemaFindingCodes.DATA_TYPE_ID_PRESENT, "/\$id", "a data type's schema has no \$id: its identity is where it sits")
         }
+        val references = SchemaReferences.find(schema)
+        if (self != null || references.any { it.reference is SchemaReference.DataType }) {
+            val dialect = schema["\$schema"]
+            if (dialect != null && dialect !in DIALECTS) {
+                findings += SchemaFinding(SchemaFindingCodes.DIALECT_UNSUPPORTED, "/\$schema", "a data type, and a schema including one, is JSON Schema 2020-12, not '$dialect'")
+            }
+        }
         val acyclic = mutableSetOf<DataTypeIdentity>()
         val start = listOfNotNull(self?.let { DataTypeIdentity(scope.catalog, it) })
-        for (located in SchemaReferences.find(schema)) {
+        for (located in references) {
             when (val reference = located.reference) {
                 is SchemaReference.Refused -> findings += refused(located.pointer, reference)
                 is SchemaReference.DataType -> when (val lookup = scope.find(reference.alias, reference.key)) {

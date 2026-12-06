@@ -243,12 +243,25 @@ export const SCHEMA_FINDING_CODES = {
   DATA_TYPE_CYCLE: 'CATALOG_DATA_TYPE_CYCLE',
   PROPERTY_RESERVED: 'CATALOG_SCHEMA_PROPERTY_RESERVED',
   DATA_TYPE_ID_PRESENT: 'CATALOG_DATA_TYPE_ID_PRESENT',
+  DIALECT_UNSUPPORTED: 'CATALOG_SCHEMA_DIALECT_UNSUPPORTED',
   EXAMPLE_REFERENCE_INVALID: 'CATALOG_DATA_EXAMPLE_REFERENCE_INVALID',
   EXAMPLE_MISSING: 'CATALOG_DATA_EXAMPLE_MISSING',
   EXAMPLE_CYCLE: 'CATALOG_DATA_EXAMPLE_CYCLE',
 } as const
 
 const C = SCHEMA_FINDING_CODES
+
+/** How JSON Schema 2020-12 is named, with or without its empty fragment: the one dialect a schema with data types may declare (part 2). */
+export const SCHEMA_DIALECTS: readonly string[] = ['https://json-schema.org/draft/2020-12/schema', 'https://json-schema.org/draft/2020-12/schema#']
+
+/**
+ * Whether [schema] includes a data type: such a schema, like a data type itself, is judged in JSON
+ * Schema 2020-12 with its formats checked (part 2), where a schema without one keeps its dialect's
+ * own behaviour.
+ */
+export function includesDataType(schema: SchemaObject): boolean {
+  return findSchemaReferences(schema).some((located) => located.reference.kind === 'dataType')
+}
 
 function refusedFinding(pointer: string, reference: Extract<SchemaReference, { kind: 'refused' }>): SchemaFinding {
   switch (reference.reason) {
@@ -293,9 +306,16 @@ export function checkSchemaReferences(schema: SchemaObject, scope: DataTypeScope
   if (self !== null && '$id' in schema) {
     findings.push({ code: C.DATA_TYPE_ID_PRESENT, pointer: '/$id', message: "a data type's schema has no $id: its identity is where it sits" })
   }
+  const references = findSchemaReferences(schema)
+  if (self !== null || references.some((located) => located.reference.kind === 'dataType')) {
+    const dialect = schema.$schema
+    if (dialect !== undefined && dialect !== null && !SCHEMA_DIALECTS.includes(dialect as string)) {
+      findings.push({ code: C.DIALECT_UNSUPPORTED, pointer: '/$schema', message: `a data type, and a schema including one, is JSON Schema 2020-12, not '${String(dialect)}'` })
+    }
+  }
   const acyclic = new Set<string>()
   const start = self === null ? [] : [`${catalogId(scope.catalog)}|${self}`]
-  for (const located of findSchemaReferences(schema)) {
+  for (const located of references) {
     const reference = located.reference
     if (reference.kind === 'refused') findings.push(refusedFinding(located.pointer, reference))
     else if (reference.kind === 'dataType') {

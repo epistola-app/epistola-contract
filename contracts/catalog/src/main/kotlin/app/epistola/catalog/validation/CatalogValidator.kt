@@ -61,6 +61,7 @@ import app.epistola.template.model.Node
 import app.epistola.template.model.TemplateDocument
 import com.networknt.schema.InputFormat
 import com.networknt.schema.SchemaRegistry
+import com.networknt.schema.SchemaRegistryConfig
 import com.networknt.schema.SpecificationVersion
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.node.ArrayNode
@@ -578,6 +579,8 @@ object ResourceValidator {
             }
             if (schemaErrors.isEmpty()) {
                 val fields = DataContracts.fieldView(schema, scope)
+                // Formats are checked where a data type is involved (part 2); a contract without one is judged as before.
+                val includesDataType = DataContracts.includesDataType(schema)
                 resource.dataExamples.orEmpty().forEachIndexed { index, example ->
                     val data = resolveExample(example.data, scope, null, context, "$path.dataExamples[$index].data", findings) ?: return@forEachIndexed
 
@@ -585,7 +588,7 @@ object ResourceValidator {
                     val withDefaults = (data as? Map<String, Any?>)?.let { PortableJsonSchema.withDefaults(it, fields) } ?: data
                     // Rendering fills an absent property from its schema default before it validates the
                     // data, so an example is held to what rendering would accept.
-                    PortableJsonSchema.validate(withDefaults, bundled).forEach { message ->
+                    PortableJsonSchema.validate(withDefaults, bundled, checkFormats = includesDataType).forEach { message ->
                         findings.error(CatalogValidationCodes.TEMPLATE_DATA_EXAMPLE_INVALID, "$path.dataExamples[$index].data", message)
                     }
                 }
@@ -647,7 +650,7 @@ object ResourceValidator {
             val examplePath = "$path.dataExamples[$index].data"
             val data = resolveExample(example.data, scope, "${resource.key}#${example.key}", context, examplePath, findings) ?: return@forEachIndexed
             if (schemaErrors.isEmpty()) {
-                PortableJsonSchema.validate(data, bundled).forEach { message -> findings.error(CatalogValidationCodes.DATA_TYPE_EXAMPLE_INVALID, examplePath, message) }
+                PortableJsonSchema.validate(data, bundled, checkFormats = true).forEach { message -> findings.error(CatalogValidationCodes.DATA_TYPE_EXAMPLE_INVALID, examplePath, message) }
             }
         }
     }
@@ -1925,7 +1928,13 @@ object CatalogValidator {
 
 private object PortableJsonSchema {
     private val mapper = jsonMapper { addModule(kotlinModule()) }
-    private val schemaRegistry = SchemaRegistry.withDefaultDialect(SpecificationVersion.DRAFT_2020_12) { builder ->
+    private val schemaRegistry = registry(formatAssertions = null)
+
+    /** The same, its formats checked: for a data type and a schema including one (contract ADR 0009 part 2). */
+    private val formatCheckingRegistry = registry(formatAssertions = true)
+
+    /** [formatAssertions] null leaves formats as each dialect has them: an annotation in 2020-12. */
+    private fun registry(formatAssertions: Boolean?) = SchemaRegistry.withDefaultDialect(SpecificationVersion.DRAFT_2020_12) { builder ->
         builder.schemas(
             listOf(
                 "https://epistola.app/schemas/richtext-inline-v1.json",
@@ -1939,6 +1948,7 @@ private object PortableJsonSchema {
                 ) { "Missing bundled catalog schema $filename" }.readText()
             },
         )
+        if (formatAssertions != null) builder.schemaRegistryConfig(SchemaRegistryConfig.builder().formatAssertionsEnabled(formatAssertions).build())
     }
 
     /**
@@ -1974,13 +1984,15 @@ private object PortableJsonSchema {
         return result
     }
 
+    /** [value]'s problems against [schema], its formats checked when [checkFormats] says so. */
     fun validate(
         value: Any?,
         schema: Map<String, Any?>,
+        checkFormats: Boolean = false,
     ): List<String> {
         val schemaNode = mapper.valueToTree<ObjectNode>(schema)
         relaxDateTimeInPlace(schemaNode)
-        val jsonSchema = schemaRegistry.getSchema(mapper.writeValueAsString(schemaNode))
+        val jsonSchema = (if (checkFormats) formatCheckingRegistry else schemaRegistry).getSchema(mapper.writeValueAsString(schemaNode))
         return jsonSchema.validate(mapper.writeValueAsString(value), InputFormat.JSON)
             .map { "${it.instanceLocation}: ${it.message}" }
             .sorted()

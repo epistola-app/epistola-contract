@@ -172,13 +172,23 @@ catalog, and in another catalog when it moves its pin.
 
 A data type, and every `dataModel` or `parameterSchema` that includes one, is JSON Schema 2020-12.
 That is the dialect the validator already uses by default; the contract now says so. A `$schema`
-naming another dialect there is refused. A contract without `epistola:` references keeps the
-dialect it declares, so existing contracts are not tightened by this rule. 2020-12 matters here
-for two reasons:
+there may name 2020-12 (`https://json-schema.org/draft/2020-12/schema`, with or without its empty
+fragment) or be left out; one naming another dialect is refused
+(`CATALOG_SCHEMA_DIALECT_UNSUPPORTED`). A contract without `epistola:` references keeps the dialect
+it declares, so existing contracts are not tightened by this rule. 2020-12 matters here for two
+reasons:
 
 - `$ref` may have sibling keywords (part 3b). In draft-07 they would be ignored.
 - `unevaluatedProperties: false` closes an object composed with `allOf`. `additionalProperties:
   false` cannot do that, because it only sees the properties declared next to it.
+
+**Formats are checked.** In 2020-12 `format` is only an annotation unless a validator is told to
+assert it, and validators differ in their default, per dialect too. Where a data type is
+involved, a value must match its `format` (`email`, `date`, `uuid` and the others the validator
+knows): a data type's examples, and the examples and data a contract including one judges. A
+contract that includes no data type keeps what its dialect does, for the same reason as above. So
+choosing a data type never loosens what an author had in draft-07, and a data type means the same
+wherever it is checked.
 
 ### 3. A reference is `$ref` with an `epistola:` URI
 
@@ -546,5 +556,8 @@ of the catalog that holds it.
 - Compatibility judges a data type itself as well as the resolved contracts that include it,
   because another catalog may include a data type its own catalog does not use (part 6).
 - A reference resolves in a draft as it does in a release (part 4).
+- The dialect rule of part 2 is enforced (`CATALOG_SCHEMA_DIALECT_UNSUPPORTED`), and formats are
+  checked where a data type is involved: 2020-12 alone left them unchecked, which pushed a producer
+  towards draft-07 to keep them, where siblings of a reference are ignored.
 - An example can refer to an example of a data type with an inline `$epistolaExample` reference, taken as
   it is; an example has a stored and a resolved form, as a contract has (part 1a).

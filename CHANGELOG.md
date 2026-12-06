@@ -25,6 +25,11 @@ libraries.
   from its data types, are followed and judged instead of left unavailable.
 - The stencil parameter subset widens within its shape: a type may allow null, any string format
   is accepted, and value rules are kept.
+- Where a data type is involved, a schema is JSON Schema 2020-12 and its formats are checked
+  (contract ADR 0009 part 2): a data type, or a contract or parameter schema including one, whose
+  `$schema` names another dialect is refused (`CATALOG_SCHEMA_DIALECT_UNSUPPORTED`, Kotlin and npm),
+  and their examples must match each `format` (`email`, `date`, `uuid`, …). A contract without data
+  types is judged as before.
 
 ### Changed
 

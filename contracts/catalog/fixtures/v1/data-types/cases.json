@@ -1404,6 +1404,82 @@
         "findings": [],
         "unavailable": []
       }
+    },
+    {
+      "name": "a schema including a data type in another dialect is refused",
+      "operation": "check",
+      "scope": "letters",
+      "input": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "a": {
+            "$ref": "epistola:dataType/address"
+          }
+        }
+      },
+      "expected": [
+        {
+          "code": "CATALOG_SCHEMA_DIALECT_UNSUPPORTED",
+          "pointer": "/$schema"
+        }
+      ]
+    },
+    {
+      "name": "a schema including a data type in 2020-12, named with or without its empty fragment",
+      "operation": "check",
+      "scope": "letters",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "a": {
+            "$ref": "epistola:dataType/address"
+          },
+          "b": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema#",
+            "$ref": "epistola:dataType/address"
+          }
+        }
+      },
+      "expected": []
+    },
+    {
+      "name": "a schema without data types keeps the dialect it declares",
+      "operation": "check",
+      "scope": "letters",
+      "input": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "a": {
+            "type": "string",
+            "format": "email"
+          }
+        }
+      },
+      "expected": []
+    },
+    {
+      "name": "a data type in another dialect is refused, whatever it includes",
+      "operation": "check",
+      "scope": "letters",
+      "self": "party",
+      "input": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "expected": [
+        {
+          "code": "CATALOG_SCHEMA_DIALECT_UNSUPPORTED",
+          "pointer": "/$schema"
+        }
+      ]
     }
   ]
 }
