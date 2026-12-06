@@ -44,7 +44,9 @@ libraries.
   `listDataTypeUsage`, under `…/releases/{release}/data-types`, guarded by `REFERENCE_VIEW` and
   `REFERENCE_EDIT`. A schema and its examples come back as stored, references included. The usage
   listing says which uses narrow the data type with keywords beside the reference (`narrowed`).
-  Consumers get a `dataTypes` permission.
+  Consumers get a `dataTypes` permission. Every code a schema or an example is refused with is
+  registered in `x-validation-codes` (`catalog-data-type-missing`, `catalog-data-type-cycle`,
+  `catalog-schema-reference-external`, …), so the clients' `KnownValidationCodes` list them.
 - **API: `getTemplateDataContract`**, `…/releases/{release}/templates/{templateKey}/data-contract`:
   a template's data contract as one self-contained JSON Schema 2020-12 document, every data type
   it reaches copied into `$defs`, for validators and code generators. It answers

@@ -1133,6 +1133,74 @@ x-validation-codes:
       kind: domain
       description: >-
         The draft has resources that are not marked ready, so it cannot be released yet.
+    - code: catalog-dependency-catalog-undeclared
+      kind: domain
+      description: >-
+        A reference names a catalog alias that no dependency of the catalog declares, such as `epistola:dataType/{alias}/{key}`.
+    - code: catalog-schema-reference-external
+      kind: domain
+      description: >-
+        A `$ref` in a schema points outside the catalog: a URL, a path or a `file:` URI. A reference names a data type (`epistola:dataType/…`), a built-in schema or a location in the same schema, and nothing is fetched.
+    - code: catalog-schema-reference-fragment
+      kind: domain
+      description: >-
+        A `$ref` points into a data type (`epistola:dataType/address#/properties/city`): a reference names a whole data type.
+    - code: catalog-schema-reference-invalid
+      kind: domain
+      description: >-
+        An `epistola:` `$ref` is not a data type reference `epistola:dataType/[{alias}/]{key}`.
+    - code: catalog-schema-property-reserved
+      kind: domain
+      description: >-
+        A schema uses `$epistolaExample`, as a property name or in a `const`, `enum`, `default` or `examples` value: only a data example may use it.
+    - code: catalog-schema-dialect-unsupported
+      kind: domain
+      description: >-
+        A data type, or a schema including one, names a `$schema` other than JSON Schema 2020-12.
+    - code: catalog-data-type-missing
+      kind: domain
+      description: >-
+        A reference names a data type that the catalog it names does not hold.
+    - code: catalog-data-type-cycle
+      kind: domain
+      description: >-
+        A data type includes itself, directly or through other data types.
+    - code: catalog-data-type-id-present
+      kind: domain
+      description: >-
+        A data type's schema carries an `$id`: where the data type sits is its identity.
+    - code: catalog-data-type-schema-invalid
+      kind: domain
+      description: >-
+        A data type's schema is not a valid JSON Schema 2020-12.
+    - code: catalog-data-type-example-invalid
+      kind: domain
+      description: >-
+        A data type's example does not satisfy the data type.
+    - code: catalog-data-type-example-key-invalid
+      kind: domain
+      description: >-
+        A data type's example has a key that breaks the resource key rule.
+    - code: catalog-data-type-example-key-duplicate
+      kind: domain
+      description: >-
+        Two examples of a data type have the same key.
+    - code: catalog-data-type-example-name-duplicate
+      kind: domain
+      description: >-
+        Two examples of a data type have the same name.
+    - code: catalog-data-example-reference-invalid
+      kind: domain
+      description: >-
+        An object in a data example holds `$epistolaExample` but is not an example reference: it has other members, its value is not a string, or that string is not `epistola:dataType/[{alias}/]{key}#{exampleKey}`.
+    - code: catalog-data-example-missing
+      kind: domain
+      description: >-
+        An example reference names an example the data type does not have.
+    - code: catalog-data-example-cycle
+      kind: domain
+      description: >-
+        An example takes its value from itself, directly or through other examples.
     - code: source-url-not-allowed
       kind: domain
       description: >-
