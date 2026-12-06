@@ -30,6 +30,10 @@ libraries.
   `$schema` names another dialect is refused (`CATALOG_SCHEMA_DIALECT_UNSUPPORTED`, Kotlin and npm),
   and their examples must match each `format` (`email`, `date`, `uuid`, …). A contract without data
   types is judged as before.
+- `SchemaDialects.relabelFindings` (Kotlin) and `relabelFindings` (npm): where declaring a schema
+  JSON Schema 2020-12 would change what it accepts, keyword by keyword
+  (`CATALOG_SCHEMA_KEYWORD_CHANGES_MEANING`), for drafts 4, 6, 7 and 2019-09, so an editor or a
+  consumer relabels a schema that comes to include a data type only when nothing changes meaning.
 
 ### Changed
 

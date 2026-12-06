@@ -65,6 +65,7 @@ internal object DataTypeFixtures {
             "resolveExample" -> DataContracts.resolveExample(input, scope, self).let {
                 mapOf("data" to it.data, "findings" to findings(it.findings), "unavailable" to it.unavailable)
             }
+            "relabel" -> findings(SchemaDialects.relabelFindings(schema()))
             else -> error("unknown operation $operation")
         }
         return mapper.valueToTree(result)

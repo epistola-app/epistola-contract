@@ -45,6 +45,12 @@ object SchemaFindingCodes {
      */
     const val DIALECT_UNSUPPORTED = "CATALOG_SCHEMA_DIALECT_UNSUPPORTED"
 
+    /**
+     * A keyword that would mean something else were its schema declared JSON Schema 2020-12
+     * ([SchemaDialects.relabelFindings]): the schema cannot simply be relabelled.
+     */
+    const val KEYWORD_CHANGES_MEANING = "CATALOG_SCHEMA_KEYWORD_CHANGES_MEANING"
+
     /** A data type's schema with an `$id`: its identity is where it sits. */
     const val DATA_TYPE_ID_PRESENT = "CATALOG_DATA_TYPE_ID_PRESENT"
 

@@ -190,6 +190,25 @@ contract that includes no data type keeps what its dialect does, for the same re
 choosing a data type never loosens what an author had in draft-07, and a data type means the same
 wherever it is checked.
 
+**Why not mixed dialects.** The validator could judge a 2020-12 data type inside a draft-07
+contract: measured, it honours an embedded resource's own `$schema`. A client cannot rely on that.
+The bundle of part 8 is what a client validates with its own validator, and ajv, the most used one
+in JavaScript, either refuses a draft-07 bundle holding a 2020-12 resource (its 2020-12 instance) or
+silently ignores the data type's 2020-12 keywords (its draft-07 instance), so a client would accept
+data the suite refuses. One dialect per schema where data types are involved avoids that.
+
+**Relabelling.** A contract written in another dialect may come to include a data type. Declaring it
+2020-12 is safe only when every keyword it uses means the same in both; the catalog module lists the
+keywords that do not, per dialect (`SchemaDialects.relabelFindings`, `relabelFindings` in npm,
+`CATALOG_SCHEMA_KEYWORD_CHANGES_MEANING` at each). The list follows the specifications, not one
+validator: it names `dependencies`, a list in `items`, `additionalItems`, keywords beside a `$ref`
+in draft 7 and earlier, the keywords later drafts brought (`unevaluatedProperties`, `minContains`,
+`prefixItems`, …), draft 4's flag `exclusiveMinimum` and `id`, and 2019-09's recursive references,
+each measured against the validator in a test; a dialect it cannot compare is named at `$schema`.
+An editor relabels a schema the list finds nothing in, and otherwise names what is in the way, so a
+schema is never relabelled into accepting something else. Checking formats is not on the list: it
+follows from the data type, as above.
+
 ### 3. A reference is `$ref` with an `epistola:` URI
 
 | `$ref` | Refers to |
@@ -556,6 +575,8 @@ of the catalog that holds it.
 - Compatibility judges a data type itself as well as the resolved contracts that include it,
   because another catalog may include a data type its own catalog does not use (part 6).
 - A reference resolves in a draft as it does in a release (part 4).
+- Why one dialect rather than mixed ones, measured, and when a schema may be relabelled 2020-12
+  (part 2): the keywords that change meaning are listed per dialect, with shared cases.
 - The dialect rule of part 2 is enforced (`CATALOG_SCHEMA_DIALECT_UNSUPPORTED`), and formats are
   checked where a data type is involved: 2020-12 alone left them unchecked, which pushed a producer
   towards draft-07 to keep them, where siblings of a reference are ignored.

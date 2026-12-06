@@ -49,6 +49,8 @@ function run(testCase) {
       const result = catalog.resolveExample(testCase.input, scope, self);
       return { data: result.data, findings: findings(result.findings), unavailable: result.unavailable };
     }
+    case 'relabel':
+      return findings(catalog.relabelFindings(testCase.input));
     default:
       throw new Error(`unknown operation ${testCase.operation}`);
   }

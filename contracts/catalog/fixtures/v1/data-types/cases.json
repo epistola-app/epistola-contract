@@ -1480,6 +1480,363 @@
           "pointer": "/$schema"
         }
       ]
+    },
+    {
+      "name": "a schema without $schema is 2020-12 already, whatever it holds",
+      "operation": "relabel",
+      "scope": "letters",
+      "input": {
+        "type": "object",
+        "dependencies": {
+          "x": [
+            "y"
+          ]
+        }
+      },
+      "expected": []
+    },
+    {
+      "name": "a schema in 2020-12 needs no relabelling",
+      "operation": "relabel",
+      "scope": "letters",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema#",
+        "type": "object",
+        "items": [
+          {
+            "type": "string"
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "name": "draft 7 as the editor writes it keeps its meaning in 2020-12",
+      "operation": "relabel",
+      "scope": "letters",
+      "input": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "allOf": [
+          {
+            "$ref": "epistola:dataType/address"
+          }
+        ],
+        "type": "object",
+        "properties": {
+          "to": {
+            "$ref": "epistola:dataType/address",
+            "description": "Where it goes",
+            "title": "To"
+          },
+          "on": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "pattern": "^2"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "a",
+                "b"
+              ]
+            },
+            "minItems": 1,
+            "uniqueItems": true
+          },
+          "kind": {
+            "const": "x",
+            "if": {
+              "type": "string"
+            },
+            "then": {
+              "minLength": 1
+            }
+          }
+        },
+        "required": [
+          "to"
+        ],
+        "additionalProperties": true,
+        "$comment": "kept"
+      },
+      "expected": []
+    },
+    {
+      "name": "draft 7 keywords that 2020-12 reads otherwise are each named where they are",
+      "operation": "relabel",
+      "scope": "letters",
+      "input": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "a": {
+            "$ref": "#/definitions/s",
+            "maxLength": 1
+          },
+          "l": {
+            "type": "array",
+            "items": [
+              {
+                "type": "string"
+              }
+            ],
+            "additionalItems": false
+          },
+          "p": {
+            "prefixItems": [
+              {
+                "type": "string"
+              }
+            ]
+          }
+        },
+        "dependencies": {
+          "x": [
+            "y"
+          ]
+        },
+        "unevaluatedProperties": false,
+        "definitions": {
+          "s": {
+            "type": "string",
+            "minContains": 1
+          }
+        }
+      },
+      "expected": [
+        {
+          "code": "CATALOG_SCHEMA_KEYWORD_CHANGES_MEANING",
+          "pointer": "/dependencies"
+        },
+        {
+          "code": "CATALOG_SCHEMA_KEYWORD_CHANGES_MEANING",
+          "pointer": "/unevaluatedProperties"
+        },
+        {
+          "code": "CATALOG_SCHEMA_KEYWORD_CHANGES_MEANING",
+          "pointer": "/properties/a/maxLength"
+        },
+        {
+          "code": "CATALOG_SCHEMA_KEYWORD_CHANGES_MEANING",
+          "pointer": "/properties/l/items"
+        },
+        {
+          "code": "CATALOG_SCHEMA_KEYWORD_CHANGES_MEANING",
+          "pointer": "/properties/l/additionalItems"
+        },
+        {
+          "code": "CATALOG_SCHEMA_KEYWORD_CHANGES_MEANING",
+          "pointer": "/properties/p/prefixItems"
+        },
+        {
+          "code": "CATALOG_SCHEMA_KEYWORD_CHANGES_MEANING",
+          "pointer": "/definitions/s/minContains"
+        }
+      ]
+    },
+    {
+      "name": "draft 4 flags, ids and the keywords later drafts brought",
+      "operation": "relabel",
+      "scope": "letters",
+      "input": {
+        "$schema": "http://json-schema.org/draft-04/schema#",
+        "id": "http://example.com/r.json",
+        "type": "object",
+        "properties": {
+          "n": {
+            "type": "number",
+            "minimum": 0,
+            "exclusiveMinimum": true
+          },
+          "k": {
+            "const": 1
+          },
+          "c": {
+            "contains": {
+              "type": "string"
+            }
+          }
+        },
+        "if": {
+          "required": [
+            "n"
+          ]
+        },
+        "then": {
+          "required": [
+            "m"
+          ]
+        }
+      },
+      "expected": [
+        {
+          "code": "CATALOG_SCHEMA_KEYWORD_CHANGES_MEANING",
+          "pointer": "/id"
+        },
+        {
+          "code": "CATALOG_SCHEMA_KEYWORD_CHANGES_MEANING",
+          "pointer": "/if"
+        },
+        {
+          "code": "CATALOG_SCHEMA_KEYWORD_CHANGES_MEANING",
+          "pointer": "/then"
+        },
+        {
+          "code": "CATALOG_SCHEMA_KEYWORD_CHANGES_MEANING",
+          "pointer": "/properties/n/exclusiveMinimum"
+        },
+        {
+          "code": "CATALOG_SCHEMA_KEYWORD_CHANGES_MEANING",
+          "pointer": "/properties/k/const"
+        },
+        {
+          "code": "CATALOG_SCHEMA_KEYWORD_CHANGES_MEANING",
+          "pointer": "/properties/c/contains"
+        }
+      ]
+    },
+    {
+      "name": "draft 6 has const but not if",
+      "operation": "relabel",
+      "scope": "letters",
+      "input": {
+        "$schema": "http://json-schema.org/draft-06/schema#",
+        "type": "object",
+        "properties": {
+          "k": {
+            "const": 1
+          }
+        },
+        "if": {
+          "required": [
+            "k"
+          ]
+        },
+        "else": {
+          "required": [
+            "j"
+          ]
+        }
+      },
+      "expected": [
+        {
+          "code": "CATALOG_SCHEMA_KEYWORD_CHANGES_MEANING",
+          "pointer": "/if"
+        },
+        {
+          "code": "CATALOG_SCHEMA_KEYWORD_CHANGES_MEANING",
+          "pointer": "/else"
+        }
+      ]
+    },
+    {
+      "name": "2019-09 shares siblings of a reference and unevaluated keywords, not recursive references or items as a list",
+      "operation": "relabel",
+      "scope": "letters",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2019-09/schema",
+        "$recursiveAnchor": true,
+        "type": "object",
+        "properties": {
+          "a": {
+            "$ref": "#/$defs/s",
+            "maxLength": 1
+          },
+          "c": {
+            "$recursiveRef": "#"
+          },
+          "l": {
+            "items": [
+              {
+                "type": "string"
+              }
+            ]
+          }
+        },
+        "unevaluatedProperties": false,
+        "dependentRequired": {
+          "a": [
+            "c"
+          ]
+        },
+        "$defs": {
+          "s": {
+            "type": "string"
+          }
+        }
+      },
+      "expected": [
+        {
+          "code": "CATALOG_SCHEMA_KEYWORD_CHANGES_MEANING",
+          "pointer": "/$recursiveAnchor"
+        },
+        {
+          "code": "CATALOG_SCHEMA_KEYWORD_CHANGES_MEANING",
+          "pointer": "/properties/c/$recursiveRef"
+        },
+        {
+          "code": "CATALOG_SCHEMA_KEYWORD_CHANGES_MEANING",
+          "pointer": "/properties/l/items"
+        }
+      ]
+    },
+    {
+      "name": "a dialect that cannot be compared is named at $schema",
+      "operation": "relabel",
+      "scope": "letters",
+      "input": {
+        "$schema": "https://example.com/my-dialect",
+        "type": "object"
+      },
+      "expected": [
+        {
+          "code": "CATALOG_SCHEMA_DIALECT_UNSUPPORTED",
+          "pointer": "/$schema"
+        }
+      ]
+    },
+    {
+      "name": "names and data that look like keywords are not keywords",
+      "operation": "relabel",
+      "scope": "letters",
+      "input": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "dependencies": {
+            "type": "string"
+          },
+          "prefixItems": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "default": {
+          "dependencies": {
+            "x": [
+              "y"
+            ]
+          }
+        },
+        "enum": [
+          {
+            "unevaluatedProperties": false
+          }
+        ],
+        "examples": [
+          {
+            "$dynamicRef": "#"
+          }
+        ]
+      },
+      "expected": []
     }
   ]
 }
