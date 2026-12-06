@@ -389,8 +389,10 @@ template-data-contract:
     summary: Get the template's data contract as one self-contained JSON Schema
     description: |
       The template's data contract as resolved in this release (contract ADR 0009 part 8): one JSON
-      Schema 2020-12 document that needs nothing it does not contain, for validators and code
-      generators. Each data type the contract reaches, directly or through another, is copied once
+      Schema document that needs nothing it does not contain, for validators and code generators. A
+      contract that includes a data type is JSON Schema 2020-12; one that includes none comes back as
+      stored, in its own dialect, and a template without a contract as `{}`, which accepts any data.
+      Each data type the contract reaches, directly or through another, is copied once
       into `$defs` and every reference to it points there: `#/$defs/{key}` for a data type of the
       template's own catalog, `#/$defs/{catalogKey}.{key}` for one of another catalog, by that
       catalog's real key. Only two different data types that would get the same name are qualified
@@ -415,7 +417,7 @@ template-data-contract:
           application/schema+json:
             schema:
               type: object
-              description: A JSON Schema 2020-12 document, its data types in `$defs`
+              description: A JSON Schema document, its data types in `$defs`
       '400':
         $ref: '../components/responses/problem-responses.yaml#/ValidationFailedError'
       '401':

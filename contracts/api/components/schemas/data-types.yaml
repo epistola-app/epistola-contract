@@ -315,9 +315,10 @@ DataTypeUsageDto:
     narrowed:
       type: boolean
       description: |
-        True when a reference of the resource to the data type carries sibling keywords, which add
-        rules to it there (contract ADR 0009 part 3b). A change to the data type meets those rules
-        too, and they do not show where the data type is edited.
+        True when a reference of the resource to the data type carries sibling keywords, which
+        apply together with the data type there (contract ADR 0009 part 3b), such as a `required`
+        list that narrows it. A change to the data type meets them too, and they do not show where
+        the data type is edited.
       example: false
   example:
     resourceType: template
