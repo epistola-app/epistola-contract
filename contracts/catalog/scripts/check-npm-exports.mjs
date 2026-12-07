@@ -18,7 +18,7 @@ assert.equal(
 );
 
 const manifestSchema = JSON.parse(
-  await readFile(new URL('../schemas/catalog-manifest-v8.schema.json', import.meta.url), 'utf8'),
+  await readFile(new URL('../schemas/catalog-manifest-v9.schema.json', import.meta.url), 'utf8'),
 );
 const keywordSchema = manifestSchema.$defs.CatalogKeyword;
 const keywordsSchema = manifestSchema.$defs.CatalogInfo.properties.keywords.oneOf[0];
@@ -127,7 +127,7 @@ for (const [name, pattern, minLength, maxLength] of [
 }
 
 const detailSchema = JSON.parse(
-  await readFile(new URL('../schemas/resource-detail-v8.schema.json', import.meta.url), 'utf8'),
+  await readFile(new URL('../schemas/resource-detail-v9.schema.json', import.meta.url), 'utf8'),
 );
 const bindingSchema = detailSchema.$defs.CodeListBindingRef.properties;
 const templateSchema = detailSchema.$defs.TemplateResource.properties;

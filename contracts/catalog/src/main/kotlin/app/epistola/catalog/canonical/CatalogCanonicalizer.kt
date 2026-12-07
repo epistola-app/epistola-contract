@@ -756,6 +756,7 @@ object CatalogCanonicalizer {
         is DependencyRef.Font -> "font" to catalogKey
         is DependencyRef.Image -> "image" to catalogKey
         is DependencyRef.QualityProfile -> "qualityProfile" to catalogKey
+        is DependencyRef.DataType -> "dataType" to catalogKey
     }
 
     /**

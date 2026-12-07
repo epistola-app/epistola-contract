@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 9,
+  "resource": {
+    "type": "dataType",
+    "key": "address",
+    "name": "Address",
+    "description": "A postal address",
+    "tags": ["party"],
+    "schema": {
+      "type": "object",
+      "properties": {
+        "street": { "type": "string" },
+        "city": { "type": "string" },
+        "country": { "$ref": "epistola:dataType/geo/country" }
+      },
+      "required": ["street", "city"]
+    },
+    "dataExamples": [
+      { "key": "utrecht", "name": "Utrecht", "data": { "street": "Neude 1", "city": "Utrecht", "country": "NL" } },
+      { "key": "again", "name": "Again", "data": { "$epistolaExample": "epistola:dataType/address#utrecht" } }
+    ]
+  }
+}

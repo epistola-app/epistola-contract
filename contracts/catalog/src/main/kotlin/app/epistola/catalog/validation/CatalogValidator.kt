@@ -33,6 +33,7 @@ import app.epistola.catalog.protocol.CatalogReleaseVersions
 import app.epistola.catalog.protocol.CatalogResource
 import app.epistola.catalog.protocol.CatalogThemeRef
 import app.epistola.catalog.protocol.CodeListResource
+import app.epistola.catalog.protocol.DataTypeResource
 import app.epistola.catalog.protocol.DependencyRef
 import app.epistola.catalog.protocol.FontResource
 import app.epistola.catalog.protocol.ImageResource
@@ -48,10 +49,19 @@ import app.epistola.catalog.protocol.ResourceEntry
 import app.epistola.catalog.protocol.StencilResource
 import app.epistola.catalog.protocol.TemplateResource
 import app.epistola.catalog.protocol.ThemeResource
+import app.epistola.catalog.schema.DataContracts
+import app.epistola.catalog.schema.DataTypeCatalog
+import app.epistola.catalog.schema.DataTypeDependency
+import app.epistola.catalog.schema.DataTypeScope
+import app.epistola.catalog.schema.SchemaFinding
+import app.epistola.catalog.schema.SchemaFindingCodes
+import app.epistola.catalog.schema.SchemaReference
+import app.epistola.catalog.schema.SchemaReferences
 import app.epistola.template.model.Node
 import app.epistola.template.model.TemplateDocument
 import com.networknt.schema.InputFormat
 import com.networknt.schema.SchemaRegistry
+import com.networknt.schema.SchemaRegistryConfig
 import com.networknt.schema.SpecificationVersion
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.node.ArrayNode
@@ -317,6 +327,33 @@ object CatalogValidationCodes {
      */
     const val THEME_SPACING_UNIT_INVALID = "CATALOG_THEME_SPACING_UNIT_INVALID"
     const val TEMPLATE_DATA_EXAMPLE_INVALID = "CATALOG_TEMPLATE_DATA_EXAMPLE_INVALID"
+
+    /** A data type's schema, resolved, is not a valid JSON Schema (wire v9, contract ADR 0009). */
+    const val DATA_TYPE_SCHEMA_INVALID = "CATALOG_DATA_TYPE_SCHEMA_INVALID"
+
+    /** A data type's example does not validate against the resolved data type (wire v9). */
+    const val DATA_TYPE_EXAMPLE_INVALID = "CATALOG_DATA_TYPE_EXAMPLE_INVALID"
+
+    /** A data type's example key breaks [CatalogKeys.RESOURCE] (wire v9). */
+    const val DATA_TYPE_EXAMPLE_KEY_INVALID = "CATALOG_DATA_TYPE_EXAMPLE_KEY_INVALID"
+
+    /** A data type has two examples with the same key (wire v9). */
+    const val DATA_TYPE_EXAMPLE_KEY_DUPLICATE = "CATALOG_DATA_TYPE_EXAMPLE_KEY_DUPLICATE"
+
+    /** A data type has two examples with the same name (wire v9). */
+    const val DATA_TYPE_EXAMPLE_NAME_DUPLICATE = "CATALOG_DATA_TYPE_EXAMPLE_NAME_DUPLICATE"
+
+    /** The reference findings of contract ADR 0009, which [SchemaFindingCodes] owns, listed here as well. */
+    const val SCHEMA_REFERENCE_EXTERNAL = SchemaFindingCodes.REFERENCE_EXTERNAL
+    const val SCHEMA_REFERENCE_FRAGMENT = SchemaFindingCodes.REFERENCE_FRAGMENT
+    const val SCHEMA_REFERENCE_INVALID = SchemaFindingCodes.REFERENCE_INVALID
+    const val DATA_TYPE_MISSING = SchemaFindingCodes.DATA_TYPE_MISSING
+    const val DATA_TYPE_CYCLE = SchemaFindingCodes.DATA_TYPE_CYCLE
+    const val DATA_TYPE_ID_PRESENT = SchemaFindingCodes.DATA_TYPE_ID_PRESENT
+    const val SCHEMA_PROPERTY_RESERVED = SchemaFindingCodes.PROPERTY_RESERVED
+    const val DATA_EXAMPLE_REFERENCE_INVALID = SchemaFindingCodes.EXAMPLE_REFERENCE_INVALID
+    const val DATA_EXAMPLE_MISSING = SchemaFindingCodes.EXAMPLE_MISSING
+    const val DATA_EXAMPLE_CYCLE = SchemaFindingCodes.EXAMPLE_CYCLE
     const val TEMPLATE_VARIANT_KEY_DUPLICATE = "CATALOG_TEMPLATE_VARIANT_KEY_DUPLICATE"
     const val TEMPLATE_VARIANT_DEFAULT_INVALID = "CATALOG_TEMPLATE_VARIANT_DEFAULT_INVALID"
 
@@ -368,6 +405,13 @@ data class ResourceValidationContext(
      * ([CatalogArchivePaths]), where earlier versions required a `./` path without `..` segments.
      */
     val sourceSchemaVersion: Int = CatalogWireSchema.CURRENT_VERSION,
+    /**
+     * Where data type references resolve, when the caller can follow them further than the archive:
+     * a consumer that stores catalogs gives the version's own data types and the releases its
+     * declarations pin (contract ADR 0009 part 4). Null: the archive's own data types, and a
+     * reference into another catalog unavailable, so it is not followed.
+     */
+    val dataTypeScope: DataTypeScope? = null,
 )
 
 /**
@@ -398,12 +442,7 @@ object ResourceValidator {
             is TemplateResource -> validateTemplate(resource, context, "$path.resource", findings)
             is StencilResource -> {
                 validateDocument(resource.content, context, "$path.resource.content", resource, findings)
-                resource.parameterSchema?.let { schema ->
-                    appendTemplateFindings(
-                        ParameterSchemaValidator.validate(schema, "$path.resource.parameterSchema"),
-                        findings,
-                    )
-                }
+                resource.parameterSchema?.let { schema -> validateParameterSchema(schema, context, "$path.resource.parameterSchema", findings) }
             }
             is ThemeResource -> validateTheme(resource, context, "$path.resource", findings)
             is AttributeResource -> validateAttribute(resource, context, "$path.resource", findings)
@@ -411,6 +450,7 @@ object ResourceValidator {
             is ImageResource -> validateImage(resource, context, "$path.resource", findings)
             is FontResource -> validateFont(resource, context, "$path.resource", findings)
             is QualityProfileResource -> validateQualityProfile(resource, "$path.resource", findings)
+            is DataTypeResource -> validateDataType(resource, context, "$path.resource", findings)
         }
         resource.metadata?.let {
             validateMetadata(
@@ -531,21 +571,153 @@ object ResourceValidator {
             }
         }
         resource.dataModel?.let { schema ->
-            val schemaErrors = PortableJsonSchema.checkSchema(schema)
+            val scope = context.dataTypeScope()
+            val bundled = bundle(schema, scope, context, "$path.dataModel", findings) ?: return
+            val schemaErrors = PortableJsonSchema.checkSchema(bundled)
             schemaErrors.forEach { message ->
                 findings.error(CatalogValidationCodes.TEMPLATE_DATA_SCHEMA_INVALID, "$path.dataModel", message)
             }
             if (schemaErrors.isEmpty()) {
+                val fields = DataContracts.fieldView(schema, scope)
+                // Formats are checked when the template says so, and always where a data type is involved (part 2).
+                val checkFormats = DataContracts.checksFormats(resource.checkFormats, schema)
                 resource.dataExamples.orEmpty().forEachIndexed { index, example ->
+                    val data = resolveExample(example.data, scope, null, context, "$path.dataExamples[$index].data", findings) ?: return@forEachIndexed
+
+                    @Suppress("UNCHECKED_CAST")
+                    val withDefaults = (data as? Map<String, Any?>)?.let { PortableJsonSchema.withDefaults(it, fields) } ?: data
                     // Rendering fills an absent property from its schema default before it validates the
                     // data, so an example is held to what rendering would accept.
-                    PortableJsonSchema.validate(PortableJsonSchema.withDefaults(example.data, schema), schema).forEach { message ->
+                    PortableJsonSchema.validate(withDefaults, bundled, checkFormats = checkFormats).forEach { message ->
                         findings.error(CatalogValidationCodes.TEMPLATE_DATA_EXAMPLE_INVALID, "$path.dataExamples[$index].data", message)
                     }
+                }
+            } else {
+                resource.dataExamples.orEmpty().forEachIndexed { index, example ->
+                    resolveExample(example.data, scope, null, context, "$path.dataExamples[$index].data", findings)
                 }
             }
         }
     }
+
+    /**
+     * A stencil's parameter schema: its references, then the parameter subset on its field view, so
+     * that a data type at its root, or as one parameter's type, is judged by what it resolves to
+     * (contract ADR 0009 part 7). Skipped past the references when one cannot be followed.
+     */
+    private fun validateParameterSchema(
+        schema: Map<String, Any?>,
+        context: ResourceValidationContext,
+        path: String,
+        findings: MutableList<CatalogValidationFinding>,
+    ) {
+        val scope = context.dataTypeScope()
+        bundle(schema, scope, context, path, findings) ?: return
+        appendTemplateFindings(ParameterSchemaValidator.validate(DataContracts.fieldView(schema, scope), path), findings)
+    }
+
+    /**
+     * A data type (wire v9, contract ADR 0009): its examples' keys and names, its references, its
+     * resolved schema, and each example, resolved, against it.
+     */
+    private fun validateDataType(
+        resource: DataTypeResource,
+        context: ResourceValidationContext,
+        path: String,
+        findings: MutableList<CatalogValidationFinding>,
+    ) {
+        val names = mutableSetOf<String>()
+        val keys = mutableSetOf<String>()
+        resource.dataExamples.orEmpty().forEachIndexed { index, example ->
+            if (!names.add(example.name)) {
+                findings.error(CatalogValidationCodes.DATA_TYPE_EXAMPLE_NAME_DUPLICATE, "$path.dataExamples[$index].name", "data example name '${example.name}' is duplicated")
+            }
+            if (!CatalogKeys.isValid(example.key)) {
+                findings.error(
+                    CatalogValidationCodes.DATA_TYPE_EXAMPLE_KEY_INVALID,
+                    "$path.dataExamples[$index].key",
+                    "data example key must be ${CatalogKeys.MIN_LENGTH} to ${CatalogKeys.MAX_LENGTH} characters matching ${CatalogKeys.PATTERN}",
+                )
+            } else if (!keys.add(example.key)) {
+                findings.error(CatalogValidationCodes.DATA_TYPE_EXAMPLE_KEY_DUPLICATE, "$path.dataExamples[$index].key", "data example key '${example.key}' is duplicated")
+            }
+        }
+        val scope = context.dataTypeScope()
+        val bundled = bundle(resource.schema, scope, context, "$path.schema", findings, self = resource.key) ?: return
+        val schemaErrors = PortableJsonSchema.checkSchema(bundled)
+        schemaErrors.forEach { message -> findings.error(CatalogValidationCodes.DATA_TYPE_SCHEMA_INVALID, "$path.schema", message) }
+        resource.dataExamples.orEmpty().forEachIndexed { index, example ->
+            val examplePath = "$path.dataExamples[$index].data"
+            val data = resolveExample(example.data, scope, "${resource.key}#${example.key}", context, examplePath, findings) ?: return@forEachIndexed
+            if (schemaErrors.isEmpty()) {
+                PortableJsonSchema.validate(data, bundled, checkFormats = true).forEach { message -> findings.error(CatalogValidationCodes.DATA_TYPE_EXAMPLE_INVALID, examplePath, message) }
+            }
+        }
+    }
+
+    /**
+     * [schema] bundled in [scope], or null when it cannot be: its reference findings reported at
+     * [path], an aliased data type checked for presence through the consumer's resolver. A reference
+     * to a schema on the web is an error from wire v9 and a warning in content written before it
+     * (part 9), so that what is installed keeps installing.
+     */
+    @Suppress("LongParameterList")
+    private fun bundle(
+        schema: Map<String, Any?>,
+        scope: DataTypeScope,
+        context: ResourceValidationContext,
+        path: String,
+        findings: MutableList<CatalogValidationFinding>,
+        self: String? = null,
+    ): Map<String, Any?>? {
+        SchemaReferences.find(schema).forEach { located ->
+            val reference = located.reference as? SchemaReference.DataType ?: return@forEach
+            if (reference.alias != null) validateReference(CatalogResourceReference("dataType", reference.key, reference.alias), context, "$path#${located.pointer}", findings)
+        }
+        val reported = DataContracts.check(schema, scope, self)
+        reported.filterNot { it.code == SchemaFindingCodes.ALIAS_UNDECLARED }.forEach { finding -> findings += finding.at(path, context) }
+        if (reported.isNotEmpty()) return null
+        val result = DataContracts.bundle(schema, scope)
+        result.findings.forEach { finding -> findings += finding.at(path, context) }
+        return result.schema
+    }
+
+    /** [data] with its example references resolved, or null when it cannot be: the findings reported at [path]. */
+    @Suppress("LongParameterList")
+    private fun resolveExample(
+        data: Any?,
+        scope: DataTypeScope,
+        self: String?,
+        context: ResourceValidationContext,
+        path: String,
+        findings: MutableList<CatalogValidationFinding>,
+    ): Any? {
+        val resolution = DataContracts.resolveExample(data, scope, self)
+        resolution.findings.filterNot { it.code == SchemaFindingCodes.ALIAS_UNDECLARED }.forEach { finding -> findings += finding.at(path, context) }
+        return if (resolution.complete) resolution.data else null
+    }
+
+    private fun SchemaFinding.at(
+        path: String,
+        context: ResourceValidationContext,
+    ): CatalogValidationFinding {
+        val severity = if (code == SchemaFindingCodes.REFERENCE_EXTERNAL && context.sourceSchemaVersion < DATA_TYPES_SINCE_WIRE_VERSION) {
+            ValidationSeverity.WARNING
+        } else {
+            ValidationSeverity.ERROR
+        }
+        return CatalogValidationFinding(code, severity, if (pointer.isEmpty()) path else "$path#$pointer", message)
+    }
+
+    /**
+     * Where references resolve for content of this catalog: its own data types, and no other
+     * catalog's content, which the validator does not have; an aliased data type is checked for
+     * presence through the consumer's resolver instead, and is not followed.
+     */
+    private fun ResourceValidationContext.dataTypeScope(): DataTypeScope = dataTypeScope ?: DataTypeScope.of(
+        DataTypeCatalog(registry = null, namespace = null, key = catalogKey),
+        resources.values.filterIsInstance<DataTypeResource>().associateBy { it.key },
+    ) { alias -> if (catalogDependencies?.any { it.alias == alias } == false) DataTypeDependency.Undeclared else DataTypeDependency.Unavailable }
 
     /**
      * Holds a release's or a resource's metadata to [CatalogMetadata]: one to sixteen
@@ -969,6 +1141,9 @@ object ResourceValidator {
 
     private val MEDIA_TYPE = Regex("^[A-Za-z0-9!#$&^_.+-]+/[A-Za-z0-9!#$&^_.+-]+$")
 }
+
+/** The wire version from which a schema refers only to data types, built-in schemas and itself (contract ADR 0009). */
+private const val DATA_TYPES_SINCE_WIRE_VERSION = 9
 
 /** The wire version from which every path into the catalog is held to [CatalogArchivePaths]. */
 private const val ARCHIVE_PATHS_SINCE_WIRE_VERSION = 8
@@ -1691,6 +1866,7 @@ object CatalogValidator {
                 is DependencyRef.Font -> "font"
                 is DependencyRef.Image -> "image"
                 is DependencyRef.QualityProfile -> "qualityProfile"
+                is DependencyRef.DataType -> "dataType"
             }
             val alias = dependency.catalogKey
             val key = "$type|$alias|${dependency.key}"
@@ -1752,7 +1928,16 @@ object CatalogValidator {
 
 private object PortableJsonSchema {
     private val mapper = jsonMapper { addModule(kotlinModule()) }
-    private val schemaRegistry = SchemaRegistry.withDefaultDialect(SpecificationVersion.DRAFT_2020_12) { builder ->
+    private val schemaRegistry = registry(formatAssertions = null)
+
+    /** The same, its formats checked: as a template's `checkFormats` asks, and for data types (contract ADR 0009 part 2). */
+    private val formatCheckingRegistry = registry(formatAssertions = true)
+
+    /** The same, its formats notes in every dialect, draft 7 included: as a template's `checkFormats` off asks. */
+    private val formatIgnoringRegistry = registry(formatAssertions = false)
+
+    /** [formatAssertions] null leaves formats as each dialect has them: an annotation in 2020-12. */
+    private fun registry(formatAssertions: Boolean?) = SchemaRegistry.withDefaultDialect(SpecificationVersion.DRAFT_2020_12) { builder ->
         builder.schemas(
             listOf(
                 "https://epistola.app/schemas/richtext-inline-v1.json",
@@ -1766,6 +1951,7 @@ private object PortableJsonSchema {
                 ) { "Missing bundled catalog schema $filename" }.readText()
             },
         )
+        if (formatAssertions != null) builder.schemaRegistryConfig(SchemaRegistryConfig.builder().formatAssertionsEnabled(formatAssertions).build())
     }
 
     /**
@@ -1801,13 +1987,15 @@ private object PortableJsonSchema {
         return result
     }
 
+    /** [value]'s problems against [schema], its formats checked when [checkFormats] says so and notes otherwise. */
     fun validate(
         value: Any?,
         schema: Map<String, Any?>,
+        checkFormats: Boolean = false,
     ): List<String> {
         val schemaNode = mapper.valueToTree<ObjectNode>(schema)
         relaxDateTimeInPlace(schemaNode)
-        val jsonSchema = schemaRegistry.getSchema(mapper.writeValueAsString(schemaNode))
+        val jsonSchema = (if (checkFormats) formatCheckingRegistry else formatIgnoringRegistry).getSchema(mapper.writeValueAsString(schemaNode))
         return jsonSchema.validate(mapper.writeValueAsString(value), InputFormat.JSON)
             .map { "${it.instanceLocation}: ${it.message}" }
             .sorted()

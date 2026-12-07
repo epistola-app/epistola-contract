@@ -15,8 +15,12 @@ canonicalization, migrations, and archive handling.
 | Semantic validation and archive behavior | [`src/main/kotlin/`](src/main/kotlin/) |
 | TypeScript public facade | [`ts/`](ts/) and generated sources in [`generated/`](generated/) |
 
-The catalog currently writes wire `schemaVersion: 8`, migrates versions 4 through 7, and uses
-template `modelVersion: 1`. Published Maven and npm artifacts are released on the
+The catalog currently writes wire `schemaVersion: 9`, migrates versions 4 through 8, and uses
+template `modelVersion: 1`. Wire v9 is wire v8 plus data types (contract ADR 0009): a `dataType`
+resource that schemas include with `$ref: epistola:dataType/[{alias}/]{key}`, and example
+references (`$epistolaExample`). `app.epistola.catalog.schema.DataContracts` and the npm package's
+`checkSchemaReferences`, `bundleSchema`, `fieldView` and `resolveExample` read them, held to the
+same cases in [`fixtures/v1/data-types/`](fixtures/v1/data-types/). Published Maven and npm artifacts are released on the
 repository's coordinated release train.
 
 The versioned v5 through v8 manifest and resource-detail schemas preserve each accepted wire shape.

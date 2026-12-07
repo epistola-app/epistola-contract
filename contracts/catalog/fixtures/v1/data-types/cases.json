@@ -1,0 +1,2166 @@
+{
+  "description": "What each data type operation gives (contract ADR 0009): check (findings by code and JSON Pointer), bundle (part 8), fieldView (part 3b) and resolveExample (part 1a), each in a scope of scopes.json. The Kotlin module and the TypeScript package both run every case; key order is not significant, array order is.",
+  "cases": [
+    {
+      "name": "own and aliased references that resolve",
+      "operation": "check",
+      "scope": "letters",
+      "input": {
+        "type": "object",
+        "properties": {
+          "a": {
+            "$ref": "epistola:dataType/address"
+          },
+          "b": {
+            "$ref": "epistola:dataType/common/address"
+          },
+          "c": {
+            "$ref": "#/$defs/x"
+          },
+          "d": {
+            "$ref": "https://epistola.app/schemas/richtext-block-v1.json"
+          }
+        },
+        "$defs": {
+          "x": {
+            "type": "string"
+          }
+        }
+      },
+      "expected": []
+    },
+    {
+      "name": "refused references",
+      "operation": "check",
+      "scope": "letters",
+      "input": {
+        "type": "object",
+        "properties": {
+          "web": {
+            "$ref": "https://schemas.example.org/address.json"
+          },
+          "relative": {
+            "$ref": "address.json"
+          },
+          "file": {
+            "$ref": "file:///etc/schema.json"
+          },
+          "notBuiltIn": {
+            "$ref": "https://epistola.app/schemas/other.json"
+          },
+          "fragment": {
+            "$ref": "epistola:dataType/party#/properties/address"
+          },
+          "badKey": {
+            "$ref": "epistola:dataType/Bad_Key"
+          },
+          "otherType": {
+            "$ref": "epistola:theme/house"
+          },
+          "tooDeep": {
+            "$ref": "epistola:dataType/common/geo/country"
+          }
+        }
+      },
+      "expected": [
+        {
+          "code": "CATALOG_SCHEMA_REFERENCE_EXTERNAL",
+          "pointer": "/properties/web/$ref"
+        },
+        {
+          "code": "CATALOG_SCHEMA_REFERENCE_EXTERNAL",
+          "pointer": "/properties/relative/$ref"
+        },
+        {
+          "code": "CATALOG_SCHEMA_REFERENCE_EXTERNAL",
+          "pointer": "/properties/file/$ref"
+        },
+        {
+          "code": "CATALOG_SCHEMA_REFERENCE_EXTERNAL",
+          "pointer": "/properties/notBuiltIn/$ref"
+        },
+        {
+          "code": "CATALOG_SCHEMA_REFERENCE_FRAGMENT",
+          "pointer": "/properties/fragment/$ref"
+        },
+        {
+          "code": "CATALOG_SCHEMA_REFERENCE_INVALID",
+          "pointer": "/properties/badKey/$ref"
+        },
+        {
+          "code": "CATALOG_SCHEMA_REFERENCE_INVALID",
+          "pointer": "/properties/otherType/$ref"
+        },
+        {
+          "code": "CATALOG_SCHEMA_REFERENCE_INVALID",
+          "pointer": "/properties/tooDeep/$ref"
+        }
+      ]
+    },
+    {
+      "name": "a data type that is not there, an undeclared alias, and one whose content is not at hand",
+      "operation": "check",
+      "scope": "letters",
+      "input": {
+        "type": "object",
+        "properties": {
+          "a": {
+            "$ref": "epistola:dataType/nothing"
+          },
+          "b": {
+            "$ref": "epistola:dataType/elsewhere/address"
+          },
+          "c": {
+            "$ref": "epistola:dataType/remote/address"
+          },
+          "d": {
+            "$ref": "epistola:dataType/common/nothing"
+          }
+        }
+      },
+      "expected": [
+        {
+          "code": "CATALOG_DATA_TYPE_MISSING",
+          "pointer": "/properties/a/$ref"
+        },
+        {
+          "code": "CATALOG_DEPENDENCY_CATALOG_UNDECLARED",
+          "pointer": "/properties/b/$ref"
+        },
+        {
+          "code": "CATALOG_DATA_TYPE_MISSING",
+          "pointer": "/properties/d/$ref"
+        }
+      ]
+    },
+    {
+      "name": "a contract including a data type that includes itself through another",
+      "operation": "check",
+      "scope": "letters",
+      "input": {
+        "$ref": "epistola:dataType/loop-a"
+      },
+      "expected": [
+        {
+          "code": "CATALOG_DATA_TYPE_CYCLE",
+          "pointer": "/$ref"
+        }
+      ]
+    },
+    {
+      "name": "a data type that includes itself through another",
+      "operation": "check",
+      "scope": "letters",
+      "self": "loop-a",
+      "input": {
+        "type": "object",
+        "properties": {
+          "b": {
+            "$ref": "epistola:dataType/loop-b"
+          }
+        }
+      },
+      "expected": [
+        {
+          "code": "CATALOG_DATA_TYPE_CYCLE",
+          "pointer": "/properties/b/$ref"
+        }
+      ]
+    },
+    {
+      "name": "a data type's schema with an $id",
+      "operation": "check",
+      "scope": "letters",
+      "self": "money",
+      "input": {
+        "$id": "https://acme.com/money.json",
+        "type": "number"
+      },
+      "expected": [
+        {
+          "code": "CATALOG_DATA_TYPE_ID_PRESENT",
+          "pointer": "/$id"
+        }
+      ]
+    },
+    {
+      "name": "data is not walked, names are not keywords, $epistolaExample is reserved",
+      "operation": "check",
+      "scope": "letters",
+      "input": {
+        "type": "object",
+        "properties": {
+          "$ref": {
+            "type": "string"
+          },
+          "fixed": {
+            "const": {
+              "$ref": "https://example.org/x.json"
+            }
+          },
+          "choice": {
+            "enum": [
+              {
+                "$ref": "https://example.org/x.json"
+              }
+            ]
+          },
+          "fallback": {
+            "type": "object",
+            "default": {
+              "$ref": "https://example.org/x.json"
+            }
+          },
+          "nested": {
+            "type": "object",
+            "properties": {
+              "$epistolaExample": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "expected": [
+        {
+          "code": "CATALOG_SCHEMA_PROPERTY_RESERVED",
+          "pointer": "/properties/nested/properties/$epistolaExample"
+        }
+      ]
+    },
+    {
+      "name": "no schema value may hold $epistolaExample: not in const, enum, default or examples, however deep",
+      "operation": "check",
+      "scope": "letters",
+      "input": {
+        "type": "object",
+        "properties": {
+          "fixed": {
+            "const": {
+              "$epistolaExample": "epistola:dataType/address#utrecht"
+            }
+          },
+          "choice": {
+            "enum": [
+              "plain",
+              {
+                "inner": {
+                  "$epistolaExample": "epistola:dataType/address#utrecht"
+                }
+              }
+            ]
+          },
+          "fallback": {
+            "type": "object",
+            "default": {
+              "home": [
+                {
+                  "$epistolaExample": "epistola:dataType/address#utrecht"
+                }
+              ]
+            }
+          },
+          "shown": {
+            "type": "object",
+            "examples": [
+              {
+                "$epistolaExample": "epistola:dataType/address#utrecht"
+              }
+            ]
+          },
+          "harmless": {
+            "type": "string",
+            "default": "$epistolaExample",
+            "enum": [
+              "$epistolaExample"
+            ]
+          }
+        }
+      },
+      "expected": [
+        {
+          "code": "CATALOG_SCHEMA_PROPERTY_RESERVED",
+          "pointer": "/properties/fixed/const"
+        },
+        {
+          "code": "CATALOG_SCHEMA_PROPERTY_RESERVED",
+          "pointer": "/properties/choice/enum/1/inner"
+        },
+        {
+          "code": "CATALOG_SCHEMA_PROPERTY_RESERVED",
+          "pointer": "/properties/fallback/default/home/0"
+        },
+        {
+          "code": "CATALOG_SCHEMA_PROPERTY_RESERVED",
+          "pointer": "/properties/shown/examples/0"
+        }
+      ]
+    },
+    {
+      "name": "a contract with data types, a local reference inside one, and a built-in schema",
+      "operation": "bundle",
+      "scope": "letters",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "$id": "https://acme.com/invoice.json",
+        "type": "object",
+        "properties": {
+          "billing": {
+            "$ref": "epistola:dataType/address",
+            "description": "Where the invoice goes"
+          },
+          "customer": {
+            "$ref": "epistola:dataType/party"
+          },
+          "total": {
+            "$ref": "epistola:dataType/money"
+          },
+          "note": {
+            "$ref": "https://epistola.app/schemas/richtext-inline-v1.json"
+          },
+          "reference": {
+            "$ref": "#/$defs/reference"
+          }
+        },
+        "$defs": {
+          "reference": {
+            "type": "string",
+            "pattern": "^F-"
+          }
+        }
+      },
+      "expected": {
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "billing": {
+              "$ref": "#/$defs/address",
+              "description": "Where the invoice goes"
+            },
+            "customer": {
+              "$ref": "#/$defs/party"
+            },
+            "total": {
+              "$ref": "#/$defs/money"
+            },
+            "note": {
+              "$ref": "#/$defs/richtext-inline-v1"
+            },
+            "reference": {
+              "$ref": "#/$defs/reference"
+            }
+          },
+          "$defs": {
+            "reference": {
+              "type": "string",
+              "pattern": "^F-"
+            },
+            "address": {
+              "type": "object",
+              "properties": {
+                "street": {
+                  "type": "string",
+                  "description": "Street and number"
+                },
+                "postalCode": {
+                  "type": "string"
+                },
+                "city": {
+                  "type": "string"
+                },
+                "country": {
+                  "$ref": "#/$defs/geo.country"
+                }
+              },
+              "required": [
+                "street",
+                "city"
+              ]
+            },
+            "geo.country": {
+              "type": "string",
+              "enum": [
+                "NL",
+                "BE",
+                "DE"
+              ]
+            },
+            "party": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "address": {
+                  "$ref": "#/$defs/address"
+                },
+                "lines": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/party/$defs/line"
+                  }
+                }
+              },
+              "$defs": {
+                "line": {
+                  "type": "string",
+                  "maxLength": 80
+                }
+              }
+            },
+            "money": {
+              "type": "number",
+              "minimum": 0
+            },
+            "richtext-inline-v1": {
+              "title": "Epistola Rich Text (inline) v1",
+              "description": "ProseMirror document subset accepted as an *inline* rich-text parameter value. The value must be a doc with exactly one paragraph. Allowed inline nodes: text, hard_break. Allowed marks: strong, em, underline, strikethrough, subscript, superscript, link, textStyle. Block-level nodes (lists, multiple paragraphs, headings) and expressions are disallowed — for those, use richtext-block-v1.json. Marks are duplicated here (not $ref'd across schemas) so this schema is self-contained when networknt resolves it standalone.",
+              "type": "object",
+              "required": [
+                "type",
+                "content"
+              ],
+              "properties": {
+                "type": {
+                  "const": "doc"
+                },
+                "content": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 1,
+                  "items": {
+                    "$ref": "#/$defs/richtext-inline-v1/$defs/paragraph"
+                  }
+                }
+              },
+              "additionalProperties": false,
+              "$defs": {
+                "paragraph": {
+                  "type": "object",
+                  "required": [
+                    "type"
+                  ],
+                  "properties": {
+                    "type": {
+                      "const": "paragraph"
+                    },
+                    "attrs": {
+                      "type": "object",
+                      "additionalProperties": true
+                    },
+                    "content": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/$defs/richtext-inline-v1/$defs/inlineNode"
+                      }
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "inlineNode": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/$defs/richtext-inline-v1/$defs/textNode"
+                    },
+                    {
+                      "$ref": "#/$defs/richtext-inline-v1/$defs/hardBreak"
+                    }
+                  ]
+                },
+                "textNode": {
+                  "type": "object",
+                  "required": [
+                    "type",
+                    "text"
+                  ],
+                  "properties": {
+                    "type": {
+                      "const": "text"
+                    },
+                    "text": {
+                      "type": "string"
+                    },
+                    "marks": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/$defs/richtext-inline-v1/$defs/mark"
+                      }
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "hardBreak": {
+                  "type": "object",
+                  "required": [
+                    "type"
+                  ],
+                  "properties": {
+                    "type": {
+                      "enum": [
+                        "hard_break",
+                        "hardBreak"
+                      ]
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "mark": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/$defs/richtext-inline-v1/$defs/markStrong"
+                    },
+                    {
+                      "$ref": "#/$defs/richtext-inline-v1/$defs/markEm"
+                    },
+                    {
+                      "$ref": "#/$defs/richtext-inline-v1/$defs/markUnderline"
+                    },
+                    {
+                      "$ref": "#/$defs/richtext-inline-v1/$defs/markStrikethrough"
+                    },
+                    {
+                      "$ref": "#/$defs/richtext-inline-v1/$defs/markSubscript"
+                    },
+                    {
+                      "$ref": "#/$defs/richtext-inline-v1/$defs/markSuperscript"
+                    },
+                    {
+                      "$ref": "#/$defs/richtext-inline-v1/$defs/markLink"
+                    },
+                    {
+                      "$ref": "#/$defs/richtext-inline-v1/$defs/markTextStyle"
+                    }
+                  ]
+                },
+                "markStrong": {
+                  "type": "object",
+                  "required": [
+                    "type"
+                  ],
+                  "properties": {
+                    "type": {
+                      "enum": [
+                        "strong",
+                        "bold"
+                      ]
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "markEm": {
+                  "type": "object",
+                  "required": [
+                    "type"
+                  ],
+                  "properties": {
+                    "type": {
+                      "enum": [
+                        "em",
+                        "italic"
+                      ]
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "markUnderline": {
+                  "type": "object",
+                  "required": [
+                    "type"
+                  ],
+                  "properties": {
+                    "type": {
+                      "const": "underline"
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "markStrikethrough": {
+                  "type": "object",
+                  "required": [
+                    "type"
+                  ],
+                  "properties": {
+                    "type": {
+                      "enum": [
+                        "strike",
+                        "strikethrough"
+                      ]
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "markSubscript": {
+                  "type": "object",
+                  "required": [
+                    "type"
+                  ],
+                  "properties": {
+                    "type": {
+                      "const": "subscript"
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "markSuperscript": {
+                  "type": "object",
+                  "required": [
+                    "type"
+                  ],
+                  "properties": {
+                    "type": {
+                      "const": "superscript"
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "markLink": {
+                  "type": "object",
+                  "required": [
+                    "type",
+                    "attrs"
+                  ],
+                  "properties": {
+                    "type": {
+                      "const": "link"
+                    },
+                    "attrs": {
+                      "type": "object",
+                      "required": [
+                        "href"
+                      ],
+                      "properties": {
+                        "href": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "target": {
+                          "type": "string"
+                        },
+                        "rel": {
+                          "type": "string"
+                        },
+                        "title": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "markTextStyle": {
+                  "type": "object",
+                  "required": [
+                    "type"
+                  ],
+                  "properties": {
+                    "type": {
+                      "const": "textStyle"
+                    },
+                    "attrs": {
+                      "type": "object",
+                      "properties": {
+                        "color": {
+                          "type": "string",
+                          "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "findings": [],
+        "unavailable": []
+      }
+    },
+    {
+      "name": "a diamond: two releases of geo, named apart by version",
+      "operation": "bundle",
+      "scope": "letters",
+      "input": {
+        "type": "object",
+        "properties": {
+          "home": {
+            "$ref": "epistola:dataType/address"
+          },
+          "office": {
+            "$ref": "epistola:dataType/common/address"
+          }
+        }
+      },
+      "expected": {
+        "schema": {
+          "type": "object",
+          "properties": {
+            "home": {
+              "$ref": "#/$defs/address"
+            },
+            "office": {
+              "$ref": "#/$defs/common.address"
+            }
+          },
+          "$defs": {
+            "address": {
+              "type": "object",
+              "properties": {
+                "street": {
+                  "type": "string",
+                  "description": "Street and number"
+                },
+                "postalCode": {
+                  "type": "string"
+                },
+                "city": {
+                  "type": "string"
+                },
+                "country": {
+                  "$ref": "#/$defs/shared.geo.country@1.0.0"
+                }
+              },
+              "required": [
+                "street",
+                "city"
+              ]
+            },
+            "shared.geo.country@1.0.0": {
+              "type": "string",
+              "enum": [
+                "NL",
+                "BE",
+                "DE"
+              ]
+            },
+            "common.address": {
+              "type": "object",
+              "properties": {
+                "line": {
+                  "type": "string"
+                },
+                "country": {
+                  "$ref": "#/$defs/shared.geo.country@2.0.0"
+                }
+              }
+            },
+            "shared.geo.country@2.0.0": {
+              "type": "string",
+              "pattern": "^[A-Z]{2}$"
+            }
+          }
+        },
+        "findings": [],
+        "unavailable": []
+      }
+    },
+    {
+      "name": "a data type named like one of the contract's own $defs is qualified",
+      "operation": "bundle",
+      "scope": "letters",
+      "input": {
+        "type": "object",
+        "properties": {
+          "a": {
+            "$ref": "epistola:dataType/money"
+          },
+          "b": {
+            "$ref": "#/$defs/money"
+          }
+        },
+        "$defs": {
+          "money": {
+            "type": "string"
+          }
+        }
+      },
+      "expected": {
+        "schema": {
+          "type": "object",
+          "properties": {
+            "a": {
+              "$ref": "#/$defs/acme.letters.money"
+            },
+            "b": {
+              "$ref": "#/$defs/money"
+            }
+          },
+          "$defs": {
+            "money": {
+              "type": "string"
+            },
+            "acme.letters.money": {
+              "type": "number",
+              "minimum": 0
+            }
+          }
+        },
+        "findings": [],
+        "unavailable": []
+      }
+    },
+    {
+      "name": "two catalogs that differ only by registry are numbered apart, in the order they are reached",
+      "operation": "bundle",
+      "scope": "twins",
+      "input": {
+        "type": "object",
+        "properties": {
+          "home": {
+            "$ref": "epistola:dataType/europe/country"
+          },
+          "away": {
+            "$ref": "epistola:dataType/america/country"
+          }
+        }
+      },
+      "expected": {
+        "schema": {
+          "type": "object",
+          "properties": {
+            "home": {
+              "$ref": "#/$defs/shared.geo.country@1.0.0~01"
+            },
+            "away": {
+              "$ref": "#/$defs/shared.geo.country@1.0.0~02"
+            }
+          },
+          "$defs": {
+            "shared.geo.country@1.0.0~1": {
+              "type": "string",
+              "enum": [
+                "NL",
+                "BE"
+              ]
+            },
+            "shared.geo.country@1.0.0~2": {
+              "type": "string",
+              "enum": [
+                "US",
+                "CA"
+              ]
+            }
+          }
+        },
+        "findings": [],
+        "unavailable": []
+      }
+    },
+    {
+      "name": "a data type never takes a name the contract's own $defs hold, numbered or not",
+      "operation": "bundle",
+      "scope": "letters",
+      "input": {
+        "type": "object",
+        "properties": {
+          "country": {
+            "$ref": "epistola:dataType/geo/country"
+          },
+          "mine": {
+            "$ref": "#/$defs/shared.geo.country@1.0.0"
+          }
+        },
+        "$defs": {
+          "geo.country": {
+            "type": "string",
+            "const": "a"
+          },
+          "shared.geo.country": {
+            "type": "string",
+            "const": "b"
+          },
+          "shared.geo.country@1.0.0": {
+            "type": "string",
+            "const": "c"
+          },
+          "shared.geo.country@1.0.0~1": {
+            "type": "string",
+            "const": "d"
+          }
+        }
+      },
+      "expected": {
+        "schema": {
+          "type": "object",
+          "properties": {
+            "country": {
+              "$ref": "#/$defs/shared.geo.country@1.0.0~02"
+            },
+            "mine": {
+              "$ref": "#/$defs/shared.geo.country@1.0.0"
+            }
+          },
+          "$defs": {
+            "geo.country": {
+              "type": "string",
+              "const": "a"
+            },
+            "shared.geo.country": {
+              "type": "string",
+              "const": "b"
+            },
+            "shared.geo.country@1.0.0": {
+              "type": "string",
+              "const": "c"
+            },
+            "shared.geo.country@1.0.0~1": {
+              "type": "string",
+              "const": "d"
+            },
+            "shared.geo.country@1.0.0~2": {
+              "type": "string",
+              "enum": [
+                "NL",
+                "BE",
+                "DE"
+              ]
+            }
+          }
+        },
+        "findings": [],
+        "unavailable": []
+      }
+    },
+    {
+      "name": "a whole contract that is one data type",
+      "operation": "bundle",
+      "scope": "letters",
+      "input": {
+        "$ref": "epistola:dataType/party"
+      },
+      "expected": {
+        "schema": {
+          "$ref": "#/$defs/party",
+          "$defs": {
+            "party": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "address": {
+                  "$ref": "#/$defs/address"
+                },
+                "lines": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/party/$defs/line"
+                  }
+                }
+              },
+              "$defs": {
+                "line": {
+                  "type": "string",
+                  "maxLength": 80
+                }
+              }
+            },
+            "address": {
+              "type": "object",
+              "properties": {
+                "street": {
+                  "type": "string",
+                  "description": "Street and number"
+                },
+                "postalCode": {
+                  "type": "string"
+                },
+                "city": {
+                  "type": "string"
+                },
+                "country": {
+                  "$ref": "#/$defs/geo.country"
+                }
+              },
+              "required": [
+                "street",
+                "city"
+              ]
+            },
+            "geo.country": {
+              "type": "string",
+              "enum": [
+                "NL",
+                "BE",
+                "DE"
+              ]
+            }
+          }
+        },
+        "findings": [],
+        "unavailable": []
+      }
+    },
+    {
+      "name": "a contract that cannot be bundled while a catalog's content is not at hand",
+      "operation": "bundle",
+      "scope": "letters",
+      "input": {
+        "type": "object",
+        "properties": {
+          "a": {
+            "$ref": "epistola:dataType/remote/address"
+          }
+        }
+      },
+      "expected": {
+        "schema": null,
+        "findings": [],
+        "unavailable": [
+          "epistola:dataType/remote/address"
+        ]
+      }
+    },
+    {
+      "name": "a contract with a refused reference is not bundled",
+      "operation": "bundle",
+      "scope": "letters",
+      "input": {
+        "type": "object",
+        "properties": {
+          "a": {
+            "$ref": "https://schemas.example.org/address.json"
+          }
+        }
+      },
+      "expected": {
+        "schema": null,
+        "findings": [
+          {
+            "code": "CATALOG_SCHEMA_REFERENCE_EXTERNAL",
+            "pointer": "/properties/a/$ref"
+          }
+        ],
+        "unavailable": []
+      }
+    },
+    {
+      "name": "siblings win on annotations, required lists unite, properties join",
+      "operation": "fieldView",
+      "scope": "letters",
+      "input": {
+        "type": "object",
+        "properties": {
+          "billing": {
+            "$ref": "epistola:dataType/address",
+            "description": "Where the invoice goes",
+            "required": [
+              "postalCode"
+            ],
+            "properties": {
+              "attention": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "expected": {
+        "type": "object",
+        "properties": {
+          "billing": {
+            "type": "object",
+            "properties": {
+              "street": {
+                "type": "string",
+                "description": "Street and number"
+              },
+              "postalCode": {
+                "type": "string"
+              },
+              "city": {
+                "type": "string"
+              },
+              "country": {
+                "type": "string",
+                "enum": [
+                  "NL",
+                  "BE",
+                  "DE"
+                ]
+              },
+              "attention": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "street",
+              "city",
+              "postalCode"
+            ],
+            "description": "Where the invoice goes"
+          }
+        }
+      }
+    },
+    {
+      "name": "siblings that conflict stay a rule the view does not read",
+      "operation": "fieldView",
+      "scope": "letters",
+      "input": {
+        "$ref": "epistola:dataType/money",
+        "type": "string"
+      },
+      "expected": {
+        "type": "number",
+        "minimum": 0,
+        "allOf": [
+          {
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "name": "an annotation beside a $ref wins over the one it refers to, and still merges",
+      "operation": "fieldView",
+      "scope": "letters",
+      "input": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "$ref": "#/$defs/amount",
+            "description": "The total of the letter"
+          }
+        },
+        "$defs": {
+          "amount": {
+            "type": "number",
+            "description": "An amount"
+          }
+        }
+      },
+      "expected": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "number",
+            "description": "The total of the letter"
+          }
+        },
+        "$defs": {
+          "amount": {
+            "type": "number",
+            "description": "An amount"
+          }
+        }
+      }
+    },
+    {
+      "name": "an allOf whose members merge is merged in",
+      "operation": "fieldView",
+      "scope": "letters",
+      "input": {
+        "allOf": [
+          {
+            "$ref": "epistola:dataType/money"
+          },
+          {
+            "maximum": 1000
+          }
+        ],
+        "title": "Total"
+      },
+      "expected": {
+        "maximum": 1000,
+        "type": "number",
+        "minimum": 0,
+        "title": "Total"
+      }
+    },
+    {
+      "name": "a closed object does not merge with one that adds a property",
+      "operation": "fieldView",
+      "scope": "letters",
+      "input": {
+        "allOf": [
+          {
+            "type": "object",
+            "properties": {
+              "a": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "properties": {
+              "b": {
+                "type": "string"
+              }
+            }
+          }
+        ]
+      },
+      "expected": {
+        "allOf": [
+          {
+            "type": "object",
+            "properties": {
+              "a": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "properties": {
+              "b": {
+                "type": "string"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "a built-in reference is not followed",
+      "operation": "fieldView",
+      "scope": "letters",
+      "input": {
+        "type": "object",
+        "properties": {
+          "body": {
+            "$ref": "https://epistola.app/schemas/richtext-inline-v1.json",
+            "title": "Body"
+          }
+        }
+      },
+      "expected": {
+        "type": "object",
+        "properties": {
+          "body": {
+            "$ref": "https://epistola.app/schemas/richtext-inline-v1.json",
+            "title": "Body"
+          }
+        }
+      }
+    },
+    {
+      "name": "a local recursive reference is followed once",
+      "operation": "fieldView",
+      "scope": "letters",
+      "input": {
+        "$ref": "#/$defs/node",
+        "$defs": {
+          "node": {
+            "type": "object",
+            "properties": {
+              "label": {
+                "type": "string"
+              },
+              "child": {
+                "$ref": "#/$defs/node"
+              }
+            }
+          }
+        }
+      },
+      "expected": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "child": {
+            "$ref": "#/$defs/node"
+          }
+        },
+        "$defs": {
+          "node": {
+            "type": "object",
+            "properties": {
+              "label": {
+                "type": "string"
+              },
+              "child": {
+                "$ref": "#/$defs/node"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a data type's own local references and its includes follow into the view",
+      "operation": "fieldView",
+      "scope": "letters",
+      "input": {
+        "$ref": "epistola:dataType/party"
+      },
+      "expected": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "address": {
+            "type": "object",
+            "properties": {
+              "street": {
+                "type": "string",
+                "description": "Street and number"
+              },
+              "postalCode": {
+                "type": "string"
+              },
+              "city": {
+                "type": "string"
+              },
+              "country": {
+                "type": "string",
+                "enum": [
+                  "NL",
+                  "BE",
+                  "DE"
+                ]
+              }
+            },
+            "required": [
+              "street",
+              "city"
+            ]
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 80
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a reference that cannot be followed stays a reference",
+      "operation": "fieldView",
+      "scope": "letters",
+      "input": {
+        "type": "object",
+        "properties": {
+          "a": {
+            "$ref": "epistola:dataType/remote/address"
+          },
+          "b": {
+            "$ref": "epistola:dataType/nothing"
+          }
+        }
+      },
+      "expected": {
+        "type": "object",
+        "properties": {
+          "a": {
+            "$ref": "epistola:dataType/remote/address"
+          },
+          "b": {
+            "$ref": "epistola:dataType/nothing"
+          }
+        }
+      }
+    },
+    {
+      "name": "a value taken from a data type's example",
+      "operation": "resolveExample",
+      "scope": "letters",
+      "input": {
+        "amount": 120,
+        "billing": {
+          "$epistolaExample": "epistola:dataType/address#utrecht"
+        },
+        "items": [
+          {
+            "$epistolaExample": "epistola:dataType/address#nested"
+          }
+        ]
+      },
+      "expected": {
+        "data": {
+          "amount": 120,
+          "billing": {
+            "street": "Neude 1",
+            "postalCode": "3512 AD",
+            "city": "Utrecht",
+            "country": "NL"
+          },
+          "items": [
+            {
+              "street": "Neude 1",
+              "postalCode": "3512 AD",
+              "city": "Utrecht",
+              "country": "NL"
+            }
+          ]
+        },
+        "findings": [],
+        "unavailable": []
+      }
+    },
+    {
+      "name": "a whole example that is one data type's example, resolved through others",
+      "operation": "resolveExample",
+      "scope": "letters",
+      "input": {
+        "$epistolaExample": "epistola:dataType/party#jansen"
+      },
+      "expected": {
+        "data": {
+          "name": "Jansen",
+          "address": {
+            "street": "Neude 1",
+            "postalCode": "3512 AD",
+            "city": "Utrecht",
+            "country": "NL"
+          }
+        },
+        "findings": [],
+        "unavailable": []
+      }
+    },
+    {
+      "name": "references that do not resolve",
+      "operation": "resolveExample",
+      "scope": "letters",
+      "input": {
+        "missingExample": {
+          "$epistolaExample": "epistola:dataType/address#amsterdam"
+        },
+        "missingType": {
+          "$epistolaExample": "epistola:dataType/nothing#utrecht"
+        },
+        "undeclared": {
+          "$epistolaExample": "epistola:dataType/elsewhere/address#utrecht"
+        },
+        "remote": {
+          "$epistolaExample": "epistola:dataType/remote/address#utrecht"
+        },
+        "beside": {
+          "$epistolaExample": "epistola:dataType/address#utrecht",
+          "city": "Amsterdam"
+        },
+        "notString": {
+          "$epistolaExample": 1
+        },
+        "malformed": {
+          "$epistolaExample": "epistola:dataType/address"
+        }
+      },
+      "expected": {
+        "data": {
+          "missingExample": {
+            "$epistolaExample": "epistola:dataType/address#amsterdam"
+          },
+          "missingType": {
+            "$epistolaExample": "epistola:dataType/nothing#utrecht"
+          },
+          "undeclared": {
+            "$epistolaExample": "epistola:dataType/elsewhere/address#utrecht"
+          },
+          "remote": {
+            "$epistolaExample": "epistola:dataType/remote/address#utrecht"
+          },
+          "beside": {
+            "$epistolaExample": "epistola:dataType/address#utrecht",
+            "city": "Amsterdam"
+          },
+          "notString": {
+            "$epistolaExample": 1
+          },
+          "malformed": {
+            "$epistolaExample": "epistola:dataType/address"
+          }
+        },
+        "findings": [
+          {
+            "code": "CATALOG_DATA_EXAMPLE_MISSING",
+            "pointer": "/missingExample"
+          },
+          {
+            "code": "CATALOG_DATA_TYPE_MISSING",
+            "pointer": "/missingType"
+          },
+          {
+            "code": "CATALOG_DEPENDENCY_CATALOG_UNDECLARED",
+            "pointer": "/undeclared"
+          },
+          {
+            "code": "CATALOG_DATA_EXAMPLE_REFERENCE_INVALID",
+            "pointer": "/beside"
+          },
+          {
+            "code": "CATALOG_DATA_EXAMPLE_REFERENCE_INVALID",
+            "pointer": "/notString"
+          },
+          {
+            "code": "CATALOG_DATA_EXAMPLE_REFERENCE_INVALID",
+            "pointer": "/malformed"
+          }
+        ],
+        "unavailable": [
+          "epistola:dataType/remote/address#utrecht"
+        ]
+      }
+    },
+    {
+      "name": "an example that refers to itself through another",
+      "operation": "resolveExample",
+      "scope": "letters",
+      "self": "echo#first",
+      "input": {
+        "next": {
+          "$epistolaExample": "epistola:dataType/echo#second"
+        }
+      },
+      "expected": {
+        "data": {
+          "next": {
+            "next": {
+              "$epistolaExample": "epistola:dataType/echo#first"
+            }
+          }
+        },
+        "findings": [
+          {
+            "code": "CATALOG_DATA_EXAMPLE_CYCLE",
+            "pointer": "/next"
+          }
+        ],
+        "unavailable": []
+      }
+    },
+    {
+      "name": "plain data is returned as it is",
+      "operation": "resolveExample",
+      "scope": "letters",
+      "input": [
+        1,
+        "two",
+        null,
+        {
+          "three": [
+            true
+          ]
+        }
+      ],
+      "expected": {
+        "data": [
+          1,
+          "two",
+          null,
+          {
+            "three": [
+              true
+            ]
+          }
+        ],
+        "findings": [],
+        "unavailable": []
+      }
+    },
+    {
+      "name": "a schema including a data type in another dialect is refused",
+      "operation": "check",
+      "scope": "letters",
+      "input": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "a": {
+            "$ref": "epistola:dataType/address"
+          }
+        }
+      },
+      "expected": [
+        {
+          "code": "CATALOG_SCHEMA_DIALECT_UNSUPPORTED",
+          "pointer": "/$schema"
+        }
+      ]
+    },
+    {
+      "name": "a schema including a data type in 2020-12, named with or without its empty fragment",
+      "operation": "check",
+      "scope": "letters",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "a": {
+            "$ref": "epistola:dataType/address"
+          },
+          "b": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema#",
+            "$ref": "epistola:dataType/address"
+          }
+        }
+      },
+      "expected": []
+    },
+    {
+      "name": "a schema without data types keeps the dialect it declares",
+      "operation": "check",
+      "scope": "letters",
+      "input": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "a": {
+            "type": "string",
+            "format": "email"
+          }
+        }
+      },
+      "expected": []
+    },
+    {
+      "name": "a data type in another dialect is refused, whatever it includes",
+      "operation": "check",
+      "scope": "letters",
+      "self": "party",
+      "input": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "expected": [
+        {
+          "code": "CATALOG_SCHEMA_DIALECT_UNSUPPORTED",
+          "pointer": "/$schema"
+        }
+      ]
+    },
+    {
+      "name": "JSON Schema 2020-12 named over http is 2020-12, as relabelling reads it",
+      "operation": "check",
+      "scope": "letters",
+      "self": "party",
+      "input": {
+        "$schema": "http://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "home": {
+            "$ref": "epistola:dataType/address"
+          }
+        }
+      },
+      "expected": []
+    },
+    {
+      "name": "a schema without $schema is 2020-12 already, whatever it holds",
+      "operation": "relabel",
+      "scope": "letters",
+      "input": {
+        "type": "object",
+        "dependencies": {
+          "x": [
+            "y"
+          ]
+        }
+      },
+      "expected": []
+    },
+    {
+      "name": "a schema in 2020-12 needs no relabelling",
+      "operation": "relabel",
+      "scope": "letters",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema#",
+        "type": "object",
+        "items": [
+          {
+            "type": "string"
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "name": "draft 7 as the editor writes it keeps its meaning in 2020-12",
+      "operation": "relabel",
+      "scope": "letters",
+      "input": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "allOf": [
+          {
+            "$ref": "epistola:dataType/address"
+          }
+        ],
+        "type": "object",
+        "properties": {
+          "to": {
+            "$ref": "epistola:dataType/address",
+            "description": "Where it goes",
+            "title": "To"
+          },
+          "on": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "pattern": "^2"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "a",
+                "b"
+              ]
+            },
+            "minItems": 1,
+            "uniqueItems": true
+          },
+          "kind": {
+            "const": "x",
+            "if": {
+              "type": "string"
+            },
+            "then": {
+              "minLength": 1
+            }
+          }
+        },
+        "required": [
+          "to"
+        ],
+        "additionalProperties": true,
+        "$comment": "kept"
+      },
+      "expected": []
+    },
+    {
+      "name": "draft 7 keywords that 2020-12 reads otherwise are each named where they are",
+      "operation": "relabel",
+      "scope": "letters",
+      "input": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "a": {
+            "$ref": "#/definitions/s",
+            "maxLength": 1
+          },
+          "l": {
+            "type": "array",
+            "items": [
+              {
+                "type": "string"
+              }
+            ],
+            "additionalItems": false
+          },
+          "p": {
+            "prefixItems": [
+              {
+                "type": "string"
+              }
+            ]
+          }
+        },
+        "dependencies": {
+          "x": [
+            "y"
+          ]
+        },
+        "unevaluatedProperties": false,
+        "definitions": {
+          "s": {
+            "type": "string",
+            "minContains": 1
+          }
+        }
+      },
+      "expected": [
+        {
+          "code": "CATALOG_SCHEMA_KEYWORD_CHANGES_MEANING",
+          "pointer": "/dependencies"
+        },
+        {
+          "code": "CATALOG_SCHEMA_KEYWORD_CHANGES_MEANING",
+          "pointer": "/unevaluatedProperties"
+        },
+        {
+          "code": "CATALOG_SCHEMA_KEYWORD_CHANGES_MEANING",
+          "pointer": "/properties/a/maxLength"
+        },
+        {
+          "code": "CATALOG_SCHEMA_KEYWORD_CHANGES_MEANING",
+          "pointer": "/properties/l/items"
+        },
+        {
+          "code": "CATALOG_SCHEMA_KEYWORD_CHANGES_MEANING",
+          "pointer": "/properties/l/additionalItems"
+        },
+        {
+          "code": "CATALOG_SCHEMA_KEYWORD_CHANGES_MEANING",
+          "pointer": "/properties/p/prefixItems"
+        },
+        {
+          "code": "CATALOG_SCHEMA_KEYWORD_CHANGES_MEANING",
+          "pointer": "/definitions/s/minContains"
+        }
+      ]
+    },
+    {
+      "name": "draft 4 flags, ids and the keywords later drafts brought",
+      "operation": "relabel",
+      "scope": "letters",
+      "input": {
+        "$schema": "http://json-schema.org/draft-04/schema#",
+        "id": "http://example.com/r.json",
+        "type": "object",
+        "properties": {
+          "n": {
+            "type": "number",
+            "minimum": 0,
+            "exclusiveMinimum": true
+          },
+          "k": {
+            "const": 1
+          },
+          "c": {
+            "contains": {
+              "type": "string"
+            }
+          }
+        },
+        "if": {
+          "required": [
+            "n"
+          ]
+        },
+        "then": {
+          "required": [
+            "m"
+          ]
+        }
+      },
+      "expected": [
+        {
+          "code": "CATALOG_SCHEMA_KEYWORD_CHANGES_MEANING",
+          "pointer": "/id"
+        },
+        {
+          "code": "CATALOG_SCHEMA_KEYWORD_CHANGES_MEANING",
+          "pointer": "/if"
+        },
+        {
+          "code": "CATALOG_SCHEMA_KEYWORD_CHANGES_MEANING",
+          "pointer": "/then"
+        },
+        {
+          "code": "CATALOG_SCHEMA_KEYWORD_CHANGES_MEANING",
+          "pointer": "/properties/n/exclusiveMinimum"
+        },
+        {
+          "code": "CATALOG_SCHEMA_KEYWORD_CHANGES_MEANING",
+          "pointer": "/properties/k/const"
+        },
+        {
+          "code": "CATALOG_SCHEMA_KEYWORD_CHANGES_MEANING",
+          "pointer": "/properties/c/contains"
+        }
+      ]
+    },
+    {
+      "name": "draft 6 has const but not if",
+      "operation": "relabel",
+      "scope": "letters",
+      "input": {
+        "$schema": "http://json-schema.org/draft-06/schema#",
+        "type": "object",
+        "properties": {
+          "k": {
+            "const": 1
+          }
+        },
+        "if": {
+          "required": [
+            "k"
+          ]
+        },
+        "else": {
+          "required": [
+            "j"
+          ]
+        }
+      },
+      "expected": [
+        {
+          "code": "CATALOG_SCHEMA_KEYWORD_CHANGES_MEANING",
+          "pointer": "/if"
+        },
+        {
+          "code": "CATALOG_SCHEMA_KEYWORD_CHANGES_MEANING",
+          "pointer": "/else"
+        }
+      ]
+    },
+    {
+      "name": "2019-09 shares siblings of a reference and unevaluated keywords, not recursive references or items as a list",
+      "operation": "relabel",
+      "scope": "letters",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2019-09/schema",
+        "$recursiveAnchor": true,
+        "type": "object",
+        "properties": {
+          "a": {
+            "$ref": "#/$defs/s",
+            "maxLength": 1
+          },
+          "c": {
+            "$recursiveRef": "#"
+          },
+          "l": {
+            "items": [
+              {
+                "type": "string"
+              }
+            ]
+          }
+        },
+        "unevaluatedProperties": false,
+        "dependentRequired": {
+          "a": [
+            "c"
+          ]
+        },
+        "$defs": {
+          "s": {
+            "type": "string"
+          }
+        }
+      },
+      "expected": [
+        {
+          "code": "CATALOG_SCHEMA_KEYWORD_CHANGES_MEANING",
+          "pointer": "/$recursiveAnchor"
+        },
+        {
+          "code": "CATALOG_SCHEMA_KEYWORD_CHANGES_MEANING",
+          "pointer": "/properties/c/$recursiveRef"
+        },
+        {
+          "code": "CATALOG_SCHEMA_KEYWORD_CHANGES_MEANING",
+          "pointer": "/properties/l/items"
+        }
+      ]
+    },
+    {
+      "name": "a dialect that cannot be compared is named at $schema",
+      "operation": "relabel",
+      "scope": "letters",
+      "input": {
+        "$schema": "https://example.com/my-dialect",
+        "type": "object"
+      },
+      "expected": [
+        {
+          "code": "CATALOG_SCHEMA_DIALECT_UNSUPPORTED",
+          "pointer": "/$schema"
+        }
+      ]
+    },
+    {
+      "name": "names and data that look like keywords are not keywords",
+      "operation": "relabel",
+      "scope": "letters",
+      "input": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "dependencies": {
+            "type": "string"
+          },
+          "prefixItems": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "default": {
+          "dependencies": {
+            "x": [
+              "y"
+            ]
+          }
+        },
+        "enum": [
+          {
+            "unevaluatedProperties": false
+          }
+        ],
+        "examples": [
+          {
+            "$dynamicRef": "#"
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "name": "draft 7 checks formats on its own, with or without the trailing #",
+      "operation": "formatsCheckedByDefault",
+      "scope": "letters",
+      "input": {
+        "$schema": "http://json-schema.org/draft-07/schema",
+        "type": "object"
+      },
+      "expected": true
+    },
+    {
+      "name": "draft 4 and draft 6 check formats on their own",
+      "operation": "formatsCheckedByDefault",
+      "scope": "letters",
+      "input": {
+        "$schema": "http://json-schema.org/draft-04/schema#",
+        "type": "object"
+      },
+      "expected": true
+    },
+    {
+      "name": "2020-12 leaves formats as notes",
+      "operation": "formatsCheckedByDefault",
+      "scope": "letters",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object"
+      },
+      "expected": false
+    },
+    {
+      "name": "2019-09 leaves formats as notes",
+      "operation": "formatsCheckedByDefault",
+      "scope": "letters",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2019-09/schema",
+        "type": "object"
+      },
+      "expected": false
+    },
+    {
+      "name": "a schema without $schema is 2020-12, and leaves formats as notes",
+      "operation": "formatsCheckedByDefault",
+      "scope": "letters",
+      "input": {
+        "type": "object"
+      },
+      "expected": false
+    },
+    {
+      "name": "a dialect this cannot name leaves formats as notes",
+      "operation": "formatsCheckedByDefault",
+      "scope": "letters",
+      "input": {
+        "$schema": "https://example.com/mine",
+        "type": "object"
+      },
+      "expected": false
+    },
+    {
+      "name": "checkFormats on checks a 2020-12 contract's formats",
+      "operation": "checksFormats",
+      "scope": "letters",
+      "input": {
+        "checkFormats": true,
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "e": {
+              "type": "string",
+              "format": "email"
+            }
+          }
+        }
+      },
+      "expected": true
+    },
+    {
+      "name": "checkFormats off leaves a draft 7 contract's formats notes",
+      "operation": "checksFormats",
+      "scope": "letters",
+      "input": {
+        "checkFormats": false,
+        "schema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "e": {
+              "type": "string",
+              "format": "email"
+            }
+          }
+        }
+      },
+      "expected": false
+    },
+    {
+      "name": "without checkFormats a draft 7 contract's formats are checked, as before",
+      "operation": "checksFormats",
+      "scope": "letters",
+      "input": {
+        "schema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "e": {
+              "type": "string",
+              "format": "email"
+            }
+          }
+        }
+      },
+      "expected": true
+    },
+    {
+      "name": "without checkFormats a 2020-12 contract's formats are notes, as before",
+      "operation": "checksFormats",
+      "scope": "letters",
+      "input": {
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "e": {
+              "type": "string",
+              "format": "email"
+            }
+          }
+        }
+      },
+      "expected": false
+    },
+    {
+      "name": "a contract that includes a data type is checked even with checkFormats off",
+      "operation": "checksFormats",
+      "scope": "letters",
+      "input": {
+        "checkFormats": false,
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "to": {
+              "$ref": "epistola:dataType/address"
+            }
+          }
+        }
+      },
+      "expected": true
+    }
+  ]
+}

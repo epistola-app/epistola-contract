@@ -48,7 +48,7 @@ class CatalogSchemaMigratorTest {
 
     @Test
     fun `current golden wire version binds without migration`() {
-        val result = CatalogSchemaMigrator.migrateManifest(resource("wire-v8/catalog.json"))
+        val result = CatalogSchemaMigrator.migrateManifest(resource("wire-v9/catalog.json"))
 
         assertTrue(result.valid)
         assertEquals(CatalogWireSchema.CURRENT_VERSION, result.sourceVersion)
@@ -1093,12 +1093,12 @@ class CatalogSchemaMigratorTest {
     private fun keyMember(version: Int) = if (version >= 8) "key" else "slug"
 
     @Test
-    fun `a native v8 document is held to the published schema before it binds`() {
+    fun `a document at the current wire version is held to the published schema before it binds`() {
         val path = "resources/template/letter.json"
         fun detail(edit: (ObjectNode) -> Unit): CatalogMigrationResult<ResourceDetail> {
-            val tree = resource("wire-v8/resources/template/letter.json").use(mapper::readTree) as ObjectNode
+            val tree = resource("wire-v9/resources/template/letter.json").use(mapper::readTree) as ObjectNode
             edit(tree["resource"] as ObjectNode)
-            return CatalogSchemaMigrator.migrateResourceDetail("template", ByteArrayInputStream(mapper.writeValueAsBytes(tree)), CatalogMigrationContext(8, emptyManifest()), path)
+            return CatalogSchemaMigrator.migrateResourceDetail("template", ByteArrayInputStream(mapper.writeValueAsBytes(tree)), CatalogMigrationContext(9, emptyManifest()), path)
         }
         fun ObjectNode.variant() = (this["variants"] as ArrayNode)[0] as ObjectNode
 
@@ -1113,13 +1113,13 @@ class CatalogSchemaMigratorTest {
             listOf(CatalogMigrationCodes.SCHEMA_UNKNOWN to "$path.extra"),
             CatalogSchemaMigrator.migrateResourceDetail(
                 "template",
-                ByteArrayInputStream(mapper.writeValueAsBytes((resource("wire-v8/resources/template/letter.json").use(mapper::readTree) as ObjectNode).put("extra", 1))),
-                CatalogMigrationContext(8, emptyManifest()),
+                ByteArrayInputStream(mapper.writeValueAsBytes((resource("wire-v9/resources/template/letter.json").use(mapper::readTree) as ObjectNode).put("extra", 1))),
+                CatalogMigrationContext(9, emptyManifest()),
                 path,
             ).findings.map { it.code to it.path },
         )
 
-        val manifest = resource("wire-v8/catalog.json").use(mapper::readTree) as ObjectNode
+        val manifest = resource("wire-v9/catalog.json").use(mapper::readTree) as ObjectNode
         (manifest["catalog"] as ObjectNode).put("slogan", "Letters for everyone")
         val result = CatalogSchemaMigrator.migrateManifest(ByteArrayInputStream(mapper.writeValueAsBytes(manifest)), OPTIONS)
         assertEquals(listOf(CatalogMigrationCodes.SCHEMA_UNKNOWN to "catalog.json.catalog.slogan"), result.findings.map { it.code to it.path })

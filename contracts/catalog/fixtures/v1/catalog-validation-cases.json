@@ -74,5 +74,20 @@
   "CATALOG_QUALITY_RULE_SCOPE_INVALID": "a quality rule's scope names an unknown field role (wire v8)",
   "CATALOG_QUALITY_RULE_EXTRA_INVALID": "a quality rule's builtin extra has an unknown type, or a parameter that type does not take or needs (wire v8)",
   "CATALOG_QUALITY_OVERRIDE_RULE_UNKNOWN": "a quality override names a rule the profile, held in the same catalog, does not have (wire v8)",
-  "CATALOG_QUALITY_BINDING_DUPLICATE": "a quality binding names the same profile twice, or overrides the same rule twice (wire v8)"
+  "CATALOG_QUALITY_BINDING_DUPLICATE": "a quality binding names the same profile twice, or overrides the same rule twice (wire v8)",
+  "CATALOG_DATA_TYPE_SCHEMA_INVALID": "a data type's schema, resolved, is not a valid JSON Schema (wire v9)",
+  "CATALOG_DATA_TYPE_EXAMPLE_INVALID": "a data type's example, resolved, does not validate against the resolved data type (wire v9)",
+  "CATALOG_DATA_TYPE_EXAMPLE_KEY_INVALID": "a data type's example key breaks the resource key rule (wire v9)",
+  "CATALOG_DATA_TYPE_EXAMPLE_KEY_DUPLICATE": "a data type has two examples with the same key (wire v9)",
+  "CATALOG_DATA_TYPE_EXAMPLE_NAME_DUPLICATE": "a data type has two examples with the same name (wire v9)",
+  "CATALOG_SCHEMA_REFERENCE_EXTERNAL": "a $ref that is not a data type, a built-in schema id or a local pointer; an error from wire v9, a warning in content written before it",
+  "CATALOG_SCHEMA_REFERENCE_FRAGMENT": "a $ref into a data type with a fragment (wire v9)",
+  "CATALOG_SCHEMA_REFERENCE_INVALID": "an epistola: $ref that is not epistola:dataType/[{alias}/]{key} (wire v9)",
+  "CATALOG_DATA_TYPE_MISSING": "a reference to a data type the catalog it names does not hold (wire v9)",
+  "CATALOG_DATA_TYPE_CYCLE": "a data type that includes itself, directly or through others (wire v9)",
+  "CATALOG_DATA_TYPE_ID_PRESENT": "a data type's schema has an $id (wire v9)",
+  "CATALOG_SCHEMA_PROPERTY_RESERVED": "a schema uses $epistolaExample as a property name or in a const, enum, default or examples value (wire v9)",
+  "CATALOG_DATA_EXAMPLE_REFERENCE_INVALID": "an object with $epistolaExample in a data example that is not an example reference (wire v9)",
+  "CATALOG_DATA_EXAMPLE_MISSING": "an example reference to an example the data type does not have (wire v9)",
+  "CATALOG_DATA_EXAMPLE_CYCLE": "an example that refers to itself, directly or through others (wire v9)"
 }

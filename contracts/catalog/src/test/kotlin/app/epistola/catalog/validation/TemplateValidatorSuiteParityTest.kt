@@ -223,7 +223,6 @@ class TemplateValidatorSuiteParityTest {
             parameterSchema(name = "kebab-case") to PARAMETER_NAME_INVALID,
             parameterSchema(name = "sys") to PARAMETER_NAME_RESERVED,
             parameterSchema(type = "object") to PARAMETER_TYPE_UNSUPPORTED,
-            parameterSchema(type = "string", format = "email") to PARAMETER_TYPE_UNSUPPORTED,
             parameterSchema(type = "array") to PARAMETER_TYPE_UNSUPPORTED,
             parameterSchema(type = "array", itemType = "object") to PARAMETER_TYPE_UNSUPPORTED,
             parameterSchema(required = listOf("missing")) to PARAMETER_REQUIRED_UNKNOWN,

@@ -9,6 +9,54 @@ libraries.
 
 ## [Unreleased]
 
+### Added
+
+- **Catalog wire v9: data types** (contract ADR 0009). A `dataType` resource holds one reusable JSON
+  Schema that data contracts, stencil parameter schemas and other data types include with
+  `$ref: epistola:dataType/{key}`, or `epistola:dataType/{alias}/{key}` for another catalog. An
+  example can take a value from a data type's example with `{ "$epistolaExample": "…#{exampleKey}" }`;
+  no schema may use that keyword, as a property name or in a `const`, `enum`, `default` or
+  `examples` value. The
+  catalog module (Kotlin and npm) checks references, bundles a contract into one self-contained
+  schema, reads its fields (the field view) and resolves examples, held to shared fixtures. The
+  v8 to v9 migration only moves the version; an older consumer refuses a v9 archive as a whole.
+- `ResourceValidationContext.dataTypeScope`: a consumer that stores catalogs gives the validator the
+  scope data type references resolve in, so references into another catalog, and the examples taken
+  from its data types, are followed and judged instead of left unavailable.
+- The stencil parameter subset widens within its shape: a type may allow null, any string format
+  is accepted, and value rules are kept.
+- Where a data type is involved, a schema is JSON Schema 2020-12 and its formats are checked
+  (contract ADR 0009 part 2): a data type, or a contract or parameter schema including one, whose
+  `$schema` names another dialect is refused (`CATALOG_SCHEMA_DIALECT_UNSUPPORTED`, Kotlin and npm),
+  and their examples must match each `format` (`email`, `date`, `uuid`, …).
+- A template's `checkFormats` (wire v9): whether its contract's formats are checked, in any dialect;
+  a contract that includes a data type is checked either way (`DataContracts.checksFormats`,
+  `checksFormats` in npm). Missing, the contract's dialect decides as before: drafts 4, 6 and 7
+  check formats, 2019-09 and 2020-12 do not (`SchemaDialects.formatsCheckedByDefault`,
+  `formatsCheckedByDefault` in npm), so nothing a contract accepted changes and nothing is migrated.
+- `SchemaDialects.relabelFindings` (Kotlin) and `relabelFindings` (npm): where declaring a schema
+  JSON Schema 2020-12 would change what it accepts, keyword by keyword
+  (`CATALOG_SCHEMA_KEYWORD_CHANGES_MEANING`), for drafts 4, 6, 7 and 2019-09, so an editor or a
+  consumer relabels a schema that comes to include a data type only when nothing changes meaning.
+
+### Changed
+
+- A `$ref` that is not a data type, a built-in schema id or a local pointer is refused from wire v9
+  (`CATALOG_SCHEMA_REFERENCE_EXTERNAL`), and reported as a warning in content written before it.
+  Such a reference never worked: it was not fetched, and validating against it threw.
+
+### Docs
+
+- ADR 0009 revised (still proposed): shared schemas are now **data types** (`dataType`,
+  `epistola:dataType/{key}`), arriving in wire v9 with a contract minor; external URLs are refused
+  except the built-in rich-text ids, now when a schema is saved too; a data type's examples hold
+  any JSON value; any keyword may stand beside a reference, read through one field view the
+  catalog module provides; a stencil's parameters may come from a data type at the root of
+  `parameterSchema`; compatibility judges a data type itself as well as the contracts that
+  include it, and a change reaches another catalog's contracts when it moves its pin; examples can
+  refer to a data type's examples inline (`$epistolaExample`), and stencil parameters may come from a
+  data type within a widened parameter subset.
+
 ## [2.1.1] - 2026-11-20
 
 ### Changed

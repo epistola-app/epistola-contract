@@ -4,6 +4,10 @@
 
 package app.epistola.catalog.protocol
 
+import app.epistola.catalog.schema.ExampleReferences
+import app.epistola.catalog.schema.LocatedExampleReference
+import app.epistola.catalog.schema.SchemaReference
+import app.epistola.catalog.schema.SchemaReferences
 import app.epistola.template.model.TemplateDocument
 import app.epistola.template.model.ThemeRefOverride
 
@@ -21,6 +25,8 @@ import app.epistola.template.model.ThemeRefOverride
  * | an attribute's code-list binding | `catalogKey` (with `key`) |
  * | a variant's attribute key | `<alias>.<key>` (`system.locale`) |
  * | a template's quality binding | `quality.profiles[].catalogKey`, `quality.overrides[].profile.catalogKey` (with `key`) |
+ * | a data contract, parameter schema or data type schema (wire v9) | a `$ref` `epistola:dataType/{alias}/{key}` |
+ * | a template's or data type's data example (wire v9) | an `$epistolaExample` `epistola:dataType/{alias}/{key}#{exampleKey}` |
  *
  * The manifest's own references (`catalog.defaultTheme`, `catalog.quality`, the `dependencies` index) are checked where
  * the manifest is. A reference to the catalog itself names no alias; one that names the catalog's own
@@ -68,8 +74,17 @@ internal object CatalogReferences {
                     }
                 }
                 resource.quality?.let { inQualityBinding(it, "$path.quality", references) }
+                resource.dataModel?.let { inSchema(it, "$path.dataModel", references) }
+                resource.dataExamples.orEmpty().forEachIndexed { index, example -> inExample(example.data, "$path.dataExamples[$index].data", references) }
             }
-            is StencilResource -> inDocument(resource.content, "$path.content", references)
+            is StencilResource -> {
+                inDocument(resource.content, "$path.content", references)
+                resource.parameterSchema?.let { inSchema(it, "$path.parameterSchema", references) }
+            }
+            is DataTypeResource -> {
+                inSchema(resource.schema, "$path.schema", references)
+                resource.dataExamples.orEmpty().forEachIndexed { index, example -> inExample(example.data, "$path.dataExamples[$index].data", references) }
+            }
             is ThemeResource -> {
                 inStyles(resource.documentStyles, "$path.documentStyles", references)
                 resource.blockStylePresets.orEmpty().toSortedMap().forEach { (name, preset) ->
@@ -82,6 +97,30 @@ internal object CatalogReferences {
             is CodeListResource, is ImageResource, is FontResource, is QualityProfileResource -> Unit
         }
         return references
+    }
+
+    /** The data types [schema] includes from other catalogs (wire v9, contract ADR 0009). */
+    fun inSchema(
+        schema: Map<String, Any?>,
+        path: String,
+        references: MutableList<Reference>,
+    ) {
+        SchemaReferences.find(schema).forEach { located ->
+            val reference = located.reference as? SchemaReference.DataType ?: return@forEach
+            reference.alias?.let { references += Reference("dataType", reference.key, it, "$path#${located.pointer}") }
+        }
+    }
+
+    /** The data types whose examples [data] refers to in other catalogs (wire v9, contract ADR 0009 part 1a). */
+    fun inExample(
+        data: Any?,
+        path: String,
+        references: MutableList<Reference>,
+    ) {
+        ExampleReferences.find(data).forEach { located ->
+            val reference = (located as? LocatedExampleReference.Valid)?.reference ?: return@forEach
+            reference.alias?.let { references += Reference("dataType", reference.key, it, "$path#${located.pointer}") }
+        }
     }
 
     /** The profiles a quality binding names in other catalogs, the overrides' included. */

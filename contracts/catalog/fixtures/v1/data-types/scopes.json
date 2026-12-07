@@ -1,0 +1,132 @@
+{
+  "description": "Catalog versions for the data type cases (contract ADR 0009). Each scope is one catalog version: its data types by key, and the scope each alias it declares resolves to. An alias listed with null is declared, but its content is not at hand.",
+  "scopes": {
+    "letters": {
+      "catalog": { "registry": "acme.com", "namespace": "acme", "key": "letters", "version": "1.0.0" },
+      "aliases": { "common": "common-1", "geo": "geo-1", "remote": null },
+      "dataTypes": {
+        "address": {
+          "type": "dataType",
+          "key": "address",
+          "name": "Address",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "street": { "type": "string", "description": "Street and number" },
+              "postalCode": { "type": "string" },
+              "city": { "type": "string" },
+              "country": { "$ref": "epistola:dataType/geo/country" }
+            },
+            "required": ["street", "city"]
+          },
+          "dataExamples": [
+            { "key": "utrecht", "name": "Utrecht", "data": { "street": "Neude 1", "postalCode": "3512 AD", "city": "Utrecht", "country": "NL" } },
+            { "key": "nested", "name": "Nested", "data": { "$epistolaExample": "epistola:dataType/address#utrecht" } }
+          ]
+        },
+        "party": {
+          "type": "dataType",
+          "key": "party",
+          "name": "Party",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "name": { "type": "string" },
+              "address": { "$ref": "epistola:dataType/address" },
+              "lines": { "type": "array", "items": { "$ref": "#/$defs/line" } }
+            },
+            "$defs": { "line": { "type": "string", "maxLength": 80 } }
+          },
+          "dataExamples": [
+            { "key": "jansen", "name": "Jansen", "data": { "name": "Jansen", "address": { "$epistolaExample": "epistola:dataType/address#utrecht" } } }
+          ]
+        },
+        "money": {
+          "type": "dataType",
+          "key": "money",
+          "name": "Money",
+          "schema": { "type": "number", "minimum": 0 }
+        },
+        "country": {
+          "type": "dataType",
+          "key": "country",
+          "name": "Country (local)",
+          "schema": { "type": "string", "minLength": 2, "maxLength": 2 }
+        },
+        "loop-a": {
+          "type": "dataType",
+          "key": "loop-a",
+          "name": "Loop A",
+          "schema": { "type": "object", "properties": { "b": { "$ref": "epistola:dataType/loop-b" } } }
+        },
+        "loop-b": {
+          "type": "dataType",
+          "key": "loop-b",
+          "name": "Loop B",
+          "schema": { "type": "object", "properties": { "a": { "$ref": "epistola:dataType/loop-a" } } }
+        },
+        "echo": {
+          "type": "dataType",
+          "key": "echo",
+          "name": "Echo",
+          "schema": { "type": "object" },
+          "dataExamples": [
+            { "key": "first", "name": "First", "data": { "next": { "$epistolaExample": "epistola:dataType/echo#second" } } },
+            { "key": "second", "name": "Second", "data": { "next": { "$epistolaExample": "epistola:dataType/echo#first" } } }
+          ]
+        },
+        "rich": {
+          "type": "dataType",
+          "key": "rich",
+          "name": "Rich",
+          "schema": { "type": "object", "properties": { "body": { "$ref": "https://epistola.app/schemas/richtext-inline-v1.json" } } }
+        }
+      }
+    },
+    "common-1": {
+      "catalog": { "registry": "acme.com", "namespace": "shared", "key": "common", "version": "2.0.0" },
+      "aliases": { "geo": "geo-2" },
+      "dataTypes": {
+        "address": {
+          "type": "dataType",
+          "key": "address",
+          "name": "Address (common)",
+          "schema": { "type": "object", "properties": { "line": { "type": "string" }, "country": { "$ref": "epistola:dataType/geo/country" } } }
+        }
+      }
+    },
+    "geo-1": {
+      "catalog": { "registry": "acme.com", "namespace": "shared", "key": "geo", "version": "1.0.0" },
+      "aliases": {},
+      "dataTypes": {
+        "country": { "type": "dataType", "key": "country", "name": "Country", "schema": { "type": "string", "enum": ["NL", "BE", "DE"] } }
+      }
+    },
+    "geo-2": {
+      "catalog": { "registry": "acme.com", "namespace": "shared", "key": "geo", "version": "2.0.0" },
+      "aliases": {},
+      "dataTypes": {
+        "country": { "type": "dataType", "key": "country", "name": "Country", "schema": { "type": "string", "pattern": "^[A-Z]{2}$" } }
+      }
+    },
+    "twins": {
+      "catalog": { "registry": "acme.com", "namespace": "acme", "key": "twins", "version": "1.0.0" },
+      "aliases": { "europe": "geo-eu", "america": "geo-us" },
+      "dataTypes": {}
+    },
+    "geo-eu": {
+      "catalog": { "registry": "eu.example", "namespace": "shared", "key": "geo", "version": "1.0.0" },
+      "aliases": {},
+      "dataTypes": {
+        "country": { "type": "dataType", "key": "country", "name": "Country", "schema": { "type": "string", "enum": ["NL", "BE"] } }
+      }
+    },
+    "geo-us": {
+      "catalog": { "registry": "us.example", "namespace": "shared", "key": "geo", "version": "1.0.0" },
+      "aliases": {},
+      "dataTypes": {
+        "country": { "type": "dataType", "key": "country", "name": "Country", "schema": { "type": "string", "enum": ["US", "CA"] } }
+      }
+    }
+  }
+}

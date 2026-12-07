@@ -34,7 +34,7 @@ import java.io.InputStream
  * [BASELINE_VERSION] through [CURRENT_VERSION].
  */
 object CatalogWireSchema {
-    const val CURRENT_VERSION: Int = 8
+    const val CURRENT_VERSION: Int = 9
     const val BASELINE_VERSION: Int = 4
 }
 
@@ -346,7 +346,7 @@ object CatalogMigrationCodes {
 /**
  * Portable catalog-wide wire-version gate.
  *
- * Catalog v4 is the migration baseline and v8 is the only emitted shape.
+ * Catalog v4 is the migration baseline and v9 is the only emitted shape.
  */
 object CatalogSchemaMigrator {
     private val mapper = jsonMapper { addModule(kotlinModule()) }
@@ -355,6 +355,7 @@ object CatalogSchemaMigrator {
         CatalogV5ToV6Migration(),
         CatalogV6ToV7Migration(),
         CatalogV7ToV8Migration(),
+        CatalogV8ToV9Migration(),
     )
 
     /**
