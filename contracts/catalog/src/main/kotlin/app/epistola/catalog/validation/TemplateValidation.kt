@@ -227,6 +227,11 @@ object TemplateValidationCodes {
     const val PARAMETER_REQUIRED_UNKNOWN = "PARAMETER_REQUIRED_UNKNOWN"
     const val PARAMETER_NAME_INVALID = "PARAMETER_NAME_INVALID"
     const val PARAMETER_NAME_RESERVED = "PARAMETER_NAME_RESERVED"
+
+    /**
+     * A parameter's definition is not a JSON Schema (an object or a boolean). Until contract ADR 0012
+     * also a parameter that was not a primitive or an array of primitives.
+     */
     const val PARAMETER_TYPE_UNSUPPORTED = "PARAMETER_TYPE_UNSUPPORTED"
     const val PARAMETER_DEFAULT_TYPE_MISMATCH = "PARAMETER_DEFAULT_TYPE_MISMATCH"
 

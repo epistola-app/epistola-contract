@@ -215,6 +215,31 @@ class DataTypeValidationTest {
     }
 
     @Test
+    fun `a stencil's parameter schema is checked as a data contract is (ADR 0012)`() {
+        val broken = stencil("broken-card", mapOf("type" to "object", "properties" to mapOf("code" to mapOf("\$ref" to "#/\$defs/missing"))))
+        // The subset never looked at a value rule, so this passed it (ADR 0012, compatibility).
+        val unreadable = stencil("pattern-card", mapOf("type" to "object", "properties" to mapOf("code" to mapOf("type" to "string", "pattern" to "("))))
+        val objects = stencil(
+            "order-card",
+            mapOf(
+                "type" to "object",
+                "properties" to mapOf(
+                    "customer" to mapOf("type" to "object", "properties" to mapOf("Name" to mapOf("type" to "string"))),
+                    "lines" to mapOf("type" to "array", "items" to mapOf("type" to "object")),
+                ),
+            ),
+        )
+
+        assertEquals(
+            listOf(
+                CatalogValidationCodes.STENCIL_PARAMETER_SCHEMA_INVALID to "resources/stencil/broken-card.json.resource.parameterSchema",
+                CatalogValidationCodes.STENCIL_PARAMETER_SCHEMA_INVALID to "resources/stencil/pattern-card.json.resource.parameterSchema",
+            ),
+            validate(broken, unreadable, objects).codesAndPaths(),
+        )
+    }
+
+    @Test
     fun `a stencil's parameters may come from a data type, judged on the resolved schema within the widened subset`() {
         val contact = DataTypeResource(
             "contact",
@@ -232,9 +257,9 @@ class DataTypeValidationTest {
         val fromPerson = stencil("person-card", mapOf("\$ref" to "epistola:dataType/person"))
 
         assertEquals(
-            listOf(TemplateValidationCodes.PARAMETER_TYPE_UNSUPPORTED to "resources/stencil/person-card.json.resource.parameterSchema.properties.address.type"),
+            emptyList(),
             validate(address, contact, nested, fromContact, fromPerson).codesAndPaths(),
-            "an object is not a parameter; a nullable type, any format and value rules are",
+            "an object data type is a parameter too (ADR 0012), and so are a nullable type, any format and value rules",
         )
     }
 

@@ -328,6 +328,9 @@ object CatalogValidationCodes {
     const val THEME_SPACING_UNIT_INVALID = "CATALOG_THEME_SPACING_UNIT_INVALID"
     const val TEMPLATE_DATA_EXAMPLE_INVALID = "CATALOG_TEMPLATE_DATA_EXAMPLE_INVALID"
 
+    /** A stencil's parameter schema, resolved, is not a valid JSON Schema (contract ADR 0012). */
+    const val STENCIL_PARAMETER_SCHEMA_INVALID = "CATALOG_STENCIL_PARAMETER_SCHEMA_INVALID"
+
     /** A data type's schema, resolved, is not a valid JSON Schema (wire v9, contract ADR 0009). */
     const val DATA_TYPE_SCHEMA_INVALID = "CATALOG_DATA_TYPE_SCHEMA_INVALID"
 
@@ -601,9 +604,10 @@ object ResourceValidator {
     }
 
     /**
-     * A stencil's parameter schema: its references, then the parameter subset on its field view, so
-     * that a data type at its root, or as one parameter's type, is judged by what it resolves to
-     * (contract ADR 0009 part 7). Skipped past the references when one cannot be followed.
+     * A stencil's parameter schema, checked as a data contract is (contract ADR 0012): its references,
+     * then whether it is a valid JSON Schema, then what parameters add on its field view, so that a
+     * data type it includes is judged by what it resolves to (contract ADR 0009 part 7). Skipped past
+     * the references when one cannot be followed.
      */
     private fun validateParameterSchema(
         schema: Map<String, Any?>,
@@ -612,8 +616,13 @@ object ResourceValidator {
         findings: MutableList<CatalogValidationFinding>,
     ) {
         val scope = context.dataTypeScope()
-        bundle(schema, scope, context, path, findings) ?: return
-        appendTemplateFindings(ParameterSchemaValidator.validate(DataContracts.fieldView(schema, scope), path), findings)
+        val bundled = bundle(schema, scope, context, path, findings) ?: return
+        val schemaErrors = PortableJsonSchema.checkSchema(bundled)
+        schemaErrors.forEach { message -> findings.error(CatalogValidationCodes.STENCIL_PARAMETER_SCHEMA_INVALID, path, message) }
+        if (schemaErrors.isNotEmpty()) return
+        // Formats are checked where a data type is involved, as in a contract (part 2).
+        val checkFormats = DataContracts.checksFormats(null, schema)
+        appendTemplateFindings(ParameterSchemaValidator.validate(DataContracts.fieldView(schema, scope), path, checkFormats), findings)
     }
 
     /**
@@ -1926,7 +1935,7 @@ object CatalogValidator {
     )
 }
 
-private object PortableJsonSchema {
+internal object PortableJsonSchema {
     private val mapper = jsonMapper { addModule(kotlinModule()) }
     private val schemaRegistry = registry(formatAssertions = null)
 
