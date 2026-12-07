@@ -422,7 +422,8 @@ A data type used at the root must have property names that follow the parameter 
 no reserved name; a finding names the data type and the property.
 
 An object as one parameter (`"address": { "$ref": "epistola:dataType/address" }` inside a
-stencil's parameters) stays outside the subset. How a template binds an object to a parameter, and
+stencil's parameters) stays outside the subset. [ADR 0012](0012-parameters-follow-data-contract-rules.md) has since
+allowed it, with the parameter schema following the data contract rules. How a template binds an object to a parameter, and
 how an editor shows it, is a separate decision. Once it is allowed, object data types work as
 parameters without another change here, and a stencil parameter and a template field that include
 the same data type can be bound without comparing their structure.

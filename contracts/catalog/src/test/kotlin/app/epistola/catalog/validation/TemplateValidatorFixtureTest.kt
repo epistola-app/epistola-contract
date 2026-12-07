@@ -106,7 +106,7 @@ class TemplateValidatorFixtureTest {
         "UNKNOWN_REQUIRED_PARAMETER" -> bindingDocument(emptyMap<String, String>(), parameterSchema(required = listOf("missing"))) to TemplateValidationContext.EMPTY
         "INVALID_PARAMETER_NAME" -> bindingDocument(emptyMap<String, String>(), parameterSchema("Bad name")) to TemplateValidationContext.EMPTY
         "RESERVED_PARAMETER_NAME" -> bindingDocument(emptyMap<String, String>(), parameterSchema("sys")) to TemplateValidationContext.EMPTY
-        "UNSUPPORTED_PARAMETER_TYPE" -> bindingDocument(emptyMap<String, String>(), parameterSchema(type = "object")) to TemplateValidationContext.EMPTY
+        "UNSUPPORTED_PARAMETER_TYPE" -> bindingDocument(emptyMap<String, String>(), mapOf("type" to "object", "properties" to mapOf("value" to "string"))) to TemplateValidationContext.EMPTY
         "PARAMETER_DEFAULT_MISMATCH" -> bindingDocument(emptyMap<String, String>(), parameterSchema(default = 42)) to TemplateValidationContext.EMPTY
         "PAGEBAND_NESTED" -> footerInsideHeader() to TemplateValidationContext.EMPTY
         else -> error("Unknown fixture scenario: $name")

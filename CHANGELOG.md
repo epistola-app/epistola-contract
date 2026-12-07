@@ -25,6 +25,13 @@ libraries.
   from its data types, are followed and judged instead of left unavailable.
 - The stencil parameter subset widens within its shape: a type may allow null, any string format
   is accepted, and value rules are kept.
+- A stencil's parameter schema follows the data contract rules (contract ADR 0012): it is checked as
+  a template's contract is (`CATALOG_STENCIL_PARAMETER_SCHEMA_INVALID` when it is not a valid JSON
+  Schema), and a parameter may be anything a contract's field may be, such as an object or a list of
+  objects. On top stay the root object, the parameter name rules (for the parameters, not an object
+  parameter's properties) and `required` naming declared parameters; a default now validates
+  against its parameter's schema, and `PARAMETER_TYPE_UNSUPPORTED` reports a parameter that is not a
+  schema.
 - Where a data type is involved, a schema is JSON Schema 2020-12 and its formats are checked
   (contract ADR 0009 part 2): a data type, or a contract or parameter schema including one, whose
   `$schema` names another dialect is refused (`CATALOG_SCHEMA_DIALECT_UNSUPPORTED`, Kotlin and npm),

@@ -75,6 +75,7 @@
   "CATALOG_QUALITY_RULE_EXTRA_INVALID": "a quality rule's builtin extra has an unknown type, or a parameter that type does not take or needs (wire v8)",
   "CATALOG_QUALITY_OVERRIDE_RULE_UNKNOWN": "a quality override names a rule the profile, held in the same catalog, does not have (wire v8)",
   "CATALOG_QUALITY_BINDING_DUPLICATE": "a quality binding names the same profile twice, or overrides the same rule twice (wire v8)",
+  "CATALOG_STENCIL_PARAMETER_SCHEMA_INVALID": "a stencil's parameter schema, resolved, is not a valid JSON Schema (contract ADR 0012)",
   "CATALOG_DATA_TYPE_SCHEMA_INVALID": "a data type's schema, resolved, is not a valid JSON Schema (wire v9)",
   "CATALOG_DATA_TYPE_EXAMPLE_INVALID": "a data type's example, resolved, does not validate against the resolved data type (wire v9)",
   "CATALOG_DATA_TYPE_EXAMPLE_KEY_INVALID": "a data type's example key breaks the resource key rule (wire v9)",
