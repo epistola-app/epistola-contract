@@ -208,6 +208,7 @@ Higher levels imply lower ones, and every level defaults to `none`:
 | `catalogs` | `none`, `read`, `write`, `release` | read: list catalogs, their releases and a draft's changes. write: import catalogs. release: cut catalog releases |
 | `generation` | `none`, `read`, `write` | read: view jobs and documents, and collect results through `collectGenerationResults`. write: submit generation and preview |
 | `consumers` | `none`, `read`, `manage` | read: list and view consumers. manage: approve, reject, update and delete consumers |
+| `dataTypes` | `none`, `read`, `write` | read: list and get data types and their usage. write: create, update and delete data types in drafts, mark ready |
 
 For OAuth consumers, requested permissions are derived from JWT scopes of the form
 `epistola:{resource}:{level}`, for example `epistola:generation:write`,
@@ -1055,6 +1056,7 @@ scoped further, to a release of the catalog.
 | Releases | Catalog | `/tenants/{tenantKey}/catalogs/{registry}/{namespace}/{catalogKey}/releases` | `TEMPLATE_EDIT` (drafts); `CATALOG_RELEASE` (release, discard) |
 | Templates | Release | `…/releases/{release}/templates` | `TEMPLATE_EDIT` |
 | Themes | Release | `…/releases/{release}/themes` | `THEME_EDIT` |
+| Data types | Release | `…/releases/{release}/data-types` | `REFERENCE_EDIT` |
 | Quality profiles (alpha) | Release | `…/releases/{release}/quality-profiles` | `QUALITY_EDIT` (Suite: `CONTENT_PUBLISHER`); also to change a template's or a release's `quality` binding |
 
 ## Appendix B: Scoping Coherence

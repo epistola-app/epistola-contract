@@ -138,6 +138,15 @@ TemplateDto:
       format: date-time
       description: Timestamp when the template was last modified
       example: "2026-01-22T16:45:00Z"
+    checkFormats:
+      type: [boolean, "null"]
+      description: |
+        Whether data must match the `format` a field of the data contract names (`email`, `date`,
+        `uuid`, …), as stored (contract ADR 0009 part 2). Null when the template has no setting:
+        its contract's dialect then decides, draft 4, 6 and 7 checking formats and 2019-09, 2020-12
+        or no `$schema` not. A contract that includes a data type always has its formats checked,
+        whatever this says. Every template stored before contract 2.2 has no setting.
+      example: true
   example:
     key: invoice
     tenantKey: acme-corp
@@ -468,6 +477,13 @@ CreateTemplateRequest:
         (alpha, `x-experimental`, contract ADR 0010). Omitted: none. Setting one additionally needs
         `QUALITY_EDIT` (403 without it). Refused with 400 as `QualityBinding` describes, and with 501
         `operation-not-implemented` by a server that does not support quality profiles yet.
+    checkFormats:
+      type: [boolean, "null"]
+      description: |
+        Whether data must match the `format` a field of `dataModel` names (`TemplateDto.checkFormats`).
+        Omitted or null: no setting, so the contract's dialect decides. A contract that includes a
+        data type always has its formats checked.
+      example: true
 
 UpdateTemplateRequest:
   type: object
@@ -588,6 +604,14 @@ UpdateTemplateRequest:
         current binding needs nothing more. Refused with 400 as
         `QualityBinding` describes, and with 501 `operation-not-implemented` by a server that does
         not support quality profiles yet.
+    checkFormats:
+      type: [boolean, "null"]
+      description: |
+        Whether data must match the `format` a field of the data contract names
+        (`TemplateDto.checkFormats`). Omitted or null keeps the current setting. Turning format
+        checks on for a contract that names a format accepts less data, so the next release counts
+        it as a breaking change; turning them off is additive.
+      example: false
 
 TemplateListResponse:
   description: List of templates

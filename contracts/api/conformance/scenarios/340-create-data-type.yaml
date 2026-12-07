@@ -1,0 +1,113 @@
+# SPDX-FileCopyrightText: Epistola Nederland B.V.
+#
+# SPDX-License-Identifier: EUPL-1.2
+
+id: create-data-type
+title: Creating a data type sends its schema as given and examples of any JSON value
+why: >
+  A data type's schema is a free-form JSON Schema, sent exactly as the caller holds it. Its root need
+  not be an object, so neither need an example's `data`: a `currency` data type has strings as
+  examples (contract ADR 0009 part 1). A client that types an example's data as an object refuses
+  or mangles every such example, so this one sends an object, a string and a number, and reads them
+  back as what they are.
+
+  The create answers 201 with the data type's address in `Location`, which a client must surface.
+
+action:
+  name: create-data-type
+  config:
+    nodeId: conformance-node-1
+    tenantKey: acme-corp
+    registry: "~"
+    namespace: acme-corp
+    catalogKey: letters
+    release: k7m2x9qa
+    key: address
+    name: Address
+    schema:
+      type: object
+      required: [street]
+      properties:
+        street: { type: string }
+        postalCode: { type: string, pattern: "^\\d{4} ?[A-Z]{2}$" }
+    dataExamples:
+      - key: utrecht
+        name: An address in Utrecht
+        data: { street: Oudegracht 1, postalCode: 3511 AA }
+      - key: street-only
+        name: A street alone
+        data: Oudegracht 1
+      - key: house-number
+        name: A house number
+        data: 12
+
+script:
+  - status: 201
+    contentType: application/vnd.epistola.v2+json
+    headers:
+      Location: /api/tenants/acme-corp/catalogs/~/acme-corp/letters/releases/k7m2x9qa/data-types/address
+    body:
+      key: address
+      tenantKey: acme-corp
+      name: Address
+      description: null
+      tags: []
+      schema:
+        type: object
+        required: [street]
+        properties:
+          street: { type: string }
+          postalCode: { type: string, pattern: "^\\d{4} ?[A-Z]{2}$" }
+      dataExamples:
+        - key: utrecht
+          name: An address in Utrecht
+          data: { street: Oudegracht 1, postalCode: 3511 AA }
+        - key: street-only
+          name: A street alone
+          data: Oudegracht 1
+        - key: house-number
+          name: A house number
+          data: 12
+      status: new
+      createdAt: "2026-12-06T10:00:00Z"
+      lastModified: "2026-12-06T10:00:00Z"
+
+expect:
+  requestCount: 1
+  requests:
+    - method: POST
+      path: /api/tenants/acme-corp/catalogs/~/acme-corp/letters/releases/k7m2x9qa/data-types
+      headers:
+        Content-Type:
+          matches: '^application/vnd\.epistola\.v2\+json(;.*)?$'
+        Accept:
+          contains: application/vnd.epistola.v2+json
+      body:
+        json:
+          key: address
+          name: Address
+          schema:
+            type: object
+            required: [street]
+            properties:
+              street: { type: string }
+              postalCode: { type: string, pattern: "^\\d{4} ?[A-Z]{2}$" }
+          dataExamples:
+            - key: utrecht
+              name: An address in Utrecht
+              data: { street: Oudegracht 1, postalCode: 3511 AA }
+            - key: street-only
+              name: A street alone
+              data: Oudegracht 1
+            - key: house-number
+              name: A house number
+              data: 12
+  report:
+    key: address
+    name: Address
+    status: new
+    schemaMembers: properties,required,type
+    schemaType: object
+    dataExampleKeys: utrecht,street-only,house-number
+    dataExampleKinds: object,string,number
+    location: /api/tenants/acme-corp/catalogs/~/acme-corp/letters/releases/k7m2x9qa/data-types/address

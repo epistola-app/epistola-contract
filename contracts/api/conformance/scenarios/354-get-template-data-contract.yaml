@@ -1,0 +1,55 @@
+# SPDX-FileCopyrightText: Epistola Nederland B.V.
+#
+# SPDX-License-Identifier: EUPL-1.2
+
+id: get-template-data-contract
+title: A template's bundled data contract is asked for and read as application/schema+json
+why: >
+  `getTemplateDataContract` is the one JSON response that is not the vendor media type: its body is
+  a JSON Schema document for validators and code generators, so it answers
+  `application/schema+json` (contract ADR 0009 part 8). A client must ask for that type in
+  `Accept`, or a server answers 406, and must parse the body as JSON although its type is not
+  `application/json`. The body is free-form: the client hands back the schema with its `$defs`.
+
+action:
+  name: get-template-data-contract
+  config:
+    nodeId: conformance-node-1
+    tenantKey: acme-corp
+    registry: "~"
+    namespace: acme-corp
+    catalogKey: letters
+    release: k7m2x9qa
+    templateKey: invoice
+
+script:
+  - status: 200
+    contentType: application/schema+json
+    body:
+      $schema: https://json-schema.org/draft/2020-12/schema
+      type: object
+      properties:
+        customer:
+          type: object
+          properties:
+            address: { $ref: "#/$defs/address" }
+      $defs:
+        address:
+          type: object
+          properties:
+            street: { type: string }
+        shared.money:
+          type: number
+
+expect:
+  requestCount: 1
+  requests:
+    - method: GET
+      path: /api/tenants/acme-corp/catalogs/~/acme-corp/letters/releases/k7m2x9qa/templates/invoice/data-contract
+      headers:
+        Accept:
+          contains: application/schema+json
+  report:
+    members: $defs,$schema,properties,type
+    defs: address,shared.money
+    schemaDialect: https://json-schema.org/draft/2020-12/schema

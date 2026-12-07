@@ -1,6 +1,6 @@
 # ADR 0009: Data types, included in data contracts by reference
 
-- **Status:** Proposed; revised 2026-12-05 (see "Revisions")
+- **Status:** Accepted, 2026-12-06; revised 2026-12-05 and 2026-12-06 (see "Revisions")
 - **Date:** 2026-10-29
 - **Scope:** portable catalog contract (`contracts/catalog`, wire v9: a new resource type,
   references inside JSON Schema, validation) and API contract (`contracts/api`), contract 2.2
@@ -172,8 +172,8 @@ catalog, and in another catalog when it moves its pin.
 
 A data type, and every `dataModel` or `parameterSchema` that includes one, is JSON Schema 2020-12.
 That is the dialect the validator already uses by default; the contract now says so. A `$schema`
-there may name 2020-12 (`https://json-schema.org/draft/2020-12/schema`, with or without its empty
-fragment) or be left out; one naming another dialect is refused
+there may name 2020-12 (`https://json-schema.org/draft/2020-12/schema`, over `http` too, with or
+without its empty fragment) or be left out; one naming another dialect is refused
 (`CATALOG_SCHEMA_DIALECT_UNSUPPORTED`). A contract without `epistola:` references keeps the dialect
 it declares, so existing contracts are not tightened by this rule. 2020-12 matters here for two
 reasons:
@@ -464,7 +464,8 @@ response copies the data types in; the stored contract keeps its references (par
   what no name shows (the registry, or a namespace one catalog leaves out), and are numbered
   `…~1`, `…~2` in the order the contract reaches them, past any name already taken. The template's
   own `$defs` keep their names; a data type that collides with one is qualified in the same way,
-  and never ends up with one;
+  and never ends up with one. A clash can appear in a later release without the contract changing,
+  so a client finds a definition by following a `$ref`, never by building a path from a key;
 - it is read-only. Nothing stops a client from writing it back as a contract, but that stores a
   copy, and the editor never does it.
 
@@ -611,3 +612,13 @@ of the catalog that holds it.
   fingerprint would not survive a migration that set the setting.
 - An example can refer to an example of a data type with an inline `$epistolaExample` reference, taken as
   it is; an example has a stored and a resolved form, as a contract has (part 1a).
+
+**2026-12-06**, at acceptance, after a review of the API and the catalog module:
+
+- Every code a data type operation refuses a schema or an example with is registered in the API's
+  `x-validation-codes` (kind `domain`), so a 400 says why; a test holds the registry to the catalog
+  module's codes.
+- Which `$schema` names JSON Schema 2020-12 is decided in one place, as relabelling reads it
+  (`http` and `https`, with or without the empty fragment); the check refused the `http` spelling.
+- A usage entry names its resource in `resourceName`, beside `resourceType` and `resourceKey`.
+- `listDataTypes` searches name and description, as `listStencils` does.

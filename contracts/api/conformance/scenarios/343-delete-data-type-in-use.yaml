@@ -1,0 +1,39 @@
+# SPDX-FileCopyrightText: Epistola Nederland B.V.
+#
+# SPDX-License-Identifier: EUPL-1.2
+
+id: delete-data-type-in-use
+title: Deleting a data type something includes surfaces the conflict
+why: >
+  A contract holds a reference to a data type, not a copy, so deleting one that a template still
+  includes is refused with 409 `conflict` (contract ADR 0009). A client must surface that problem,
+  not an empty success.
+
+action:
+  name: delete-data-type
+  config:
+    nodeId: conformance-node-1
+    tenantKey: acme-corp
+    registry: "~"
+    namespace: acme-corp
+    catalogKey: letters
+    release: k7m2x9qa
+    dataTypeKey: address
+
+script:
+  - status: 409
+    contentType: application/problem+json
+    body:
+      type: https://epistola.app/errors/conflict
+      title: Conflict
+      status: 409
+      detail: "Cannot delete data type address: this version still uses it: template invoice"
+
+expect:
+  requestCount: 1
+  requests:
+    - method: DELETE
+      path: /api/tenants/acme-corp/catalogs/~/acme-corp/letters/releases/k7m2x9qa/data-types/address
+  report:
+    problemTypeSlug: conflict
+    problemStatus: 409

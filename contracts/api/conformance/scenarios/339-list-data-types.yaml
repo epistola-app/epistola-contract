@@ -1,0 +1,68 @@
+# SPDX-FileCopyrightText: Epistola Nederland B.V.
+#
+# SPDX-License-Identifier: EUPL-1.2
+
+id: list-data-types
+title: Listing data types sends the filters and page as asked, and reads each summary
+why: >
+  An author looks for a data type to include before writing one (contract ADR 0009). The search
+  term, the tag and the page go out as given, and each summary comes back with its key, its name,
+  its description (null when it has none) and its status.
+
+action:
+  name: list-data-types
+  config:
+    nodeId: conformance-node-1
+    tenantKey: acme-corp
+    registry: "~"
+    namespace: acme-corp
+    catalogKey: letters
+    release: k7m2x9qa
+    q: addr
+    tag: party
+    page: 0
+    size: 2
+
+script:
+  - status: 200
+    contentType: application/vnd.epistola.v2+json
+    body:
+      items:
+        - key: address
+          tenantKey: acme-corp
+          name: Address
+          description: A postal address, in the Netherlands or abroad
+          tags: [party]
+          status: ready
+          createdAt: "2026-12-01T10:00:00Z"
+          lastModified: "2026-12-05T14:30:00Z"
+        - key: billing-address
+          tenantKey: acme-corp
+          name: Billing address
+          description: null
+          tags: [party]
+          status: new
+          createdAt: "2026-12-02T10:00:00Z"
+          lastModified: "2026-12-02T10:00:00Z"
+      page: { number: 0, size: 2, total: 3, totalPages: 2 }
+
+expect:
+  requestCount: 1
+  requests:
+    - method: GET
+      path: /api/tenants/acme-corp/catalogs/~/acme-corp/letters/releases/k7m2x9qa/data-types
+      queryParams:
+        q: addr
+        tag: party
+        page: "0"
+        size: "2"
+      headers:
+        Accept:
+          contains: application/vnd.epistola.v2+json
+  report:
+    keys: address,billing-address
+    names: Address|Billing address
+    descriptions: A postal address, in the Netherlands or abroad|null
+    statuses: ready,new
+    pageNumber: "0"
+    total: "3"

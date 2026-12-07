@@ -38,6 +38,24 @@ libraries.
   JSON Schema 2020-12 would change what it accepts, keyword by keyword
   (`CATALOG_SCHEMA_KEYWORD_CHANGES_MEANING`), for drafts 4, 6, 7 and 2019-09, so an editor or a
   consumer relabels a schema that comes to include a data type only when nothing changes meaning.
+- **API: data types** (contract ADR 0009). A `DataTypes` group manages a release's data types as
+  `Stencils` manages its stencils: `listDataTypes`, `createDataType`, `getDataType`,
+  `updateDataType` (conditional with `If-Match`), `deleteDataType`, `markDataTypeReady` and
+  `listDataTypeUsage`, under `…/releases/{release}/data-types`, guarded by `REFERENCE_VIEW` and
+  `REFERENCE_EDIT`. A schema and its examples come back as stored, references included. The usage
+  listing names each use by `resourceType`, `resourceKey` and `resourceName`, and says which
+  narrow the data type with keywords beside the reference (`narrowed`). Consumers get a
+  `dataTypes` permission. Every code a schema or an example is refused with is registered in
+  `x-validation-codes` (`catalog-data-type-missing`, `catalog-data-type-cycle`,
+  `catalog-schema-reference-external`, …), so the clients' `KnownValidationCodes` list them.
+- **API: `getTemplateDataContract`**, `…/releases/{release}/templates/{templateKey}/data-contract`:
+  a template's data contract as one self-contained JSON Schema document, every data type it
+  reaches copied into `$defs`, for validators and code generators. It answers
+  `application/schema+json`, the one JSON response that is not the vendor media type. A name in
+  `$defs` changes only when a clash appears; a client follows a `$ref` to its definition.
+- **API: a template's `checkFormats`** on `TemplateDto`, `CreateTemplateRequest` and
+  `UpdateTemplateRequest`: whether data must match the formats its contract names. Null or
+  omitted, the contract's dialect decides, as before.
 
 ### Changed
 
@@ -47,7 +65,7 @@ libraries.
 
 ### Docs
 
-- ADR 0009 revised (still proposed): shared schemas are now **data types** (`dataType`,
+- ADR 0009 accepted. Revised before acceptance: shared schemas are now **data types** (`dataType`,
   `epistola:dataType/{key}`), arriving in wire v9 with a contract minor; external URLs are refused
   except the built-in rich-text ids, now when a schema is saved too; a data type's examples hold
   any JSON value; any keyword may stand beside a reference, read through one field view the
@@ -55,7 +73,8 @@ libraries.
   `parameterSchema`; compatibility judges a data type itself as well as the contracts that
   include it, and a change reaches another catalog's contracts when it moves its pin; examples can
   refer to a data type's examples inline (`$epistolaExample`), and stencil parameters may come from a
-  data type within a widened parameter subset.
+  data type within a widened parameter subset. At acceptance, `$schema` names 2020-12 over `http`
+  as well as `https` wherever the catalog module reads it.
 
 ## [2.1.1] - 2026-11-20
 

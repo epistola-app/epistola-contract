@@ -1,0 +1,357 @@
+DataTypeDto:
+  type: object
+  description: |
+    A data type: one reusable JSON Schema in a release of a catalog (contract ADR 0009), such as an
+    `address`, a `party` or an amount of `money`. A template's data contract, a stencil's parameter
+    schema and another data type include it by reference, `{"$ref": "epistola:dataType/address"}`
+    for one of the same catalog and `epistola:dataType/{alias}/{key}` for one of a catalog it
+    depends on. A data type promises nothing to a template's callers until a contract includes it.
+
+    `schema` and `dataExamples` come back exactly as stored, references included, so that writing
+    them back keeps the reuse. `getTemplateDataContract` returns a template's contract with every
+    data type it reaches copied in.
+  required:
+    - key
+    - tenantKey
+    - name
+    - schema
+    - dataExamples
+    - status
+    - createdAt
+    - lastModified
+  properties:
+    key:
+      $ref: './identifiers.yaml#/ResourceKey'
+      description: Key of the data type, the last part of the references to it
+      example: address
+    tenantKey:
+      $ref: './identifiers.yaml#/TenantKey'
+      description: Key of the tenant this data type belongs to
+      example: acme-corp
+    name:
+      type: string
+      description: Display name of the data type
+      example: Address
+    description:
+      type: [string, "null"]
+      description: What the data type describes; null when it has no description
+      example: A postal address in the Netherlands or abroad.
+    tags:
+      type: array
+      items:
+        type: string
+      description: Tags for categorization and search
+      example:
+        - party
+    schema:
+      type: object
+      description: |
+        The data type's JSON Schema, judged in JSON Schema 2020-12 with its formats checked. It
+        carries no `$id`: where the data type sits is its identity. Its root may be any type: an
+        object (`address`), a primitive with rules (`currency` as an enum of codes) or an array.
+      example:
+        type: object
+        required:
+          - street
+          - city
+        properties:
+          street:
+            type: string
+          city:
+            type: string
+          postalCode:
+            type: string
+            pattern: "^\\d{4} ?[A-Z]{2}$"
+    dataExamples:
+      type: array
+      maxItems: 100
+      description: |
+        Examples of data the data type accepts, each checked against it when the data type is
+        checked. Empty when it has none.
+      items:
+        $ref: '#/DataTypeExampleDto'
+    status:
+      $ref: './common.yaml#/ResourceStatus'
+    createdAt:
+      type: string
+      format: date-time
+      description: When the data type was created
+      example: "2026-12-01T10:00:00Z"
+    lastModified:
+      type: string
+      format: date-time
+      description: When the data type was last changed
+      example: "2026-12-05T14:30:00Z"
+  example:
+    key: address
+    tenantKey: acme-corp
+    name: Address
+    description: A postal address in the Netherlands or abroad.
+    tags:
+      - party
+    schema:
+      type: object
+      required:
+        - street
+        - city
+      properties:
+        street:
+          type: string
+        city:
+          type: string
+        postalCode:
+          type: string
+          pattern: "^\\d{4} ?[A-Z]{2}$"
+    dataExamples:
+      - key: utrecht
+        name: An address in Utrecht
+        data:
+          street: Oudegracht 1
+          city: Utrecht
+          postalCode: 3511 AA
+    status: ready
+    createdAt: "2026-12-01T10:00:00Z"
+    lastModified: "2026-12-05T14:30:00Z"
+
+DataTypeSummaryDto:
+  type: object
+  description: Summary of a data type for list displays, without its schema and examples
+  required:
+    - key
+    - tenantKey
+    - name
+    - status
+    - createdAt
+    - lastModified
+  properties:
+    key:
+      $ref: './identifiers.yaml#/ResourceKey'
+      description: Key of the data type
+      example: address
+    tenantKey:
+      $ref: './identifiers.yaml#/TenantKey'
+      description: Key of the tenant this data type belongs to
+      example: acme-corp
+    name:
+      type: string
+      description: Display name of the data type
+      example: Address
+    description:
+      type: [string, "null"]
+      description: What the data type describes; null when it has no description
+      example: A postal address in the Netherlands or abroad.
+    tags:
+      type: array
+      items:
+        type: string
+      description: Tags for categorization and search
+      example:
+        - party
+    status:
+      $ref: './common.yaml#/ResourceStatus'
+    createdAt:
+      type: string
+      format: date-time
+      description: When the data type was created
+      example: "2026-12-01T10:00:00Z"
+    lastModified:
+      type: string
+      format: date-time
+      description: When the data type was last changed
+      example: "2026-12-05T14:30:00Z"
+
+DataTypeExampleDto:
+  type: object
+  description: |
+    One example of data a data type accepts. A data type's root need not be an object, so `data`
+    is any JSON value. A template's data example can take a value from it with
+    `{"$epistolaExample": "epistola:dataType/address#utrecht"}` (contract ADR 0009 part 1a).
+  required:
+    - key
+    - name
+    - data
+  properties:
+    key:
+      $ref: './identifiers.yaml#/ResourceKey'
+      description: Key of the example, unique within its data type
+      example: utrecht
+    name:
+      type: string
+      maxLength: 255
+      description: Display name of the example
+      example: An address in Utrecht
+    data:
+      description: The example's value, any JSON value the data type accepts
+      example:
+        street: Oudegracht 1
+        city: Utrecht
+        postalCode: 3511 AA
+
+CreateDataTypeRequest:
+  type: object
+  description: Request body for creating a data type
+  required:
+    - key
+    - name
+    - schema
+  properties:
+    key:
+      $ref: './identifiers.yaml#/ResourceKey'
+      description: Client-chosen key for the data type
+      example: address
+    name:
+      type: string
+      minLength: 1
+      maxLength: 255
+      description: Display name of the data type
+      example: Address
+    description:
+      type: [string, "null"]
+      maxLength: 1000
+      description: |
+        What the data type describes. Omitted, null or an empty string (or one of only
+        whitespace): it has none.
+      example: A postal address in the Netherlands or abroad.
+    tags:
+      type: array
+      items:
+        type: string
+        maxLength: 50
+      maxItems: 20
+      description: Tags for categorization and search
+      example:
+        - party
+    schema:
+      type: object
+      description: |
+        The data type's JSON Schema. It may refer to other data types (`epistola:dataType/…`) and
+        to its own `$defs`, never to a schema outside the catalog contract. Refused with 400 when
+        it does, when it carries an `$id`, or when it is not a valid JSON Schema 2020-12.
+      example:
+        type: object
+        required:
+          - street
+          - city
+        properties:
+          street:
+            type: string
+          city:
+            type: string
+    dataExamples:
+      type: array
+      maxItems: 100
+      description: |
+        Examples of data the data type accepts. Omitted: none. Refused with 400 when one does not
+        satisfy the schema.
+      items:
+        $ref: '#/DataTypeExampleDto'
+
+UpdateDataTypeRequest:
+  type: object
+  description: Request body for changing a data type in a draft; every member is optional
+  properties:
+    name:
+      type: string
+      minLength: 1
+      maxLength: 255
+      description: New display name
+      example: Postal address
+    description:
+      type: [string, "null"]
+      maxLength: 1000
+      description: |
+        Omitted or null keeps the description; an empty string (or one of only whitespace)
+        removes it. Null cannot mean "remove": generated servers and clients cannot tell an omitted
+        member from a null one.
+      example: A postal address in the Netherlands or abroad.
+    tags:
+      type: array
+      items:
+        type: string
+        maxLength: 50
+      maxItems: 20
+      description: New tags, replacing the current ones. Omitted keeps them.
+      example:
+        - party
+    schema:
+      type: object
+      description: |
+        The data type's new JSON Schema, replacing the current one whole. Omitted keeps it. Every
+        contract, parameter schema and data type in the draft that includes the data type uses the
+        new schema at once: they refer to it rather than copy it. The rules of
+        `CreateDataTypeRequest.schema` apply.
+    dataExamples:
+      type: array
+      maxItems: 100
+      description: The new examples, replacing the current ones. Omitted keeps them; `[]` removes them.
+      items:
+        $ref: '#/DataTypeExampleDto'
+
+DataTypeUsageDto:
+  type: object
+  description: |
+    A resource of this release that includes the data type: a template's data contract or data
+    examples, a stencil's parameter schema, or another data type.
+  required:
+    - resourceType
+    - resourceKey
+    - resourceName
+    - narrowed
+  properties:
+    resourceType:
+      type: string
+      description: |
+        The type of the resource that includes the data type, as the portable catalog format names
+        it: `template`, `stencil` or `dataType`. A minor version may add types.
+      example: template
+    resourceKey:
+      $ref: './identifiers.yaml#/ResourceKey'
+      description: Key of the resource that includes the data type
+      example: monthly-invoice
+    resourceName:
+      type: string
+      description: Display name of that resource
+      example: Monthly Invoice
+    narrowed:
+      type: boolean
+      description: |
+        True when a reference of the resource to the data type carries sibling keywords, which
+        apply together with the data type there (contract ADR 0009 part 3b), such as a `required`
+        list that narrows it. A change to the data type meets them too, and they do not show where
+        the data type is edited.
+      example: false
+  example:
+    resourceType: template
+    resourceKey: monthly-invoice
+    resourceName: Monthly Invoice
+    narrowed: false
+
+DataTypeListResponse:
+  description: A page of data types
+  type: object
+  required:
+    - items
+    - page
+  properties:
+    items:
+      type: array
+      description: The data types on this page
+      items:
+        $ref: '#/DataTypeSummaryDto'
+    page:
+      $ref: './common.yaml#/PageMeta'
+
+DataTypeUsageListResponse:
+  description: A page of the resources that include a data type
+  type: object
+  required:
+    - items
+    - page
+  properties:
+    items:
+      type: array
+      description: The resources on this page
+      items:
+        $ref: '#/DataTypeUsageDto'
+    page:
+      $ref: './common.yaml#/PageMeta'

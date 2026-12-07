@@ -4,6 +4,8 @@
 
 package app.epistola.api.error
 
+import app.epistola.catalog.schema.SchemaFindingCodes
+import app.epistola.catalog.validation.CatalogValidationCodes
 import app.epistola.catalog.validation.TemplateValidationCodes
 import org.yaml.snakeyaml.Yaml
 import kotlin.test.Test
@@ -37,6 +39,27 @@ class ValidationCodeRegistryTest {
         val errors = (TemplateValidationCodes.ALL - TemplateValidationCodes.WARNINGS).map(::kebab).toSet()
         assertEquals(errors, registered)
     }
+
+    /**
+     * The data type operations refuse a schema or an example with a [SchemaFindingCodes] code, or a
+     * data type code of [CatalogValidationCodes]; each is registered, so that a 400 names why. Only
+     * [SchemaFindingCodes.KEYWORD_CHANGES_MEANING] is left out: it describes a relabelling, never a
+     * refused write. A new code fails here until the registry lists it.
+     */
+    @Test
+    fun `the data type codes of the catalog are registered as domain codes, in kebab-case`() {
+        val registered = codes().filter { it["kind"] == "domain" }.map { it["code"] as String }.toSet()
+        val schemaCodes = constants(SchemaFindingCodes::class.java) - SchemaFindingCodes.KEYWORD_CHANGES_MEANING
+        val dataTypeCodes = constants(CatalogValidationCodes::class.java).filter { it.startsWith("CATALOG_DATA_TYPE_") }
+        assertTrue(dataTypeCodes.isNotEmpty(), "no data type codes found in CatalogValidationCodes")
+        val expected = (schemaCodes + dataTypeCodes).map(::kebab).toSet()
+        assertEquals(emptySet(), expected - registered, "data type codes missing from x-validation-codes")
+    }
+
+    private fun constants(holder: Class<*>): Set<String> = holder.declaredFields
+        .filter { it.type == String::class.java && java.lang.reflect.Modifier.isStatic(it.modifiers) }
+        .map { it.get(null) as String }
+        .toSet()
 
     @Test
     fun `the generated KnownValidationCodes match the spec that ships on the classpath`() {
