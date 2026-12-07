@@ -84,8 +84,19 @@ function bundleNames(reached: Map<string, ScopedDataType>, own: DataTypeCatalog,
   for (const [name, group] of groupBy([...names])) {
     if (group.length > 1 || reserved.has(name)) group.forEach((identity) => names.set(identity, versioned(reached.get(identity)!)))
   }
+  // Identities that still share a name, or still have one the contract holds, differ only in what no
+  // name shows (the registry, or a namespace left out); numbered in order, past any name in use.
+  const used = new Set([...reserved, ...names.values()])
   for (const [name, group] of groupBy([...names])) {
-    if (group.length > 1) group.forEach((identity, index) => names.set(identity, `${name}~${index + 1}`))
+    if (group.length === 1 && !reserved.has(name)) continue
+    let number = 0
+    for (const identity of group) {
+      let numbered: string
+      do numbered = `${name}~${++number}`
+      while (used.has(numbered))
+      used.add(numbered)
+      names.set(identity, numbered)
+    }
   }
   return names
 }

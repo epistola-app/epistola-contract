@@ -806,6 +806,128 @@
       }
     },
     {
+      "name": "two catalogs that differ only by registry are numbered apart, in the order they are reached",
+      "operation": "bundle",
+      "scope": "twins",
+      "input": {
+        "type": "object",
+        "properties": {
+          "home": {
+            "$ref": "epistola:dataType/europe/country"
+          },
+          "away": {
+            "$ref": "epistola:dataType/america/country"
+          }
+        }
+      },
+      "expected": {
+        "schema": {
+          "type": "object",
+          "properties": {
+            "home": {
+              "$ref": "#/$defs/shared.geo.country@1.0.0~01"
+            },
+            "away": {
+              "$ref": "#/$defs/shared.geo.country@1.0.0~02"
+            }
+          },
+          "$defs": {
+            "shared.geo.country@1.0.0~1": {
+              "type": "string",
+              "enum": [
+                "NL",
+                "BE"
+              ]
+            },
+            "shared.geo.country@1.0.0~2": {
+              "type": "string",
+              "enum": [
+                "US",
+                "CA"
+              ]
+            }
+          }
+        },
+        "findings": [],
+        "unavailable": []
+      }
+    },
+    {
+      "name": "a data type never takes a name the contract's own $defs hold, numbered or not",
+      "operation": "bundle",
+      "scope": "letters",
+      "input": {
+        "type": "object",
+        "properties": {
+          "country": {
+            "$ref": "epistola:dataType/geo/country"
+          },
+          "mine": {
+            "$ref": "#/$defs/shared.geo.country@1.0.0"
+          }
+        },
+        "$defs": {
+          "geo.country": {
+            "type": "string",
+            "const": "a"
+          },
+          "shared.geo.country": {
+            "type": "string",
+            "const": "b"
+          },
+          "shared.geo.country@1.0.0": {
+            "type": "string",
+            "const": "c"
+          },
+          "shared.geo.country@1.0.0~1": {
+            "type": "string",
+            "const": "d"
+          }
+        }
+      },
+      "expected": {
+        "schema": {
+          "type": "object",
+          "properties": {
+            "country": {
+              "$ref": "#/$defs/shared.geo.country@1.0.0~02"
+            },
+            "mine": {
+              "$ref": "#/$defs/shared.geo.country@1.0.0"
+            }
+          },
+          "$defs": {
+            "geo.country": {
+              "type": "string",
+              "const": "a"
+            },
+            "shared.geo.country": {
+              "type": "string",
+              "const": "b"
+            },
+            "shared.geo.country@1.0.0": {
+              "type": "string",
+              "const": "c"
+            },
+            "shared.geo.country@1.0.0~1": {
+              "type": "string",
+              "const": "d"
+            },
+            "shared.geo.country@1.0.0~2": {
+              "type": "string",
+              "enum": [
+                "NL",
+                "BE",
+                "DE"
+              ]
+            }
+          }
+        },
+        "findings": [],
+        "unavailable": []
+      }
+    },
+    {
       "name": "a whole contract that is one data type",
       "operation": "bundle",
       "scope": "letters",

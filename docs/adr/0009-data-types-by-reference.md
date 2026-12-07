@@ -460,10 +460,12 @@ response copies the data types in; the stored contract keeps its references (par
   every caller generates, without any structural change;
 - only a genuine clash qualifies a name further: two different data types that would get the same
   name, from a diamond (part 4) or from two dependencies with the same key. The name then becomes
-  `{namespace}.{catalogKey}.{key}`, and then `…@{version}`. The template's own `$defs` keep their
-  names; a data type that collides with one is qualified in the same way. A clash can appear in a later
-  release without the contract changing, so a client finds a definition by following a `$ref`,
-  never by building a path from a key;
+  `{namespace}.{catalogKey}.{key}`, and then `…@{version}`. Names that still clash differ only in
+  what no name shows (the registry, or a namespace one catalog leaves out), and are numbered
+  `…~1`, `…~2` in the order the contract reaches them, past any name already taken. The template's
+  own `$defs` keep their names; a data type that collides with one is qualified in the same way,
+  and never ends up with one. A clash can appear in a later release without the contract changing,
+  so a client finds a definition by following a `$ref`, never by building a path from a key;
 - it is read-only. Nothing stops a client from writing it back as a contract, but that stores a
   copy, and the editor never does it.
 
