@@ -169,9 +169,14 @@ CreateStencilRequest:
       description: |
         Optional typed input parameters for the stencil's initial content, as a
         JSON Schema object (`{ "type": "object", "properties": {...}, "required": [...] }`).
-        Property types are limited to string / number / integer / boolean (optionally
-        `format: date`/`date-time`) or arrays of those primitives. Omit it, send null, or send
-        a schema that declares no parameters (`{}`) to declare none.
+        It follows the rules of a template's data contract, so a parameter may be any schema a
+        contract's field may be: a string, number, integer or boolean with any format or value
+        rule, an object, a list, or a type that allows null. On top of that, a parameter name
+        becomes a name in the stencil's scope, so it matches `^[a-z][a-zA-Z0-9_]{0,63}$`, is not
+        `params`, `item`, `sys` or `index` and does not end in `_index`, `_first` or `_last` (an
+        object parameter's own properties are data and keep any name); `required` names declared
+        parameters, and a parameter's `default` validates against its schema.
+        Omit it, send null, or send a schema that declares no parameters (`{}`) to declare none.
       example:
         type: object
         properties:
@@ -327,9 +332,10 @@ UpdateStencilContentRequest:
         - 'null'
       description: |
         Optional typed input parameters for the stencil, as a JSON Schema
-        object (`{ "type": "object", "properties": {...}, "required": [...] }`). Property
-        types are limited to string / number / integer / boolean (optionally
-        `format: date`/`date-time`) or arrays of those primitives.
+        object (`{ "type": "object", "properties": {...}, "required": [...] }`), following the
+        rules of a template's data contract: a parameter may be any schema a contract's field may
+        be, such as a string with a format, an object or a list. On top of that come the same
+        parameter name, `required` and `default` rules as when the stencil is created.
 
         Omitted or null, the stencil keeps the parameter schema it has, so a client that only
         changes the content cannot drop the parameters the templates using it bind. A schema

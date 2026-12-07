@@ -50,12 +50,14 @@ What a parameter schema adds is only what parameters need, checked on its field 
 Value rules are still not enforced on a bound value at render time (ADR 0009 part 7): the template's
 data is validated by its contract, and a parameter must not fail a document its template accepted.
 
-No wire version changes. A schema the subset accepted is a valid data contract schema whose
-defaults matched their type, so it stays valid, unless a default broke a value rule of its own
-parameter (a `pattern`, an `enum`), which ADR 0009 part 7 allowed only since contract 2.2. A
-consumer on an older contract refuses a stencil whose parameters go beyond the subset when it
-validates it; data types arrive with wire v9 in the same contract release, so in practice the two
-travel together.
+No wire version changes. The subset judged only a parameter's `type`, `items` and `default`, so a
+schema it accepted stays valid unless it breaks a rule the subset never looked at: a keyword the
+schema cannot be read with (a `pattern` that is not a regular expression), now
+`CATALOG_STENCIL_PARAMETER_SCHEMA_INVALID`, or a default that breaks a value rule of its own
+parameter (a `pattern`, an `enum`), which ADR 0009 part 7 allowed only since contract 2.2. Neither
+is a schema an editor writes, so we accept the tightening in a minor release. A consumer on an older
+contract refuses a stencil whose parameters go beyond the subset when it validates it; data types
+arrive with wire v9 in the same contract release, so in practice the two travel together.
 
 ## Consequences
 

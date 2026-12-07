@@ -26,10 +26,11 @@ libraries.
 - A stencil's parameter schema follows the data contract rules (contract ADR 0012): it is checked as
   a template's contract is (`CATALOG_STENCIL_PARAMETER_SCHEMA_INVALID` when it is not a valid JSON
   Schema), and a parameter may be anything a contract's field may be, such as an object, a list of
-  objects, a type that allows null, any format or a value rule. On top stay the root object, the parameter name rules (for the parameters, not an object
-  parameter's properties) and `required` naming declared parameters; a default now validates
-  against its parameter's schema, and `PARAMETER_TYPE_UNSUPPORTED` reports a parameter that is not a
-  schema.
+  objects, a type that allows null, any format or a value rule. On top stay the root object, the
+  parameter name rules (for the parameters, not an object parameter's properties) and `required`
+  naming declared parameters; a default now validates against its parameter's schema, and
+  `PARAMETER_TYPE_UNSUPPORTED` reports a parameter that is not a schema. The REST API's
+  `parameterSchema` descriptions say so.
 - Where a data type is involved, a schema is JSON Schema 2020-12 and its formats are checked
   (contract ADR 0009 part 2): a data type, or a contract or parameter schema including one, whose
   `$schema` names another dialect is refused (`CATALOG_SCHEMA_DIALECT_UNSUPPORTED`, Kotlin and npm),
@@ -78,8 +79,8 @@ libraries.
   `parameterSchema`; compatibility judges a data type itself as well as the contracts that
   include it, and a change reaches another catalog's contracts when it moves its pin; examples can
   refer to a data type's examples inline (`$epistolaExample`), and stencil parameters may come from a
-  data type, following the data contract rules since contract ADR 0012. At acceptance, `$schema` names 2020-12 over `http`
-  as well as `https` wherever the catalog module reads it.
+  data type, following the data contract rules since contract ADR 0012. At acceptance, `$schema`
+  names 2020-12 over `http` as well as `https` wherever the catalog module reads it.
 
 ## [2.1.1] - 2026-11-20
 

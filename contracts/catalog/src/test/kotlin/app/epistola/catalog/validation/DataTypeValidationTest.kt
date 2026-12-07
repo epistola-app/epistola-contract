@@ -217,6 +217,8 @@ class DataTypeValidationTest {
     @Test
     fun `a stencil's parameter schema is checked as a data contract is (ADR 0012)`() {
         val broken = stencil("broken-card", mapOf("type" to "object", "properties" to mapOf("code" to mapOf("\$ref" to "#/\$defs/missing"))))
+        // The subset never looked at a value rule, so this passed it (ADR 0012, compatibility).
+        val unreadable = stencil("pattern-card", mapOf("type" to "object", "properties" to mapOf("code" to mapOf("type" to "string", "pattern" to "("))))
         val objects = stencil(
             "order-card",
             mapOf(
@@ -229,8 +231,11 @@ class DataTypeValidationTest {
         )
 
         assertEquals(
-            listOf(CatalogValidationCodes.STENCIL_PARAMETER_SCHEMA_INVALID to "resources/stencil/broken-card.json.resource.parameterSchema"),
-            validate(broken, objects).codesAndPaths(),
+            listOf(
+                CatalogValidationCodes.STENCIL_PARAMETER_SCHEMA_INVALID to "resources/stencil/broken-card.json.resource.parameterSchema",
+                CatalogValidationCodes.STENCIL_PARAMETER_SCHEMA_INVALID to "resources/stencil/pattern-card.json.resource.parameterSchema",
+            ),
+            validate(broken, unreadable, objects).codesAndPaths(),
         )
     }
 
