@@ -108,6 +108,25 @@
       "dataTypes": {
         "country": { "type": "dataType", "key": "country", "name": "Country", "schema": { "type": "string", "pattern": "^[A-Z]{2}$" } }
       }
+    },
+    "twins": {
+      "catalog": { "registry": "acme.com", "namespace": "acme", "key": "twins", "version": "1.0.0" },
+      "aliases": { "europe": "geo-eu", "america": "geo-us" },
+      "dataTypes": {}
+    },
+    "geo-eu": {
+      "catalog": { "registry": "eu.example", "namespace": "shared", "key": "geo", "version": "1.0.0" },
+      "aliases": {},
+      "dataTypes": {
+        "country": { "type": "dataType", "key": "country", "name": "Country", "schema": { "type": "string", "enum": ["NL", "BE"] } }
+      }
+    },
+    "geo-us": {
+      "catalog": { "registry": "us.example", "namespace": "shared", "key": "geo", "version": "1.0.0" },
+      "aliases": {},
+      "dataTypes": {
+        "country": { "type": "dataType", "key": "country", "name": "Country", "schema": { "type": "string", "enum": ["US", "CA"] } }
+      }
     }
   }
 }

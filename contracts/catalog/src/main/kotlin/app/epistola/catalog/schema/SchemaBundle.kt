@@ -126,9 +126,16 @@ internal object SchemaBundle {
         names.entries.groupBy({ it.value }, { it.key }).forEach { (name, group) ->
             if (group.size > 1 || name in reserved) group.forEach { names[it] = versioned(it) }
         }
-        // Two identities that still share a name differ only in what no name shows; numbered in order.
-        names.entries.groupBy({ it.value }, { it.key }).filterValues { it.size > 1 }.forEach { (name, group) ->
-            group.forEachIndexed { index, identity -> names[identity] = "$name~${index + 1}" }
+        // Identities that still share a name, or still have one the contract holds, differ only in what
+        // no name shows (the registry, or a namespace left out); numbered in order, past any name in use.
+        val used = (reserved + names.values).toMutableSet()
+        names.entries.groupBy({ it.value }, { it.key }).filter { (name, group) -> group.size > 1 || name in reserved }.forEach { (name, group) ->
+            var number = 0
+            group.forEach { identity ->
+                val numbered = generateSequence { "$name~${++number}" }.first { it !in used }
+                used += numbered
+                names[identity] = numbered
+            }
         }
         return names
     }
