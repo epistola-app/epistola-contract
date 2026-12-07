@@ -24,11 +24,11 @@ jobs:
     timeout-minutes: 60
     # The job's GITHUB_TOKEN is a Forgejo token, which api.github.com refuses with 401 when mise
     # resolves GitHub-hosted tools. Emptied, mise's `github:` backend falls back to GitHub's anonymous
-    # rate limit; its `ubi:` backend still fails, so oasdiff (`ubi:`, only used by `make breaking`,
-    # which this workflow does not run) is left out. Job-wide: the Makefile runs mise as well.
+    # rate limit. oasdiff is only used by `make breaking`, which this workflow does not run, so it is
+    # left out to spend none of that limit on it. Job-wide: the Makefile runs mise as well.
     env:
       GITHUB_TOKEN: ""
-      MISE_DISABLE_TOOLS: ubi:oasdiff/oasdiff
+      MISE_DISABLE_TOOLS: github:oasdiff/oasdiff
     steps:
       - name: Checkout
         uses: https://github.com/actions/checkout@v6
