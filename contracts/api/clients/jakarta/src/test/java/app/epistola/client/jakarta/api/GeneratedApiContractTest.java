@@ -74,6 +74,7 @@ class GeneratedApiContractTest {
             CatalogsApi.class,
             CodeListsApi.class,
             ConsumersApi.class,
+            DataTypesApi.class,
             EnvironmentsApi.class,
             FontsApi.class,
             GenerationApi.class,
@@ -266,7 +267,7 @@ class GeneratedApiContractTest {
 
     /**
      * A catalog's content lives in its releases: every operation on a catalog's templates, variants,
-     * stencils, themes, attributes, code lists, fonts, images, dependencies, changes and readiness
+     * stencils, data types, themes, attributes, code lists, fonts, images, dependencies, changes and readiness
      * takes the release it works on, a draft or a released one. Only data validation stays at the
      * catalog, because it validates against what is released, and listing the catalog's templates
      * across its releases ({@code listCatalogTemplates}), because it reads every release at once.
@@ -550,6 +551,7 @@ class GeneratedApiContractTest {
                 "CatalogsApi.listCatalogDependencies", "CatalogsApi.updateCatalogDependencies",
                 "CodeListsApi.getCodeList", "CodeListsApi.updateCodeList", "CodeListsApi.updateCodeListEntryHidden",
                 "ConsumersApi.getConsumer", "ConsumersApi.updateConsumer",
+                "DataTypesApi.getDataType", "DataTypesApi.updateDataType",
                 "EnvironmentsApi.getEnvironment", "EnvironmentsApi.updateEnvironment",
                 "QualityProfilesApi.getQualityProfile", "QualityProfilesApi.updateQualityProfile",
                 "StencilsApi.getStencil", "StencilsApi.updateStencil",
@@ -561,7 +563,7 @@ class GeneratedApiContractTest {
                 "VariantsApi.getVariantContent", "VariantsApi.updateVariantContent",
                 // Location: creates, and the accepted generation jobs
                 "AttributesApi.createAttribute", "CatalogsApi.createCatalogRelease", "CodeListsApi.createCodeList",
-                "ConsumersApi.registerConsumer", "EnvironmentsApi.createEnvironment",
+                "ConsumersApi.registerConsumer", "DataTypesApi.createDataType", "EnvironmentsApi.createEnvironment",
                 "GenerationApi.generateDocument", "GenerationApi.generateDocumentBatch",
                 "ImagesApi.uploadImage", "QualityProfilesApi.createQualityProfile", "StencilsApi.createStencil",
                 "TemplatesApi.createTemplate",

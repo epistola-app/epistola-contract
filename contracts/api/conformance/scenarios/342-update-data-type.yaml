@@ -1,0 +1,75 @@
+# SPDX-FileCopyrightText: Epistola Nederland B.V.
+#
+# SPDX-License-Identifier: EUPL-1.2
+
+id: update-data-type
+title: Changing a data type sends only what changes, with If-Match, and surfaces the new ETag
+why: >
+  An update leaves out what stays (contract ADR 0009): a client that sends a member it was not given
+  replaces the schema or the examples with nothing. So only the schema the caller changed goes out,
+  free-form and whole, with the `ETag` read earlier as `If-Match`, byte for byte. The answer
+  carries the new revision as `ETag` for the next edit, and the change clears the ready mark.
+
+action:
+  name: update-data-type
+  config:
+    nodeId: conformance-node-1
+    tenantKey: acme-corp
+    registry: "~"
+    namespace: acme-corp
+    catalogKey: letters
+    release: k7m2x9qa
+    dataTypeKey: address
+    ifMatch: '"7"'
+    schema:
+      type: object
+      required: [street, city]
+      properties:
+        street: { type: string }
+        city: { type: string }
+
+script:
+  - status: 200
+    contentType: application/vnd.epistola.v2+json
+    headers:
+      ETag: '"8"'
+    body:
+      key: address
+      tenantKey: acme-corp
+      name: Address
+      tags: []
+      schema:
+        type: object
+        required: [street, city]
+        properties:
+          street: { type: string }
+          city: { type: string }
+      dataExamples: []
+      status: modified
+      createdAt: "2026-12-01T10:00:00Z"
+      lastModified: "2026-12-06T10:00:00Z"
+
+expect:
+  requestCount: 1
+  requests:
+    - method: PATCH
+      path: /api/tenants/acme-corp/catalogs/~/acme-corp/letters/releases/k7m2x9qa/data-types/address
+      headers:
+        if-match: '"7"'
+        Content-Type:
+          matches: '^application/vnd\.epistola\.v2\+json(;.*)?$'
+      body:
+        json:
+          schema:
+            type: object
+            required: [street, city]
+            properties:
+              street: { type: string }
+              city: { type: string }
+        jsonNullOrAbsent: [name, description, tags, dataExamples]
+  report:
+    key: address
+    status: modified
+    schemaMembers: properties,required,type
+    dataExampleKeys: ""
+    etag: '"8"'

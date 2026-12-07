@@ -193,6 +193,12 @@ ConsumerPermissions:
         Consumer management within this tenant.
         read = list/view consumers.
         manage = approve/reject/update/delete consumers + read.
+    dataTypes:
+      type: string
+      enum: [none, read, write]
+      description: |
+        read = list/get data types and their usage.
+        write = create/update/delete data types in drafts, mark ready + read.
 
 ConsumerNodeDto:
   type: object

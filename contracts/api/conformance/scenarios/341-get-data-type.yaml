@@ -1,0 +1,68 @@
+# SPDX-FileCopyrightText: Epistola Nederland B.V.
+#
+# SPDX-License-Identifier: EUPL-1.2
+
+id: get-data-type
+title: Reading a data type keeps its schema's references, and surfaces the ETag
+why: >
+  A data type comes back as stored (contract ADR 0009 part 8): a reference to another data type
+  stays a reference, so that writing the schema back keeps the reuse. A data type's root may be a
+  primitive with rules, here a string with an enum and no `properties`. Its examples may be
+  arrays, and a data type may have none at all beside them.
+
+  The read answers with the data type's revision as `ETag`, which a caller sends back as
+  `If-Match` on its update. A client must surface it exactly as received.
+
+action:
+  name: get-data-type
+  config:
+    nodeId: conformance-node-1
+    tenantKey: acme-corp
+    registry: "~"
+    namespace: acme-corp
+    catalogKey: letters
+    release: k7m2x9qa
+    dataTypeKey: currencies
+
+script:
+  - status: 200
+    contentType: application/vnd.epistola.v2+json
+    headers:
+      ETag: '"7"'
+    body:
+      key: currencies
+      tenantKey: acme-corp
+      name: Currencies
+      description: The currencies an invoice may use
+      tags: [money]
+      schema:
+        type: array
+        items: { $ref: "epistola:dataType/currency" }
+      dataExamples:
+        - key: euro-and-dollar
+          name: Euro and dollar
+          data: [EUR, USD]
+        - key: none
+          name: No currency
+          data: null
+      status: modified
+      createdAt: "2026-12-01T10:00:00Z"
+      lastModified: "2026-12-05T14:30:00Z"
+
+expect:
+  requestCount: 1
+  requests:
+    - method: GET
+      path: /api/tenants/acme-corp/catalogs/~/acme-corp/letters/releases/k7m2x9qa/data-types/currencies
+      headers:
+        Accept:
+          contains: application/vnd.epistola.v2+json
+  report:
+    key: currencies
+    name: Currencies
+    status: modified
+    schemaMembers: items,type
+    schemaType: array
+    dataExampleKeys: euro-and-dollar,none
+    dataExampleKinds: array,null
+    etag: '"7"'

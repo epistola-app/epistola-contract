@@ -329,6 +329,25 @@ Bare `bytes` are sent with the field name, `file`, as their filename and with ty
 `application/octet-stream`. The server then names the image `file`, and rejects it as not an image
 unless you also pass `media_type`.
 
+## A template's data contract as one JSON Schema
+
+`getTemplate` returns a template's data contract (`dataModel`) as stored, with its references to
+data types (`epistola:dataType/address`) left in, which is what an editor writes back.
+`getTemplateDataContract` returns it as one self-contained JSON Schema 2020-12 document instead,
+every data type it reaches copied into `$defs`, for a validator or a code generator. It is the one
+JSON response that answers `application/schema+json` rather than the vendor media type; the client
+asks for it and parses it like any other JSON body, into a plain `dict`.
+
+```python
+schema = TemplatesApi(client).get_template_data_contract("acme-corp", "~", "acme-corp", "letters", "1.4.0", "invoice")
+data_types = schema.get("$defs", {})   # address, …
+```
+
+Data types themselves are managed through `DataTypesApi` (`list_data_types`, `get_data_type`,
+`create_data_type`, `update_data_type`, `delete_data_type`, `mark_data_type_ready`,
+`list_data_type_usage`). A data type's schema is `var_schema` in the models, as `schema` is
+reserved by pydantic.
+
 ## Development
 
 The client is generated from the bundled spec. From the repository root:

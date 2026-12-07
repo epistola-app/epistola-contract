@@ -1,0 +1,299 @@
+data-types:
+  parameters:
+    - name: tenantKey
+      in: path
+      required: true
+      description: Unique key of the tenant (e.g., "acme-corp")
+      schema:
+        $ref: '../components/schemas/identifiers.yaml#/TenantKey'
+    - $ref: '../components/parameters/catalog.yaml#/Registry'
+    - $ref: '../components/parameters/catalog.yaml#/Namespace'
+    - $ref: '../components/parameters/catalog.yaml#/CatalogKey'
+    - $ref: '../components/parameters/catalog.yaml#/Release'
+
+  get:
+    operationId: listDataTypes
+    summary: List the data types in a release of a catalog
+    description: Retrieve the data types of this release, optionally filtered by search term or tag.
+    tags:
+      - DataTypes
+    x-required-permissions: [REFERENCE_VIEW]
+    parameters:
+      - name: q
+        in: query
+        description: Search term for filtering data types by name or description
+        schema:
+          type: string
+      - name: tag
+        in: query
+        description: Filter data types by tag
+        schema:
+          type: string
+      - $ref: '../components/parameters/pagination.yaml#/Page'
+      - $ref: '../components/parameters/pagination.yaml#/Size'
+    responses:
+      '200':
+        description: A page of data types
+        content:
+          application/vnd.epistola.v2+json:
+            schema:
+              $ref: '../components/schemas/data-types.yaml#/DataTypeListResponse'
+      '400':
+        $ref: '../components/responses/problem-responses.yaml#/ValidationFailedError'
+      '401':
+        $ref: '../components/responses/auth-errors.yaml#/UnauthorizedError'
+      '403':
+        $ref: '../components/responses/auth-errors.yaml#/ForbiddenError'
+      '404':
+        $ref: '../components/responses/problem-responses.yaml#/NotFoundError'
+
+  post:
+    operationId: createDataType
+    summary: Create a data type
+    description: |
+      Create a data type in the draft; it starts with status `new`. A data type has no releases of
+      its own: it is released with its catalog, as every resource in it is. Refused with 400 when
+      its schema or an example breaks a rule of `CreateDataTypeRequest`, and with 409 `conflict`
+      when the draft already has a data type with this key.
+    tags:
+      - DataTypes
+    x-required-permissions: [REFERENCE_EDIT]
+    requestBody:
+      required: true
+      content:
+        application/vnd.epistola.v2+json:
+          schema:
+            $ref: '../components/schemas/data-types.yaml#/CreateDataTypeRequest'
+    responses:
+      '201':
+        description: Data type created
+        headers:
+          Location:
+            $ref: '../components/headers/location.yaml#/Location'
+            description: The data type's address (`getDataType`)
+        content:
+          application/vnd.epistola.v2+json:
+            schema:
+              $ref: '../components/schemas/data-types.yaml#/DataTypeDto'
+      '400':
+        $ref: '../components/responses/problem-responses.yaml#/ValidationFailedError'
+      '401':
+        $ref: '../components/responses/auth-errors.yaml#/UnauthorizedError'
+      '403':
+        $ref: '../components/responses/auth-errors.yaml#/ForbiddenError'
+      '404':
+        $ref: '../components/responses/problem-responses.yaml#/NotFoundError'
+      '409':
+        $ref: '../components/responses/problem-responses.yaml#/CatalogReadOnlyError'
+
+data-types-id:
+  parameters:
+    - name: tenantKey
+      in: path
+      required: true
+      description: Unique key of the tenant (e.g., "acme-corp")
+      schema:
+        $ref: '../components/schemas/identifiers.yaml#/TenantKey'
+    - $ref: '../components/parameters/catalog.yaml#/Registry'
+    - $ref: '../components/parameters/catalog.yaml#/Namespace'
+    - $ref: '../components/parameters/catalog.yaml#/CatalogKey'
+    - $ref: '../components/parameters/catalog.yaml#/Release'
+    - name: dataTypeKey
+      in: path
+      required: true
+      description: Key of the data type
+      schema:
+        $ref: '../components/schemas/identifiers.yaml#/ResourceKey'
+
+  get:
+    operationId: getDataType
+    summary: Get a data type by key
+    description: |
+      Retrieve a data type in this release, its schema and examples exactly as stored, with its
+      status against the release's base.
+    tags:
+      - DataTypes
+    x-required-permissions: [REFERENCE_VIEW]
+    responses:
+      '200':
+        description: The data type
+        headers:
+          ETag:
+            $ref: '../components/headers/concurrency.yaml#/ETag'
+        content:
+          application/vnd.epistola.v2+json:
+            schema:
+              $ref: '../components/schemas/data-types.yaml#/DataTypeDto'
+      '400':
+        $ref: '../components/responses/problem-responses.yaml#/ValidationFailedError'
+      '401':
+        $ref: '../components/responses/auth-errors.yaml#/UnauthorizedError'
+      '403':
+        $ref: '../components/responses/auth-errors.yaml#/ForbiddenError'
+      '404':
+        $ref: '../components/responses/problem-responses.yaml#/NotFoundError'
+
+  patch:
+    operationId: updateDataType
+    summary: Change a data type in a draft
+    description: |
+      Change a data type's name, description, tags, schema or examples; what the request leaves
+      out stays. The change clears its ready mark. Every resource of the draft that includes the
+      data type uses the new schema at once, and a contract the new schema breaks blocks the
+      release (`listDataTypeUsage` names what includes it).
+      Send the `ETag` from a read as `If-Match` to have the update refused with 412
+      `resource-modified` if the resource changed since; without it, the last write wins.
+    tags:
+      - DataTypes
+    x-required-permissions: [REFERENCE_EDIT]
+    parameters:
+      - $ref: '../components/parameters/concurrency.yaml#/IfMatch'
+    requestBody:
+      required: true
+      content:
+        application/vnd.epistola.v2+json:
+          schema:
+            $ref: '../components/schemas/data-types.yaml#/UpdateDataTypeRequest'
+    responses:
+      '200':
+        description: The changed data type
+        headers:
+          ETag:
+            $ref: '../components/headers/concurrency.yaml#/ETag'
+        content:
+          application/vnd.epistola.v2+json:
+            schema:
+              $ref: '../components/schemas/data-types.yaml#/DataTypeDto'
+      '400':
+        $ref: '../components/responses/problem-responses.yaml#/ValidationFailedError'
+      '401':
+        $ref: '../components/responses/auth-errors.yaml#/UnauthorizedError'
+      '403':
+        $ref: '../components/responses/auth-errors.yaml#/ForbiddenError'
+      '404':
+        $ref: '../components/responses/problem-responses.yaml#/NotFoundError'
+      '409':
+        $ref: '../components/responses/problem-responses.yaml#/CatalogReadOnlyError'
+      '412':
+        $ref: '../components/responses/problem-responses.yaml#/ResourceModifiedError'
+
+  delete:
+    operationId: deleteDataType
+    summary: Delete a data type from a draft
+    description: |
+      Delete the data type from the draft. Refused with 409 outside a draft, and while anything
+      still includes it, of this catalog or of another (`conflict`, its `detail` naming them): a
+      contract holds a reference, not a copy, and would name a data type that does not exist.
+      `listDataTypeUsage` lists this release's uses beforehand; change those first.
+    tags:
+      - DataTypes
+    x-required-permissions: [REFERENCE_EDIT]
+    responses:
+      '204':
+        description: Data type deleted
+      '400':
+        $ref: '../components/responses/problem-responses.yaml#/ValidationFailedError'
+      '401':
+        $ref: '../components/responses/auth-errors.yaml#/UnauthorizedError'
+      '403':
+        $ref: '../components/responses/auth-errors.yaml#/ForbiddenError'
+      '404':
+        $ref: '../components/responses/problem-responses.yaml#/NotFoundError'
+      '409':
+        $ref: '../components/responses/problem-responses.yaml#/CatalogReadOnlyError'
+
+data-type-mark-ready:
+  parameters:
+    - name: tenantKey
+      in: path
+      required: true
+      description: Unique key of the tenant (e.g., "acme-corp")
+      schema:
+        $ref: '../components/schemas/identifiers.yaml#/TenantKey'
+    - $ref: '../components/parameters/catalog.yaml#/Registry'
+    - $ref: '../components/parameters/catalog.yaml#/Namespace'
+    - $ref: '../components/parameters/catalog.yaml#/CatalogKey'
+    - $ref: '../components/parameters/catalog.yaml#/Release'
+    - name: dataTypeKey
+      in: path
+      required: true
+      description: Key of the data type
+      schema:
+        $ref: '../components/schemas/identifiers.yaml#/ResourceKey'
+
+  post:
+    operationId: markDataTypeReady
+    summary: Mark the data type ready
+    description: |
+      Records that the data type's current schema and examples are reviewed, and nothing else:
+      every resource that includes it already uses it as it is. Refused with 400 when an example
+      does not satisfy the schema.
+    tags:
+      - DataTypes
+    x-required-permissions: [REFERENCE_EDIT]
+    responses:
+      '200':
+        description: The data type, now ready
+        content:
+          application/vnd.epistola.v2+json:
+            schema:
+              $ref: '../components/schemas/data-types.yaml#/DataTypeDto'
+      '400':
+        $ref: '../components/responses/problem-responses.yaml#/ValidationFailedError'
+      '401':
+        $ref: '../components/responses/auth-errors.yaml#/UnauthorizedError'
+      '403':
+        $ref: '../components/responses/auth-errors.yaml#/ForbiddenError'
+      '404':
+        $ref: '../components/responses/problem-responses.yaml#/NotFoundError'
+      '409':
+        $ref: '../components/responses/problem-responses.yaml#/CatalogReadOnlyError'
+
+data-type-usage:
+  parameters:
+    - name: tenantKey
+      in: path
+      required: true
+      description: Unique key of the tenant (e.g., "acme-corp")
+      schema:
+        $ref: '../components/schemas/identifiers.yaml#/TenantKey'
+    - $ref: '../components/parameters/catalog.yaml#/Registry'
+    - $ref: '../components/parameters/catalog.yaml#/Namespace'
+    - $ref: '../components/parameters/catalog.yaml#/CatalogKey'
+    - $ref: '../components/parameters/catalog.yaml#/Release'
+    - name: dataTypeKey
+      in: path
+      required: true
+      description: Key of the data type
+      schema:
+        $ref: '../components/schemas/identifiers.yaml#/ResourceKey'
+
+  get:
+    operationId: listDataTypeUsage
+    summary: List what includes the data type
+    description: |
+      Every resource of this release that includes the data type, directly: a template's data
+      contract or data examples, a stencil's parameter schema, another data type. Each says whether
+      it narrows the data type with keywords beside its reference (`narrowed`). Uses in other
+      catalogs, which include it through a dependency, are not listed.
+    tags:
+      - DataTypes
+    x-required-permissions: [REFERENCE_VIEW]
+    parameters:
+      - $ref: '../components/parameters/pagination.yaml#/Page'
+      - $ref: '../components/parameters/pagination.yaml#/Size'
+    responses:
+      '200':
+        description: The resources that include the data type
+        content:
+          application/vnd.epistola.v2+json:
+            schema:
+              $ref: '../components/schemas/data-types.yaml#/DataTypeUsageListResponse'
+      '400':
+        $ref: '../components/responses/problem-responses.yaml#/ValidationFailedError'
+      '401':
+        $ref: '../components/responses/auth-errors.yaml#/UnauthorizedError'
+      '403':
+        $ref: '../components/responses/auth-errors.yaml#/ForbiddenError'
+      '404':
+        $ref: '../components/responses/problem-responses.yaml#/NotFoundError'

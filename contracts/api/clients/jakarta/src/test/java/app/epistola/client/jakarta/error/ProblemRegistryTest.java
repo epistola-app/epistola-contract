@@ -63,7 +63,8 @@ class ProblemRegistryTest {
         assertEquals("stencil-recursion", KnownValidationCodes.STENCIL_RECURSION);
         assertEquals("catalog-resources-not-ready", KnownValidationCodes.CATALOG_RESOURCES_NOT_READY);
         assertEquals("url-not-allowed", KnownValidationCodes.URL_NOT_ALLOWED);
-        assertEquals(52, KnownValidationCodes.ALL.size());
+        assertEquals("catalog-data-type-missing", KnownValidationCodes.CATALOG_DATA_TYPE_MISSING);
+        assertEquals(69, KnownValidationCodes.ALL.size());
         assertEquals(
                 KnownValidationCodes.ALL.size(),
                 new java.util.LinkedHashSet<>(KnownValidationCodes.ALL).size(),

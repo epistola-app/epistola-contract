@@ -279,7 +279,7 @@ Some Epistola Suite deployments disable API-key authentication entirely; that ar
 ## Optimistic locking
 
 Tenants, environments, consumers, catalog drafts and their dependencies, templates, variants,
-themes, stencils, code lists (and their entries' hidden flag) and attributes carry a revision, which
+themes, stencils, data types, code lists (and their entries' hidden flag) and attributes carry a revision, which
 a read (and an update) returns as the `ETag` response header. Send it back as `If-Match` and the update is
 refused with 412 `resource-modified` if someone changed the resource since you read it.
 
@@ -502,6 +502,23 @@ its data may be incomplete on purpose.
 ValidatingGenerationApi generation = new ValidatingGenerationApi(generationApi, templatesApi);
 generation.generateDocument("my-tenant", request);   // TemplateDataValidationException on failure
 ```
+
+## A template's data contract as one JSON Schema
+
+`getTemplate` returns a template's data contract (`dataModel`) as stored, with its references to
+data types (`epistola:dataType/address`) left in, which is what an editor writes back.
+`getTemplateDataContract` returns it as one self-contained JSON Schema 2020-12 document instead,
+every data type it reaches copied into `$defs`, for a validator or a code generator. It is the one
+JSON response that answers `application/schema+json` rather than the vendor media type; the client
+asks for it and parses it like any other JSON body, into a plain `Map`.
+
+```java
+Map<?, ?> schema = (Map<?, ?>) templates.getTemplateDataContract("acme-corp", "~", "acme-corp", "letters", "1.4.0", "invoice");
+Map<?, ?> dataTypes = (Map<?, ?>) schema.get("$defs");   // address, …
+```
+
+Data types themselves are managed through `DataTypesApi` (`listDataTypes`, `getDataType`,
+`createDataType`, `updateDataType`, `deleteDataType`, `markDataTypeReady`, `listDataTypeUsage`).
 
 ## Building
 

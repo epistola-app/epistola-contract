@@ -33,7 +33,10 @@ from epistola_client import (
     CreateCatalogReleaseRequest,
     CreateEnvironmentRequest,
     CreateTemplateRequest,
+    CreateDataTypeRequest,
     DataExampleDto,
+    DataTypeExampleDto,
+    DataTypesApi,
     EnvironmentsApi,
     EpistolaClientBuilder,
     GenerateDocumentRequest,
@@ -62,6 +65,7 @@ from epistola_client import (
     UpdateCatalogReleaseRequest,
     UpdateCodeListEntryHiddenRequest,
     UpdateConsumerRequest,
+    UpdateDataTypeRequest,
     ConsumerPermissions,
     UpdateEnvironmentRequest,
     UpdateStencilContentRequest,
@@ -139,6 +143,14 @@ def main() -> int:
         "update-stencil-content": _update_stencil_content,
         "mark-stencil-ready": _mark_stencil_ready,
         "list-stencil-usage": _list_stencil_usage,
+        "list-data-types": _list_data_types,
+        "create-data-type": _create_data_type,
+        "get-data-type": _get_data_type,
+        "update-data-type": _update_data_type,
+        "delete-data-type": _delete_data_type,
+        "mark-data-type-ready": _mark_data_type_ready,
+        "list-data-type-usage": _list_data_type_usage,
+        "get-template-data-contract": _get_template_data_contract,
         "get-catalog-changes": _get_catalog_changes,
         "mark-catalog-ready": _mark_catalog_ready,
         "list-environment-deployments": _list_environment_deployments,
@@ -1511,6 +1523,150 @@ def _list_stencil_usage(base_url: str, config: dict) -> None:
     )
 
 
+def _list_data_types(base_url: str, config: dict) -> None:
+    """Lists data types with ``q``, ``tag``, ``page`` and ``size``, each sent only when set."""
+    optional = {name: config[name] for name in ("q", "tag", "page", "size") if name in config}
+    response = DataTypesApi(_client(base_url, config)).list_data_types(*_release_address(config), **optional)
+    _report(
+        base_url,
+        {
+            "keys": ",".join(_show(d.key) for d in response.items),
+            "names": "|".join(_show(d.name) for d in response.items),
+            "descriptions": "|".join(_show(d.description) for d in response.items),
+            "statuses": ",".join(_show(_enum(d.status)) for d in response.items),
+            "pageNumber": _show(response.page.number),
+            "total": _show(response.page.total),
+        },
+    )
+
+
+def _create_data_type(base_url: str, config: dict) -> None:
+    """Creates a data type with ``config.schema`` and, when set, ``config.dataExamples``: free-form
+    JSON, passed as a caller holding that JSON would, an example's data whatever value it is."""
+    optional = {}
+    if config.get("description") is not None:
+        optional["description"] = config["description"]
+    if config.get("dataExamples") is not None:
+        optional["data_examples"] = _data_type_examples(config)
+    response = DataTypesApi(_client(base_url, config)).create_data_type_with_http_info(
+        *_release_address(config),
+        CreateDataTypeRequest(key=config["key"], name=config["name"], var_schema=config["schema"], **optional),
+    )
+    _report(base_url, {**_data_type_fields(response.data), "location": _header(response, "Location")})
+
+
+def _get_data_type(base_url: str, config: dict) -> None:
+    response = DataTypesApi(_client(base_url, config)).get_data_type_with_http_info(
+        *_release_address(config), config["dataTypeKey"]
+    )
+    _report(base_url, {**_data_type_fields(response.data), "etag": _header(response, "ETag")})
+
+
+def _update_data_type(base_url: str, config: dict) -> None:
+    """Changes a data type with only ``name``, ``schema`` and ``dataExamples``, each when set."""
+    optional = {}
+    if config.get("name") is not None:
+        optional["name"] = config["name"]
+    if config.get("schema") is not None:
+        optional["var_schema"] = config["schema"]
+    if config.get("dataExamples") is not None:
+        optional["data_examples"] = _data_type_examples(config)
+    try:
+        response = DataTypesApi(_client(base_url, config)).update_data_type_with_http_info(
+            *_release_address(config),
+            config["dataTypeKey"],
+            UpdateDataTypeRequest(**optional),
+            if_match=config.get("ifMatch"),
+        )
+    except ProblemDetailException as exc:
+        _report_problem(base_url, exc)
+        return
+    _report(base_url, {**_data_type_fields(response.data), "etag": _header(response, "ETag")})
+
+
+def _delete_data_type(base_url: str, config: dict) -> None:
+    try:
+        DataTypesApi(_client(base_url, config)).delete_data_type(*_release_address(config), config["dataTypeKey"])
+    except ProblemDetailException as exc:
+        _report_problem(base_url, exc)
+
+
+def _mark_data_type_ready(base_url: str, config: dict) -> None:
+    data_type = DataTypesApi(_client(base_url, config)).mark_data_type_ready(
+        *_release_address(config), config["dataTypeKey"]
+    )
+    _report(base_url, _data_type_fields(data_type))
+
+
+def _list_data_type_usage(base_url: str, config: dict) -> None:
+    optional = {name: config[name] for name in ("page", "size") if name in config}
+    response = DataTypesApi(_client(base_url, config)).list_data_type_usage(
+        *_release_address(config), config["dataTypeKey"], **optional
+    )
+    _report(
+        base_url,
+        {
+            "resourceTypes": ",".join(_show(u.resource_type) for u in response.items),
+            "resourceKeys": ",".join(_show(u.resource_key) for u in response.items),
+            "resourceNames": "|".join(_show(u.resource_name) for u in response.items),
+            "narrowed": ",".join(_show_bool(u.narrowed) for u in response.items),
+            "pageNumber": _show(response.page.number),
+            "total": _show(response.page.total),
+        },
+    )
+
+
+def _get_template_data_contract(base_url: str, config: dict) -> None:
+    """Reads a template's bundled data contract, an ``application/schema+json`` document, as the
+    free-form dict it is."""
+    schema = TemplatesApi(_client(base_url, config)).get_template_data_contract(
+        *_release_address(config), config["templateKey"]
+    )
+    defs = schema.get("$defs")
+    _report(
+        base_url,
+        {
+            "members": ",".join(sorted(schema)),
+            "defs": ",".join(sorted(defs)) if isinstance(defs, dict) else "null",
+            "schemaDialect": _show(schema.get("$schema")),
+        },
+    )
+
+
+def _data_type_examples(config: dict) -> list:
+    return [DataTypeExampleDto(key=e["key"], name=e["name"], data=e["data"]) for e in config["dataExamples"]]
+
+
+def _data_type_fields(data_type) -> dict:
+    """A data type as the client read it; each example's data by its JSON kind, as the client typed it."""
+    schema = data_type.var_schema
+    return {
+        "key": _show(data_type.key),
+        "name": _show(data_type.name),
+        "status": _show(_enum(data_type.status)),
+        "schemaMembers": ",".join(sorted(schema)),
+        "schemaType": _show(schema.get("type")),
+        "dataExampleKeys": ",".join(e.key for e in data_type.data_examples or []),
+        "dataExampleKinds": ",".join(_json_kind(e.data) for e in data_type.data_examples or []),
+    }
+
+
+def _json_kind(value) -> str:
+    if value is None:
+        return "null"
+    if isinstance(value, bool):
+        return "boolean"
+    if isinstance(value, dict):
+        return "object"
+    if isinstance(value, list):
+        return "array"
+    if isinstance(value, str):
+        return "string"
+    if isinstance(value, (int, float)):
+        return "number"
+    return type(value).__name__
+
+
 def _get_catalog_changes(base_url: str, config: dict) -> None:
     _report_changes(base_url, CatalogsApi(_client(base_url, config)).get_catalog_changes(*_release_address(config)))
 
@@ -1671,6 +1827,8 @@ def _data_contract(config: dict) -> dict:
             DataExampleDto(key=example["key"], name=example["name"], data=example["data"])
             for example in config["dataExamples"]
         ]
+    if config.get("checkFormats") is not None:
+        contract["check_formats"] = config["checkFormats"]
     return contract
 
 
@@ -1684,6 +1842,7 @@ def _template_fields(template) -> dict:
         "dataModelType": _show(data_model.get("type")) if data_model is not None else "null",
         "dataModelRequired": ",".join(str(value) for value in required) if isinstance(required, list) else "null",
         "dataExampleKeys": ",".join(example.key for example in template.data_examples or []),
+        "checkFormats": _show_bool(template.check_formats),
     }
 
 

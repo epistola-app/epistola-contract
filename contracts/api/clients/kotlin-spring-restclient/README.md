@@ -670,6 +670,25 @@ val collector = ResultCollector.builder()
 collector.stop()  // signals loop to exit after current poll
 ```
 
+## A template's data contract as one JSON Schema
+
+`getTemplate` returns a template's data contract (`dataModel`) as stored, with its references to
+data types (`epistola:dataType/address`) left in, which is what an editor writes back.
+`getTemplateDataContract` returns it as one self-contained JSON Schema 2020-12 document instead,
+every data type it reaches copied into `$defs`, for a validator or a code generator. It is the one
+JSON response that answers `application/schema+json` rather than the vendor media type; the client
+asks for it and parses it like any other JSON body, into a plain map.
+
+```kotlin
+@Suppress("UNCHECKED_CAST")
+val schema = TemplatesApi(restClient)
+    .getTemplateDataContract("acme-corp", "~", "acme-corp", "letters", "1.4.0", "invoice") as Map<String, Any?>
+val dataTypes = (schema["\$defs"] as? Map<*, *>)?.keys   // address, …
+```
+
+Data types themselves are managed through `DataTypesApi` (`listDataTypes`, `getDataType`,
+`createDataType`, `updateDataType`, `deleteDataType`, `markDataTypeReady`, `listDataTypeUsage`).
+
 ## Ping / Health Check
 
 ```kotlin

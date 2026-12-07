@@ -39,7 +39,7 @@ Available interfaces:
 - `ConsumersApi` — consumer registration, approval, lifecycle
 - `TemplatesApi`, `VariantsApi` — templates, their variants' working copies and mark ready
 - `CatalogsApi` — catalogs, their releases and drafts, imports and release registries
-- `ThemesApi`, `StencilsApi`, `FontsApi`, `ImagesApi` — supporting resources
+- `ThemesApi`, `StencilsApi`, `DataTypesApi`, `FontsApi`, `ImagesApi` — supporting resources
 - `EnvironmentsApi` — environments and the releases they deploy
 - `GenerationApi` — document generation + result collection
 - `AttributesApi`, `CodeListsApi` — variant selection criteria and the code lists they bind

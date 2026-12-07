@@ -15,6 +15,7 @@ allowed=$(cat <<'EOF'
 application/vnd.epistola.v2+json
 application/vnd.epistola.v2+ndjson
 application/problem+json
+application/schema+json
 application/octet-stream
 application/pdf
 image/jpeg

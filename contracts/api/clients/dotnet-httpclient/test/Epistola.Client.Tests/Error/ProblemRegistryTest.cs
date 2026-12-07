@@ -64,7 +64,8 @@ public class ProblemRegistryTest
         Assert.Equal("stencil-recursion", KnownValidationCodes.STENCIL_RECURSION);
         Assert.Equal("catalog-resources-not-ready", KnownValidationCodes.CATALOG_RESOURCES_NOT_READY);
         Assert.Equal("url-not-allowed", KnownValidationCodes.URL_NOT_ALLOWED);
-        Assert.Equal(52, KnownValidationCodes.All.Count);
+        Assert.Equal("catalog-data-type-missing", KnownValidationCodes.CATALOG_DATA_TYPE_MISSING);
+        Assert.Equal(69, KnownValidationCodes.All.Count);
         Assert.Equal(KnownValidationCodes.All.Count, KnownValidationCodes.All.Distinct().Count());
     }
 }

@@ -221,6 +221,23 @@ generated into every client as `KnownValidationCodes`.
 | `catalog-dependency-unresolved` | domain | something refers to a catalog through an alias the draft does not declare as a dependency |
 | `catalog-reference-unresolved` | domain | the change would leave the draft referring to a resource that neither the draft nor its dependencies have |
 | `catalog-resources-not-ready` | domain | the draft has resources that are not marked ready, so it cannot be released yet |
+| `catalog-dependency-catalog-undeclared` | domain | a reference names a catalog alias that no dependency of the catalog declares, such as `epistola:dataType/{alias}/{key}` |
+| `catalog-schema-reference-external` | domain | a `$ref` in a schema points outside the catalog: a URL, a path or a `file:` URI. A reference names a data type (`epistola:dataType/…`), a built-in schema or a location in the same schema, and nothing is fetched |
+| `catalog-schema-reference-fragment` | domain | a `$ref` points into a data type (`epistola:dataType/address#/properties/city`): a reference names a whole data type |
+| `catalog-schema-reference-invalid` | domain | an `epistola:` `$ref` is not a data type reference `epistola:dataType/[{alias}/]{key}` |
+| `catalog-schema-property-reserved` | domain | a schema uses `$epistolaExample`, as a property name or in a `const`, `enum`, `default` or `examples` value: only a data example may use it |
+| `catalog-schema-dialect-unsupported` | domain | a data type, or a schema including one, names a `$schema` other than JSON Schema 2020-12 |
+| `catalog-data-type-missing` | domain | a reference names a data type that the catalog it names does not hold |
+| `catalog-data-type-cycle` | domain | a data type includes itself, directly or through other data types |
+| `catalog-data-type-id-present` | domain | a data type's schema carries an `$id`: where the data type sits is its identity |
+| `catalog-data-type-schema-invalid` | domain | a data type's schema is not a valid JSON Schema 2020-12 |
+| `catalog-data-type-example-invalid` | domain | a data type's example does not satisfy the data type |
+| `catalog-data-type-example-key-invalid` | domain | a data type's example has a key that breaks the resource key rule |
+| `catalog-data-type-example-key-duplicate` | domain | two examples of a data type have the same key |
+| `catalog-data-type-example-name-duplicate` | domain | two examples of a data type have the same name |
+| `catalog-data-example-reference-invalid` | domain | an object in a data example holds `$epistolaExample` but is not an example reference: it has other members, its value is not a string, or that string is not `epistola:dataType/[{alias}/]{key}#{exampleKey}` |
+| `catalog-data-example-missing` | domain | an example reference names an example the data type does not have |
+| `catalog-data-example-cycle` | domain | an example takes its value from itself, directly or through other examples |
 | `source-url-not-allowed` | domain | a code list's source URL is not one this installation allows fetching from |
 | `url-not-allowed` | domain | a URL an interactive generation request shows or returns the person to (`returnUrl`, a link) is not on an origin this installation allows |
 
