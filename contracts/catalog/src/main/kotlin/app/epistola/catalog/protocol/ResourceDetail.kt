@@ -33,6 +33,7 @@ data class ResourceDetail(
         JsonSubTypes.Type(value = FontResource::class, name = "font"),
         JsonSubTypes.Type(value = QualityProfileResource::class, name = "qualityProfile"),
         JsonSubTypes.Type(value = DataTypeResource::class, name = "dataType"),
+        JsonSubTypes.Type(value = TextResource::class, name = "text"),
     )
     val resource: CatalogResource,
 )

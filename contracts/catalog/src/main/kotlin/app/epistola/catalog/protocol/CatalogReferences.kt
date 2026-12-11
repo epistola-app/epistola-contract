@@ -94,6 +94,7 @@ internal object CatalogReferences {
             is AttributeResource -> resource.codeListBinding?.let { binding ->
                 binding.catalogKey?.let { references += Reference("codeList", binding.key, it, "$path.codeListBinding.catalogKey") }
             }
+            is TextResource -> resource.dataType?.let { inSchema(mapOf("\$ref" to it.ref), "$path.dataType", references) }
             is CodeListResource, is ImageResource, is FontResource, is QualityProfileResource -> Unit
         }
         return references

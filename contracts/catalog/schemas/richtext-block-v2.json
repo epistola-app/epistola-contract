@@ -1,0 +1,260 @@
+{
+  "$id": "https://epistola.app/schemas/richtext-block-v2.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Epistola Rich Text (block) v2",
+  "description": "ProseMirror document subset accepted as a *block* rich-text value: v1 plus fields. Allowed nodes: doc, paragraph, hard_break, bullet_list, ordered_list, list_item, text and field. A field is an inline atom, a placeholder: it names a value of the document's data by its path and is replaced by that value when the document is generated, or it is a blank, with only a label, that a person replaces with words. A field never holds an expression. A list item starts with a paragraph, optionally followed by further blocks (paragraphs or nested bullet/ordered lists), matching the editor's 'paragraph block*' content model. Allowed marks: strong, em, underline, strikethrough, subscript, superscript, link, textStyle. Headings and expressions are reserved for future versions. Every v1 value is a v2 value.",
+  "type": "object",
+  "required": ["type", "content"],
+  "properties": {
+    "type": { "const": "doc" },
+    "content": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/blockNode" }
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "blockNode": {
+      "oneOf": [
+        { "$ref": "#/$defs/paragraph" },
+        { "$ref": "#/$defs/bulletList" },
+        { "$ref": "#/$defs/orderedList" }
+      ]
+    },
+    "paragraph": {
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": { "const": "paragraph" },
+        "attrs": {
+          "type": "object",
+          "additionalProperties": true
+        },
+        "content": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/inlineNode" }
+        }
+      },
+      "additionalProperties": false
+    },
+    "bulletList": {
+      "type": "object",
+      "required": ["type", "content"],
+      "properties": {
+        "type": { "enum": ["bullet_list", "bulletList"] },
+        "attrs": {
+          "type": "object",
+          "properties": {
+            "listStyle": { "enum": ["disc", "circle", "square", "dash"] }
+          },
+          "additionalProperties": false
+        },
+        "content": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/listItem" }
+        }
+      },
+      "additionalProperties": false
+    },
+    "orderedList": {
+      "type": "object",
+      "required": ["type", "content"],
+      "properties": {
+        "type": { "enum": ["ordered_list", "orderedList"] },
+        "attrs": {
+          "type": "object",
+          "properties": {
+            "listType": {
+              "enum": ["decimal", "lower-alpha", "upper-alpha", "lower-roman", "upper-roman"]
+            },
+            "order": { "type": "integer", "minimum": 1 }
+          },
+          "additionalProperties": false
+        },
+        "content": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/listItem" }
+        }
+      },
+      "additionalProperties": false
+    },
+    "listItem": {
+      "type": "object",
+      "required": ["type", "content"],
+      "properties": {
+        "type": { "enum": ["list_item", "listItem"] },
+        "content": {
+          "type": "array",
+          "minItems": 1,
+          "prefixItems": [{ "$ref": "#/$defs/paragraph" }],
+          "items": { "$ref": "#/$defs/blockNode" }
+        }
+      },
+      "additionalProperties": false
+    },
+    "inlineNode": {
+      "oneOf": [
+        { "$ref": "#/$defs/textNode" },
+        { "$ref": "#/$defs/hardBreak" },
+        { "$ref": "#/$defs/field" }
+      ]
+    },
+    "textNode": {
+      "type": "object",
+      "required": ["type", "text"],
+      "properties": {
+        "type": { "const": "text" },
+        "text": { "type": "string" },
+        "marks": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/mark" }
+        }
+      },
+      "additionalProperties": false
+    },
+    "field": {
+      "description": "A placeholder: a value of the document's data, written where the placeholder stands, in the style of the text around it, or a blank a person replaces with words. A placeholder with a path names the value by its place in the data; one without a path is a blank and has a label. Neither ever holds an expression.",
+      "type": "object",
+      "required": ["type", "attrs"],
+      "properties": {
+        "type": { "const": "field" },
+        "attrs": {
+          "type": "object",
+          "properties": {
+            "path": {
+              "description": "The value's place in the data, from its root: names separated by dots (applicant.name). Empty brackets step into the item of a list that the rich-text value itself is in (decisions[].term, in the value at decisions[1].note, reads decisions[1].term). Never an expression, and never a sys value. In a standard text the path is into the text's data type; picking the text for a field puts the path of the field of that type before it.",
+              "type": "string",
+              "maxLength": 200,
+              "pattern": "^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*|\\[\\])*$",
+              "not": { "pattern": "^sys(\\.|\\[|$)" }
+            },
+            "format": {
+              "description": "Writes the value with this pattern, in the document's language, in place of what its type says: for a date the tokens of $formatDate (d MMMM writes 2 October), for a number the picture of $formatLocaleNumber (#,##0.00).",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 50
+            },
+            "label": {
+              "description": "What the placeholder is called, for an editor to show; a blank's label says what to write there. Ignored when the document is generated, except that a preview shows a blank's label.",
+              "type": ["string", "null"],
+              "maxLength": 200
+            },
+            "value": {
+              "description": "The value an editor shows in the placeholder. Ignored when the document is generated, which reads the value from the data.",
+              "type": ["string", "null"],
+              "maxLength": 2000
+            }
+          },
+          "anyOf": [
+            { "required": ["path"] },
+            { "required": ["label"], "properties": { "label": { "type": "string", "minLength": 1 } } }
+          ],
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "hardBreak": {
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": { "enum": ["hard_break", "hardBreak"] }
+      },
+      "additionalProperties": false
+    },
+    "mark": {
+      "oneOf": [
+        { "$ref": "#/$defs/markStrong" },
+        { "$ref": "#/$defs/markEm" },
+        { "$ref": "#/$defs/markUnderline" },
+        { "$ref": "#/$defs/markStrikethrough" },
+        { "$ref": "#/$defs/markSubscript" },
+        { "$ref": "#/$defs/markSuperscript" },
+        { "$ref": "#/$defs/markLink" },
+        { "$ref": "#/$defs/markTextStyle" }
+      ]
+    },
+    "markStrong": {
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": { "enum": ["strong", "bold"] }
+      },
+      "additionalProperties": false
+    },
+    "markEm": {
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": { "enum": ["em", "italic"] }
+      },
+      "additionalProperties": false
+    },
+    "markUnderline": {
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": { "const": "underline" }
+      },
+      "additionalProperties": false
+    },
+    "markStrikethrough": {
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": { "enum": ["strike", "strikethrough"] }
+      },
+      "additionalProperties": false
+    },
+    "markSubscript": {
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": { "const": "subscript" }
+      },
+      "additionalProperties": false
+    },
+    "markSuperscript": {
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": { "const": "superscript" }
+      },
+      "additionalProperties": false
+    },
+    "markLink": {
+      "type": "object",
+      "required": ["type", "attrs"],
+      "properties": {
+        "type": { "const": "link" },
+        "attrs": {
+          "type": "object",
+          "required": ["href"],
+          "properties": {
+            "href": { "type": "string", "minLength": 1 },
+            "target": { "type": "string" },
+            "rel": { "type": "string" },
+            "title": { "type": ["string", "null"] }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "markTextStyle": {
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": { "const": "textStyle" },
+        "attrs": {
+          "type": "object",
+          "properties": {
+            "color": { "type": "string", "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$" }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

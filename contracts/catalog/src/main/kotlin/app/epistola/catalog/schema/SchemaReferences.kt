@@ -76,6 +76,7 @@ object SchemaReferences {
     val BUILT_IN_IDS: Set<String> = linkedSetOf(
         "https://epistola.app/schemas/richtext-inline-v1.json",
         "https://epistola.app/schemas/richtext-block-v1.json",
+        "https://epistola.app/schemas/richtext-block-v2.json",
     )
 
     /** Keywords whose value is data, not a schema: never walked for references. */

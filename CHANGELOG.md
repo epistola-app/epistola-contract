@@ -11,6 +11,31 @@ libraries.
 
 ### Added
 
+- **Built-in schema `richtext-block-v2`**: v1 plus an inline `field` node, a placeholder, for supplied
+  rich text that holds values of the document's data (suite #777). A placeholder names a value by its
+  `path` from the data's root (`applicant.name`; `decisions[].term` for the list item the rich-text
+  value is in), with an optional `format` pattern (`$formatDate`'s tokens for a date,
+  `$formatLocaleNumber`'s picture for a number). One without a path is a blank, which a person
+  replaces with words, and has a `label`. `label` and `value` are for an editor to show. A path is
+  never an expression or a `sys` value. Every v1 value is a v2 value; v1 is unchanged.
+- **Standard texts** (wire v9, additive). A `text` resource is written against a data type
+  (`dataType: { "$ref": "epistola:dataType/…" }`, optional for a text without placeholders): its
+  placeholders' paths are into that type. It holds its wording per language in `alternatives`, each a
+  `language` (BCP 47) and `content` (a `richtext-block-v2` document). A data contract field typed
+  `richtext-block-v2` offers texts with `x-epistola-texts: { "tags": [...], "texts": [...] }`: those
+  carrying one of the tags, and those named by key, of the template's own catalog. The validator
+  checks a text's alternatives, its data type and that every placeholder path is a simple field of
+  it outside any list, an offer's shape and that a text it names exists, and that a placeholder in a
+  data example is a simple field of the contract its rich-text field can reach; seven finding codes.
+  `DataContracts.dataTypeFields` lists every place in a schema's data that is of a data type, with
+  the data type's identity, so a consumer can find the fields of the same data type whatever alias
+  each side uses.
+- **`getTextOptions`** (`POST /tenants/{tenantKey}/documents/text-options`): what one rich-text field
+  of a template offers, in the release and variant selected as `generateDocument` selects them: the
+  placeholders a person may insert (each simple field of the contract the field can reach, with its
+  label and the value it has in the data sent), and the texts offered, each in the letter's language
+  with its placeholders' paths put under the contract's field of the text's data type, once per such
+  field. The answer names the release and variant, so the client generates with the same ones.
 - **Catalog wire v9: data types** (contract ADR 0009). A `dataType` resource holds one reusable JSON
   Schema that data contracts, stencil parameter schemas and other data types include with
   `$ref: epistola:dataType/{key}`, or `epistola:dataType/{alias}/{key}` for another catalog. An

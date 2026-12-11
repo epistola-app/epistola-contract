@@ -18,6 +18,7 @@ export const EXAMPLE_KEYWORD = '$epistolaExample'
 export const BUILT_IN_SCHEMA_IDS = [
   'https://epistola.app/schemas/richtext-inline-v1.json',
   'https://epistola.app/schemas/richtext-block-v1.json',
+  'https://epistola.app/schemas/richtext-block-v2.json',
 ] as const
 
 const KEY_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/

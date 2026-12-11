@@ -25,6 +25,7 @@ import app.epistola.catalog.protocol.CodeListBindingRef
 import app.epistola.catalog.protocol.CodeListEntryEntry
 import app.epistola.catalog.protocol.CodeListResource
 import app.epistola.catalog.protocol.DataExampleEntry
+import app.epistola.catalog.protocol.DataTypeResource
 import app.epistola.catalog.protocol.DependencyRef
 import app.epistola.catalog.protocol.FontResource
 import app.epistola.catalog.protocol.FontVariantEntry
@@ -36,6 +37,10 @@ import app.epistola.catalog.protocol.ResourceDetail
 import app.epistola.catalog.protocol.ResourceEntry
 import app.epistola.catalog.protocol.StencilResource
 import app.epistola.catalog.protocol.TemplateResource
+import app.epistola.catalog.protocol.TextAlternative
+import app.epistola.catalog.protocol.TextDataType
+import app.epistola.catalog.protocol.TextFields
+import app.epistola.catalog.protocol.TextResource
 import app.epistola.catalog.protocol.ThemeResource
 import app.epistola.catalog.protocol.VariantEntry
 import app.epistola.template.model.Node
@@ -48,6 +53,7 @@ import tools.jackson.module.kotlin.kotlinModule
 import java.io.ByteArrayInputStream
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class CatalogValidatorTest {
@@ -1150,6 +1156,207 @@ class CatalogValidatorTest {
         assertTrue(CatalogValidationCodes.TEMPLATE_DATA_SCHEMA_INVALID !in report.codes(), report.findings.toString())
         assertTrue(CatalogValidationCodes.TEMPLATE_DATA_EXAMPLE_INVALID in report.codes(), report.findings.toString())
     }
+
+    @Test
+    fun `rich text block v2 accepts a placeholder with a path or a labelled blank, and nothing that is not a path`() {
+        fun doc(vararg inline: Map<String, Any?>) = mapOf("type" to "doc", "content" to listOf(mapOf("type" to "paragraph", "content" to inline.toList())))
+        fun field(attrs: Map<String, Any?>) = mapOf("type" to "field", "attrs" to attrs)
+        fun valid(body: Map<String, Any?>, ref: String = TextFields.FIELD_SCHEMA): Boolean {
+            val resource = TemplateResource(
+                "letter",
+                "Letter",
+                dataModel = mapOf("type" to "object", "properties" to mapOf("body" to mapOf("\$ref" to ref))),
+                dataExamples = listOf(DataExampleEntry("one", mapOf("body" to body))),
+                templateModel = validDocument(),
+                variants = emptyList(),
+            )
+            val key = "template/letter"
+            val report = CatalogValidator.validate(
+                archive(
+                    manifest(resources = listOf(ResourceEntry("template", "letter", "Letter", detailUrl = "./resources/$key.json"))),
+                    mapOf(key to ResourceDetail(CURRENT_VERSION, resource)),
+                ),
+            )
+            return CatalogValidationCodes.TEMPLATE_DATA_EXAMPLE_INVALID !in report.codes()
+        }
+        val withFields = doc(
+            mapOf("type" to "text", "text" to "Dear "),
+            field(mapOf("path" to "applicant.name", "label" to "Applicant", "value" to "Jane Jansen")),
+            mapOf("type" to "text", "text" to ", decided on "),
+            field(mapOf("path" to "decisions[].date", "format" to "d MMMM", "label" to null, "value" to null)),
+            field(mapOf("label" to "Reason")),
+        )
+
+        assertTrue(valid(withFields), "a path, a pattern, the display attributes and a blank")
+        assertTrue(valid(doc(mapOf("type" to "text", "text" to "Plain"))), "every v1 value is a v2 value")
+        assertFalse(valid(withFields, ref = "https://epistola.app/schemas/richtext-block-v1.json"), "v1 has no fields")
+        assertFalse(valid(doc(field(mapOf("path" to "\$uppercase(name)")))), "an expression is not a path")
+        assertFalse(valid(doc(field(mapOf("path" to "decisions[0].date")))), "a list position is not a path")
+        assertFalse(valid(doc(field(mapOf("path" to "sys.render.time")))), "a sys value is not data")
+        assertFalse(valid(doc(field(mapOf("path" to "name", "name" to "name")))), "no other attributes")
+        assertFalse(valid(doc(field(emptyMap()))), "a placeholder has a path or is a blank with a label")
+        assertFalse(valid(doc(field(mapOf("label" to null)))), "a blank's label is words")
+    }
+
+    @Test
+    fun `a text has an alternative per language, written against a data type it can reach`() {
+        fun report(text: TextResource, dataTypes: List<DataTypeResource> = listOf(objectionCase())): Set<String> = CatalogValidator.validate(
+            archive(
+                manifest(
+                    resources = listOf(ResourceEntry("text", text.key, text.name, detailUrl = "./resources/text/${text.key}.json")) +
+                        dataTypes.map { ResourceEntry("dataType", it.key, it.name, detailUrl = "./resources/dataType/${it.key}.json") },
+                ),
+                mapOf("text/${text.key}" to ResourceDetail(CURRENT_VERSION, text)) + dataTypes.associate { "dataType/${it.key}" to ResourceDetail(CURRENT_VERSION, it) },
+            ),
+        ).codes().toSet()
+        val text = upheldText()
+        val textCodes = setOf(
+            CatalogValidationCodes.TEXT_CONTENT_INVALID,
+            CatalogValidationCodes.TEXT_LANGUAGE_INVALID,
+            CatalogValidationCodes.TEXT_LANGUAGE_DUPLICATE,
+            CatalogValidationCodes.TEXT_DATA_TYPE_INVALID,
+            CatalogValidationCodes.TEXT_PLACEHOLDER_INVALID,
+            CatalogValidationCodes.RESOURCE_REFERENCE_MISSING,
+        )
+        fun only(vararg codes: String) = codes.toSet()
+
+        assertEquals(emptySet(), report(text).intersect(textCodes))
+        assertEquals(emptySet(), report(TextResource("thanks", "Thanks", alternatives = listOf(TextAlternative("en", body(text("Thank you.")))))).intersect(textCodes), "no placeholders, no data type")
+        assertEquals(
+            only(CatalogValidationCodes.TEXT_CONTENT_INVALID),
+            report(text.copy(alternatives = listOf(TextAlternative("en", mapOf("type" to "doc", "content" to listOf(mapOf("type" to "heading"))))))).intersect(textCodes),
+            "headings are not rich text with fields",
+        )
+        assertEquals(only(CatalogValidationCodes.TEXT_CONTENT_INVALID), report(text.copy(alternatives = emptyList())).intersect(textCodes), "a text has wording")
+        assertEquals(only(CatalogValidationCodes.TEXT_LANGUAGE_INVALID), report(text.copy(alternatives = text.alternatives + TextAlternative("Dutch language", body()))).intersect(textCodes))
+        assertEquals(only(CatalogValidationCodes.TEXT_LANGUAGE_DUPLICATE), report(text.copy(alternatives = text.alternatives + TextAlternative("NL", body()))).intersect(textCodes), "one alternative per language")
+        assertEquals(only(CatalogValidationCodes.TEXT_DATA_TYPE_INVALID), report(text.copy(dataType = TextDataType("#/\$defs/case"))).intersect(textCodes))
+        assertEquals(only(CatalogValidationCodes.RESOURCE_REFERENCE_MISSING), report(text, dataTypes = emptyList()).intersect(textCodes), "its data type is there")
+        assertEquals(
+            only(CatalogValidationCodes.TEXT_PLACEHOLDER_INVALID),
+            report(text.copy(alternatives = listOf(TextAlternative("en", body(placeholder("applicant")))))).intersect(textCodes),
+            "a path ends at a simple value",
+        )
+        assertEquals(
+            only(CatalogValidationCodes.TEXT_PLACEHOLDER_INVALID),
+            report(text.copy(alternatives = listOf(TextAlternative("en", body(placeholder("hearings[].date")))))).intersect(textCodes),
+            "a text's paths pass no list",
+        )
+        assertEquals(
+            only(CatalogValidationCodes.TEXT_PLACEHOLDER_INVALID),
+            report(text.copy(dataType = null)).intersect(textCodes),
+            "a text without a data type has only blanks",
+        )
+    }
+
+    @Test
+    fun `a field offers texts by tag and key of its catalog, and its examples use only fields it can reach`() {
+        val invalid = CatalogValidationCodes.TEMPLATE_TEXT_FIELD_INVALID
+        val unreachable = CatalogValidationCodes.TEMPLATE_TEXT_PLACEHOLDER_INVALID
+        val missing = CatalogValidationCodes.RESOURCE_REFERENCE_MISSING
+        val field = mapOf("\$ref" to TextFields.FIELD_SCHEMA, TextFields.TEXTS to mapOf("tags" to listOf("explanation"), "texts" to listOf("objection-upheld")))
+        fun report(explanation: Map<String, Any?>, examples: List<DataExampleEntry> = emptyList()): List<CatalogValidationFinding> {
+            val template = TemplateResource(
+                "letter",
+                "Letter",
+                dataModel = mapOf(
+                    "type" to "object",
+                    "properties" to mapOf(
+                        "case" to mapOf("\$ref" to "epistola:dataType/objection-case"),
+                        "explanation" to explanation,
+                        "decisions" to mapOf(
+                            "type" to "array",
+                            "items" to mapOf("type" to "object", "properties" to mapOf("term" to mapOf("type" to "string"), "note" to explanation)),
+                        ),
+                        "others" to mapOf("type" to "array", "items" to mapOf("type" to "object", "properties" to mapOf("term" to mapOf("type" to "string")))),
+                    ),
+                ),
+                dataExamples = examples,
+                templateModel = validDocument(),
+                variants = emptyList(),
+            )
+            val text = upheldText()
+            val dataType = objectionCase()
+            return CatalogValidator.validate(
+                archive(
+                    manifest(
+                        resources = listOf(
+                            ResourceEntry("template", "letter", "Letter", detailUrl = "./resources/template/letter.json"),
+                            ResourceEntry("text", text.key, text.name, detailUrl = "./resources/text/${text.key}.json"),
+                            ResourceEntry("dataType", dataType.key, dataType.name, detailUrl = "./resources/dataType/${dataType.key}.json"),
+                        ),
+                    ),
+                    mapOf(
+                        "template/letter" to ResourceDetail(CURRENT_VERSION, template),
+                        "text/${text.key}" to ResourceDetail(CURRENT_VERSION, text),
+                        "dataType/${dataType.key}" to ResourceDetail(CURRENT_VERSION, dataType),
+                    ),
+                ),
+            ).findings
+        }
+        fun List<CatalogValidationFinding>.codes() = map { it.code }.toSet()
+
+        val valid = report(field, listOf(DataExampleEntry("one", mapOf("explanation" to body(placeholder("case.applicant.name"))), key = "one")))
+        assertTrue(valid.codes().none { it in setOf(invalid, unreachable, missing) }, valid.toString())
+
+        assertTrue(missing in report(field + (TextFields.TEXTS to mapOf("texts" to listOf("nowhere-text")))).codes(), "a text named by key is there")
+        assertTrue(missing !in report(field + (TextFields.TEXTS to mapOf("tags" to listOf("nowhere")))).codes(), "a tag no text carries is no finding")
+        assertTrue(invalid in report(mapOf("type" to "string", TextFields.TEXTS to mapOf("tags" to listOf("x")))).codes(), "only rich text with fields offers texts")
+        assertTrue(invalid in report(field + (TextFields.TEXTS to listOf("objection-upheld"))).codes(), "an offer is an object")
+        assertTrue(invalid in report(field + (TextFields.TEXTS to mapOf("keys" to listOf("objection-upheld")))).codes(), "an offer has tags and texts only")
+        assertTrue(invalid in report(field + (TextFields.TEXTS to mapOf("texts" to listOf("objection-upheld", "objection-upheld")))).codes(), "a text is named once")
+
+        val examples = listOf(
+            DataExampleEntry(
+                "one",
+                mapOf(
+                    "explanation" to body(placeholder("case.nickname")),
+                    "decisions" to listOf(
+                        mapOf("note" to body(placeholder("decisions[].term"), placeholder("case.caseReference"), placeholder(null, "Reason"))),
+                        mapOf("note" to body(placeholder("others[].term"))),
+                    ),
+                ),
+                key = "one",
+            ),
+        )
+        val found = report(field, examples).filter { it.code == unreachable }.associate { it.path.substringAfter("data.") to it.message.substringBefore(" is not") }
+        assertEquals(
+            mapOf("explanation" to "placeholder 'case.nickname'", "decisions[1].note" to "placeholder 'others[].term'"),
+            found,
+            "a placeholder names a simple field of the contract, in the field's own list item or outside any list; a blank names none",
+        )
+    }
+
+    private fun objectionCase(): DataTypeResource = DataTypeResource(
+        "objection-case",
+        "Objection case",
+        schema = mapOf(
+            "type" to "object",
+            "properties" to mapOf(
+                "applicant" to mapOf("type" to "object", "properties" to mapOf("name" to mapOf("type" to "string", "title" to "Applicant")), "required" to listOf("name")),
+                "caseReference" to mapOf("type" to "string"),
+                "decisionDate" to mapOf("type" to "string", "format" to "date"),
+                "hearings" to mapOf("type" to "array", "items" to mapOf("type" to "object", "properties" to mapOf("date" to mapOf("type" to "string")))),
+            ),
+        ),
+    )
+
+    private fun upheldText(): TextResource = TextResource(
+        "objection-upheld",
+        "Objection upheld",
+        tags = listOf("explanation"),
+        dataType = TextDataType("epistola:dataType/objection-case"),
+        alternatives = listOf(
+            TextAlternative("en", body(text("We agree with you, "), placeholder("applicant.name"), text(", on case "), placeholder("caseReference"), placeholder(null, "Reason"))),
+            TextAlternative("nl", body(text("Wij geven u gelijk, "), placeholder("applicant.name"))),
+        ),
+    )
+
+    private fun body(vararg inline: Map<String, Any?>): Map<String, Any?> = mapOf("type" to "doc", "content" to listOf(mapOf("type" to "paragraph", "content" to inline.toList())))
+
+    private fun text(value: String): Map<String, Any?> = mapOf("type" to "text", "text" to value)
+
+    private fun placeholder(path: String?, label: String? = null): Map<String, Any?> = mapOf("type" to "field", "attrs" to listOfNotNull(path?.let { "path" to it }, label?.let { "label" to it }).toMap())
 
     @Test
     fun `a data model reference that does not resolve is a finding, with or without examples`() {
