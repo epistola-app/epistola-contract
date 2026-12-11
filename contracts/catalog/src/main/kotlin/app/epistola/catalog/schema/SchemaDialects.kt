@@ -21,6 +21,12 @@ object SchemaDialects {
         "definitions", "\$defs", "\$schema",
     )
 
+    /**
+     * How an extension keyword starts (`x-epistola-texts`). No dialect knows one, so none judges data
+     * by it: beside a `$ref` it means the same in 2020-12 as where it was ignored.
+     */
+    private const val EXTENSION_PREFIX = "x-"
+
     /** Keywords 2019-09 or 2020-12 has, which draft 7 and earlier do not know and so ignore. */
     private val SINCE_2019 = setOf(
         "unevaluatedProperties",
@@ -85,7 +91,7 @@ object SchemaDialects {
         SchemaReferences.walkSchema(schema, "") { pointer, node ->
             val besideRef = dialect != Dialect.DRAFT_2019_09 && "\$ref" in node
             for ((keyword, value) in node) {
-                val why = reason(dialect, keyword, value) ?: if (besideRef && keyword != "\$ref" && keyword !in BESIDE_REF_ALIKE) {
+                val why = reason(dialect, keyword, value) ?: if (besideRef && keyword != "\$ref" && keyword !in BESIDE_REF_ALIKE && !keyword.startsWith(EXTENSION_PREFIX)) {
                     "beside a \$ref, '$keyword' is ignored in this dialect and judged in 2020-12"
                 } else {
                     null

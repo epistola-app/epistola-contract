@@ -90,7 +90,8 @@ export function relabelFindings(schema: SchemaObject): SchemaFinding[] {
     const besideRef = dialect !== '2019-09' && '$ref' in node
     for (const [keyword, value] of Object.entries(node)) {
       let why = relabelReason(dialect, keyword, value)
-      if (why === null && besideRef && keyword !== '$ref' && !BESIDE_REF_ALIKE.has(keyword)) {
+      // An extension keyword (`x-epistola-texts`) is known to no dialect, so none judges data by it.
+      if (why === null && besideRef && keyword !== '$ref' && !BESIDE_REF_ALIKE.has(keyword) && !keyword.startsWith('x-')) {
         why = `beside a $ref, '${keyword}' is ignored in this dialect and judged in 2020-12`
       }
       if (why !== null) findings.push({ code: C.KEYWORD_CHANGES_MEANING, pointer: `${pointer}/${escapePointerSegment(keyword)}`, message: why })

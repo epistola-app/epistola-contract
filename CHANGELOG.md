@@ -107,6 +107,14 @@ libraries.
   data type, following the data contract rules since contract ADR 0012. At acceptance, `$schema`
   names 2020-12 over `http` as well as `https` wherever the catalog module reads it.
 
+### Fixed
+
+- **An extension keyword beside a `$ref` no longer keeps a schema out of 2020-12**: `relabelFindings`
+  named every keyword beside a `$ref` that it does not list, `x-epistola-texts` included, so a draft 7
+  data contract whose rich-text field offers standard texts could not get a field of a data type. No
+  dialect judges data by a keyword it does not know, so an `x-` keyword is let through.
+
+
 ## [2.1.1] - 2026-11-20
 
 ### Changed

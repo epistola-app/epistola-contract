@@ -1684,6 +1684,30 @@
       "expected": []
     },
     {
+      "name": "an extension keyword beside a reference judges no data, in any dialect",
+      "operation": "relabel",
+      "scope": "letters",
+      "input": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "case": {
+            "$ref": "epistola:dataType/address"
+          },
+          "explanation": {
+            "$ref": "https://epistola.app/schemas/richtext-block-v2.json",
+            "x-epistola-texts": {
+              "tags": [
+                "decision"
+              ],
+              "texts": []
+            }
+          }
+        }
+      },
+      "expected": []
+    },
+    {
       "name": "draft 7 as the editor writes it keeps its meaning in 2020-12",
       "operation": "relabel",
       "scope": "letters",
