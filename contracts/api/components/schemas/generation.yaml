@@ -1168,3 +1168,144 @@ GenerationItemStatus:
     `failed`, or `cancelled` when its job was cancelled before the item rendered. An item of a job
     created with `interactive` is `awaiting-input` while its job is.
   enum: [pending, in-progress, completed, failed, cancelled, awaiting-input]
+
+TextOptionsRequest:
+  type: object
+  description: |
+    What a client asks a template for: the standard texts one of its rich-text fields offers, and the
+    values a person may insert there (suite standard texts). The template, release and variant are
+    selected as `generateDocument` selects them; the answer names the release and variant it used, so
+    the client generates with the same ones. `data` is optional; with it, each placeholder carries the
+    value it has now.
+  required:
+    - namespace
+    - catalogKey
+    - templateKey
+    - field
+  properties:
+    registry:
+      oneOf:
+        - $ref: './identifiers.yaml#/Registry'
+        - type: 'null'
+      description: The registry of the template's catalog, as for `generateDocument`.
+    namespace:
+      $ref: './identifiers.yaml#/Namespace'
+    catalogKey:
+      $ref: './identifiers.yaml#/CatalogKey'
+    templateKey:
+      $ref: './identifiers.yaml#/ResourceKey'
+    variantKey:
+      oneOf:
+        - $ref: './identifiers.yaml#/ResourceKey'
+        - type: 'null'
+      description: Key of the variant (mutually exclusive with attributes), as for `generateDocument`.
+    attributes:
+      type: array
+      maxItems: 50
+      items:
+        $ref: '#/VariantSelectionAttribute'
+      description: Attribute criteria for selecting a variant (mutually exclusive with variantKey).
+    versionRange:
+      type: [string, "null"]
+      minLength: 1
+      maxLength: 256
+      description: Which release, as for `generateDocument`.
+    environmentKey:
+      oneOf:
+        - $ref: './identifiers.yaml#/EnvironmentKey'
+        - type: 'null'
+      description: Which environment's releases, as for `generateDocument`.
+    field:
+      type: string
+      minLength: 1
+      maxLength: 500
+      description: |
+        The field, by its place in the data: names separated by dots, a list position in brackets,
+        such as `decision.explanation` or `decisions[1].note`. It must be typed
+        `richtext-block-v2` in the template's data contract.
+    data:
+      type: [object, "null"]
+      description: The data the document will have, for the values shown. Not validated.
+
+TextOptionsResponse:
+  type: object
+  description: |
+    What a rich-text field offers in the release and variant the request selects: the placeholders a
+    person may insert, and the standard texts offered in the variant's language. A text is offered
+    when the field names it or one of its tags, it has wording in the letter's language, and it has no
+    data type or the template's data contract has a field of its data type.
+  required:
+    - variant
+    - language
+    - placeholders
+    - texts
+  properties:
+    release:
+      type: [string, "null"]
+      description: |
+        The release the answer comes from; generate with it as `versionRange`. Null for a draft,
+        which the same `environmentKey` selects again.
+    variant:
+      $ref: './identifiers.yaml#/ResourceKey'
+    language:
+      type: string
+      description: The letter's language in that variant, a BCP 47 tag; every text offered is worded in it.
+    placeholders:
+      type: array
+      description: |
+        What a person may insert in the field: each simple field of the data contract the field can
+        reach (one outside any list, or in the list item the field is in).
+      items:
+        $ref: '#/TextPlaceholder'
+    texts:
+      type: array
+      description: The texts the field offers, ready to edit and send back as the field's data.
+      items:
+        $ref: '#/TextOption'
+
+TextPlaceholder:
+  type: object
+  required:
+    - path
+    - label
+  properties:
+    path:
+      type: string
+      description: The placeholder's path into the document's data, as a `field` node holds it (`case.applicant.name`, `decisions[].term`).
+    label:
+      type: string
+      description: What the value is called; the property's title, else its name.
+    value:
+      type: [string, "null"]
+      description: The value it has in the data sent, as the document would print it; null without data, or when there is none.
+
+TextOption:
+  type: object
+  required:
+    - key
+    - name
+    - tags
+    - content
+  properties:
+    key:
+      $ref: './identifiers.yaml#/ResourceKey'
+    name:
+      type: string
+    description:
+      type: [string, "null"]
+    tags:
+      type: array
+      items:
+        type: string
+    field:
+      type: [string, "null"]
+      description: |
+        The field of the text's data type its placeholders were put under (`case`), an empty string
+        for a data contract based on that type, null for a text without a data type. A text is offered
+        once for each field of its data type the contract has.
+    content:
+      type: object
+      description: |
+        The text's wording in the letter's language, as a richtext-block-v2 document whose
+        placeholders' paths are into the document's data. Each placeholder carries its label and,
+        when the request sent data, the value it has; generation ignores both.

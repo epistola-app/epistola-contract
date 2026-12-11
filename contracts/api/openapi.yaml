@@ -1525,6 +1525,8 @@ paths:
     $ref: './paths/generation.yaml#/generate-document'
   /tenants/{tenantKey}/documents/generate/batch:
     $ref: './paths/generation.yaml#/generate-batch'
+  /tenants/{tenantKey}/documents/text-options:
+    $ref: './paths/generation.yaml#/text-options'
   /tenants/{tenantKey}/documents/jobs:
     $ref: './paths/generation.yaml#/jobs'
   /tenants/{tenantKey}/documents/jobs/{requestId}:

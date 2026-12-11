@@ -61,6 +61,9 @@
         },
         {
           "$ref": "#/$defs/DataTypeResource"
+        },
+        {
+          "$ref": "#/$defs/TextResource"
         }
       ]
     },
@@ -1119,6 +1122,92 @@
         "key",
         "name",
         "data"
+      ],
+      "additionalProperties": false
+    },
+    "TextResource": {
+      "description": "A standard text (wire v9): rich text with placeholders, written against a data type, which a template offers for a rich-text field of its data contract (x-epistola-texts) and a client retrieves, lets a person edit, and sends back as that field's data. One text holds its wording per language as alternatives.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "text"
+        },
+        "key": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+          "minLength": 3,
+          "maxLength": 50,
+          "description": "The text's key: its public address within its catalog."
+        },
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Labels for finding the resource. Left out when there are none."
+        },
+        "metadata": {
+          "$ref": "#/$defs/ProducerMetadata"
+        },
+        "dataType": {
+          "description": "The data type the text is written against: its placeholders' paths are into it. epistola:dataType/{key} for one of the text's own catalog, epistola:dataType/{alias}/{key} for one of a catalog it declares. Left out for a text without placeholders, which fits every field.",
+          "type": "object",
+          "properties": {
+            "$ref": {
+              "type": "string",
+              "pattern": "^epistola:dataType/"
+            }
+          },
+          "required": [
+            "$ref"
+          ],
+          "additionalProperties": false
+        },
+        "alternatives": {
+          "description": "The text's wording per language; the language of the letter picks one. Each language at most once.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 50,
+          "items": {
+            "$ref": "#/$defs/TextAlternative"
+          }
+        }
+      },
+      "required": [
+        "type",
+        "key",
+        "name",
+        "alternatives"
+      ],
+      "additionalProperties": false
+    },
+    "TextAlternative": {
+      "description": "A text's wording in one language.",
+      "type": "object",
+      "properties": {
+        "language": {
+          "type": "string",
+          "maxLength": 35,
+          "pattern": "^[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8})*$",
+          "description": "A BCP 47 tag such as nl or nl-NL. It fits a letter whose language is this tag or starts with it; of two that fit, the longer wins."
+        },
+        "content": {
+          "description": "The wording: a document of https://epistola.app/schemas/richtext-block-v2.json, its placeholders' paths into the text's data type.",
+          "type": "object"
+        }
+      },
+      "required": [
+        "language",
+        "content"
       ],
       "additionalProperties": false
     }

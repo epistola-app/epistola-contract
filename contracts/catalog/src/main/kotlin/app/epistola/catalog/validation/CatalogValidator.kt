@@ -33,6 +33,7 @@ import app.epistola.catalog.protocol.CatalogReleaseVersions
 import app.epistola.catalog.protocol.CatalogResource
 import app.epistola.catalog.protocol.CatalogThemeRef
 import app.epistola.catalog.protocol.CodeListResource
+import app.epistola.catalog.protocol.DataExampleEntry
 import app.epistola.catalog.protocol.DataTypeResource
 import app.epistola.catalog.protocol.DependencyRef
 import app.epistola.catalog.protocol.FontResource
@@ -48,10 +49,13 @@ import app.epistola.catalog.protocol.ResourceDetail
 import app.epistola.catalog.protocol.ResourceEntry
 import app.epistola.catalog.protocol.StencilResource
 import app.epistola.catalog.protocol.TemplateResource
+import app.epistola.catalog.protocol.TextFields
+import app.epistola.catalog.protocol.TextResource
 import app.epistola.catalog.protocol.ThemeResource
 import app.epistola.catalog.schema.DataContracts
 import app.epistola.catalog.schema.DataTypeCatalog
 import app.epistola.catalog.schema.DataTypeDependency
+import app.epistola.catalog.schema.DataTypeLookup
 import app.epistola.catalog.schema.DataTypeScope
 import app.epistola.catalog.schema.SchemaFinding
 import app.epistola.catalog.schema.SchemaFindingCodes
@@ -346,6 +350,36 @@ object CatalogValidationCodes {
     /** A data type has two examples with the same name (wire v9). */
     const val DATA_TYPE_EXAMPLE_NAME_DUPLICATE = "CATALOG_DATA_TYPE_EXAMPLE_NAME_DUPLICATE"
 
+    /** An alternative's content is not a `richtext-block-v2` document (wire v9, suite standard texts). */
+    const val TEXT_CONTENT_INVALID = "CATALOG_TEXT_CONTENT_INVALID"
+
+    /** An alternative's language is not a BCP 47 tag (wire v9). */
+    const val TEXT_LANGUAGE_INVALID = "CATALOG_TEXT_LANGUAGE_INVALID"
+
+    /** Two alternatives of a text have the same language (wire v9). */
+    const val TEXT_LANGUAGE_DUPLICATE = "CATALOG_TEXT_LANGUAGE_DUPLICATE"
+
+    /** A text's data type is not a data type reference, `epistola:dataType/[{alias}/]{key}` (wire v9). */
+    const val TEXT_DATA_TYPE_INVALID = "CATALOG_TEXT_DATA_TYPE_INVALID"
+
+    /**
+     * A placeholder of a text names a path that is not a simple field of the text's data type, or a
+     * text without a data type has a placeholder with a path (wire v9).
+     */
+    const val TEXT_PLACEHOLDER_INVALID = "CATALOG_TEXT_PLACEHOLDER_INVALID"
+
+    /**
+     * A data contract field's offer of texts ([TextFields.TEXTS]) is malformed, or sits on a field not
+     * typed `richtext-block-v2` (wire v9).
+     */
+    const val TEMPLATE_TEXT_FIELD_INVALID = "CATALOG_TEMPLATE_TEXT_FIELD_INVALID"
+
+    /**
+     * A data example holds a placeholder whose path is not a simple field of its data contract that
+     * the rich-text field it is in can reach (wire v9).
+     */
+    const val TEMPLATE_TEXT_PLACEHOLDER_INVALID = "CATALOG_TEMPLATE_TEXT_PLACEHOLDER_INVALID"
+
     /** The reference findings of contract ADR 0009, which [SchemaFindingCodes] owns, listed here as well. */
     const val SCHEMA_REFERENCE_EXTERNAL = SchemaFindingCodes.REFERENCE_EXTERNAL
     const val SCHEMA_REFERENCE_FRAGMENT = SchemaFindingCodes.REFERENCE_FRAGMENT
@@ -454,6 +488,7 @@ object ResourceValidator {
             is FontResource -> validateFont(resource, context, "$path.resource", findings)
             is QualityProfileResource -> validateQualityProfile(resource, "$path.resource", findings)
             is DataTypeResource -> validateDataType(resource, context, "$path.resource", findings)
+            is TextResource -> validateText(resource, context, "$path.resource", findings)
         }
         resource.metadata?.let {
             validateMetadata(
@@ -573,6 +608,7 @@ object ResourceValidator {
                 )
             }
         }
+        resource.dataModel?.let { schema -> validateTextFields(schema, resource.dataExamples.orEmpty(), context, path, findings) }
         resource.dataModel?.let { schema ->
             val scope = context.dataTypeScope()
             val bundled = bundle(schema, scope, context, "$path.dataModel", findings) ?: return
@@ -623,6 +659,112 @@ object ResourceValidator {
         // Formats are checked where a data type is involved, as in a contract (part 2).
         val checkFormats = DataContracts.checksFormats(null, schema)
         appendTemplateFindings(ParameterSchemaValidator.validate(DataContracts.fieldView(schema, scope), path, checkFormats), findings)
+    }
+
+    /**
+     * A text (wire v9, suite standard texts): each alternative's content a `richtext-block-v2`
+     * document and its language a BCP 47 tag no other alternative has; its data type one the catalog
+     * can reach, and every placeholder's path a simple field of it, outside any list. A text without a
+     * data type has only blanks.
+     */
+    private fun validateText(
+        resource: TextResource,
+        context: ResourceValidationContext,
+        path: String,
+        findings: MutableList<CatalogValidationFinding>,
+    ) {
+        val languages = mutableSetOf<String>()
+        resource.alternatives.forEachIndexed { index, alternative ->
+            val at = "$path.alternatives[$index]"
+            PortableJsonSchema.validate(alternative.content, mapOf("\$ref" to TextFields.FIELD_SCHEMA)).forEach { message ->
+                findings.error(CatalogValidationCodes.TEXT_CONTENT_INVALID, "$at.content", message)
+            }
+            val language = alternative.language
+            if (language.length > TextResource.LANGUAGE_MAX_LENGTH || !TextResource.LANGUAGE_PATTERN.matches(language)) {
+                findings.error(CatalogValidationCodes.TEXT_LANGUAGE_INVALID, "$at.language", "language must be a BCP 47 tag such as 'nl' or 'nl-NL'")
+            } else if (!languages.add(language.lowercase())) {
+                findings.error(CatalogValidationCodes.TEXT_LANGUAGE_DUPLICATE, "$at.language", "the text has another alternative in '$language'")
+            }
+        }
+        if (resource.alternatives.isEmpty() || resource.alternatives.size > TextResource.MAX_ALTERNATIVES) {
+            findings.error(CatalogValidationCodes.TEXT_CONTENT_INVALID, "$path.alternatives", "a text has 1 to ${TextResource.MAX_ALTERNATIVES} alternatives")
+        }
+        val fields = textDataTypeFields(resource, context, path, findings) ?: return
+        resource.alternatives.forEachIndexed { index, alternative ->
+            TextFields.pathsIn(alternative.content).forEach { placeholder ->
+                when {
+                    fields.isEmpty() && resource.dataType == null -> findings.error(
+                        CatalogValidationCodes.TEXT_PLACEHOLDER_INVALID,
+                        "$path.alternatives[$index].content",
+                        "placeholder '$placeholder' names a value, but the text has no data type: a text without one has only blanks",
+                    )
+                    fields.none { it.path == placeholder } -> findings.error(
+                        CatalogValidationCodes.TEXT_PLACEHOLDER_INVALID,
+                        "$path.alternatives[$index].content",
+                        "placeholder '$placeholder' is not a simple field of data type '${resource.dataType?.ref}'",
+                    )
+                }
+            }
+        }
+    }
+
+    /**
+     * The simple fields of [resource]'s data type, outside any list; empty when it has none; null when
+     * its data type cannot be followed, which is then reported (or, in a catalog not at hand, not
+     * checked).
+     */
+    private fun textDataTypeFields(
+        resource: TextResource,
+        context: ResourceValidationContext,
+        path: String,
+        findings: MutableList<CatalogValidationFinding>,
+    ): List<TextFields.SimpleField>? {
+        val dataType = resource.dataType ?: return emptyList()
+        val reference = dataType.reference as? SchemaReference.DataType ?: run {
+            findings.error(CatalogValidationCodes.TEXT_DATA_TYPE_INVALID, "$path.dataType", "'${dataType.ref}' is not a data type reference epistola:dataType/[{alias}/]{key}")
+            return null
+        }
+        validateReference(CatalogResourceReference("dataType", reference.key, reference.alias), context, "$path.dataType", findings)
+        val scope = context.dataTypeScope()
+        if (scope.find(reference.alias, reference.key) !is DataTypeLookup.Found) return null
+        return TextFields.simpleFields(DataContracts.fieldView(mapOf("\$ref" to dataType.ref), scope), throughLists = false)
+    }
+
+    /**
+     * The fields of a template's data contract that offer texts ([TextFields]): each offer well formed
+     * and on a field typed `richtext-block-v2`, each text it names one of the catalog's, and each
+     * placeholder in a data example's value of such a field a simple field of the contract the field
+     * can reach.
+     */
+    private fun validateTextFields(
+        dataModel: Map<String, Any?>,
+        examples: List<DataExampleEntry>,
+        context: ResourceValidationContext,
+        path: String,
+        findings: MutableList<CatalogValidationFinding>,
+    ) {
+        val textFields = TextFields.inSchema(dataModel)
+        if (textFields.isEmpty()) return
+        val simple by lazy { TextFields.simpleFields(DataContracts.fieldView(dataModel, context.dataTypeScope())).map { it.path }.toSet() }
+        textFields.forEach { field ->
+            val at = "$path.dataModel#${field.schemaPath}"
+            field.problems.forEach { findings.error(CatalogValidationCodes.TEMPLATE_TEXT_FIELD_INVALID, at, it) }
+            field.offer.texts.forEach { key ->
+                validateReference(CatalogResourceReference("text", key, null), context, "$at/${TextFields.TEXTS}", findings)
+            }
+            if (!field.isRichTextWithFields) return@forEach
+            examples.forEachIndexed { index, example ->
+                TextFields.valuesAt(example.data, field.dataPath).forEach { (dataPath, value) ->
+                    TextFields.pathsIn(value).filterNot { it in simple && TextFields.reaches(field.dataPath, it) }.forEach { placeholder ->
+                        findings.error(
+                            CatalogValidationCodes.TEMPLATE_TEXT_PLACEHOLDER_INVALID,
+                            "$path.dataExamples[$index].data.$dataPath",
+                            "placeholder '$placeholder' is not a simple field of the data contract that field '${field.dataPath}' can reach",
+                        )
+                    }
+                }
+            }
+        }
     }
 
     /**
@@ -1948,10 +2090,7 @@ internal object PortableJsonSchema {
     /** [formatAssertions] null leaves formats as each dialect has them: an annotation in 2020-12. */
     private fun registry(formatAssertions: Boolean?) = SchemaRegistry.withDefaultDialect(SpecificationVersion.DRAFT_2020_12) { builder ->
         builder.schemas(
-            listOf(
-                "https://epistola.app/schemas/richtext-inline-v1.json",
-                "https://epistola.app/schemas/richtext-block-v1.json",
-            ).associateWith { id ->
+            SchemaReferences.BUILT_IN_IDS.associateWith { id ->
                 val filename = id.substringAfterLast("/")
                 requireNotNull(
                     PortableJsonSchema::class.java.getResource(
