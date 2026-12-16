@@ -1201,7 +1201,7 @@
           "description": "A BCP 47 tag such as nl or nl-NL. It fits a letter whose language is this tag or starts with it; of two that fit, the longer wins."
         },
         "content": {
-          "description": "The wording: a document of https://epistola.app/schemas/richtext-block-v2.json, its placeholders' paths into the text's data type.",
+          "description": "The authored wording: a text-content-v1 document with labelled JSONata expression placeholders and blanks. Expressions are evaluated only on the server; path placeholders are not accepted.",
           "type": "object"
         }
       },

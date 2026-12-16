@@ -54,3 +54,13 @@ export function textOfferTakes(offer: TextOffer, catalog: string | null, key: st
     (!source.tags && !source.texts) || source.texts?.includes(key) || source.tags?.some((tag) => tags.includes(tag))
   ))
 }
+
+/** Conservative policy inclusion, independent of the current catalog's contents. */
+export function textOfferCovers(next: TextOffer, previous: TextOffer): boolean {
+  return previous.sources.every((old) => {
+    const covering = next.sources.filter((source) => source.catalog === '*' || (source.catalog ?? null) === (old.catalog ?? null))
+    const unrestricted = covering.some((source) => !source.texts && !source.tags)
+    if (!old.texts && !old.tags) return unrestricted
+    return unrestricted || ((old.texts ?? []).every((key) => covering.some((source) => source.texts?.includes(key))) && (old.tags ?? []).every((tag) => covering.some((source) => source.tags?.includes(tag))))
+  })
+}

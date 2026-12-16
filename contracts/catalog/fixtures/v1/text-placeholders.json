@@ -1,0 +1,282 @@
+{
+  "cases": [
+    {
+      "name": "expression",
+      "valid": true,
+      "content": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "field",
+                "attrs": {
+                  "id": "name",
+                  "label": "Name",
+                  "expression": "applicant.name"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "blank",
+      "valid": true,
+      "content": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "field",
+                "attrs": {
+                  "id": "reason",
+                  "label": "Reason"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "optional expression",
+      "valid": true,
+      "content": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "field",
+                "attrs": {
+                  "id": "name",
+                  "label": "Name",
+                  "expression": "applicant.name",
+                  "optional": true
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "explicit date formatting",
+      "valid": true,
+      "content": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "field",
+                "attrs": {
+                  "id": "name",
+                  "label": "Name",
+                  "expression": "applicant.name",
+                  "format": {
+                    "type": "date",
+                    "pattern": "d MMMM"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "number formatting",
+      "valid": true,
+      "content": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "field",
+                "attrs": {
+                  "id": "name",
+                  "label": "Name",
+                  "expression": "applicant.name",
+                  "format": {
+                    "type": "number",
+                    "pattern": "#,##0.00"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "old path is refused",
+      "valid": false,
+      "content": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "field",
+                "attrs": {
+                  "id": "name",
+                  "label": "Name",
+                  "path": "applicant.name"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "missing label",
+      "valid": false,
+      "content": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "field",
+                "attrs": {
+                  "id": "name",
+                  "expression": "name"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "blank label",
+      "valid": false,
+      "content": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "field",
+                "attrs": {
+                  "id": "name",
+                  "label": " ",
+                  "expression": "applicant.name"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "old format string is refused",
+      "valid": false,
+      "content": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "field",
+                "attrs": {
+                  "id": "name",
+                  "label": "Name",
+                  "expression": "applicant.name",
+                  "format": "uppercase"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "blank has no format",
+      "valid": false,
+      "content": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "field",
+                "attrs": {
+                  "id": "reason",
+                  "label": "Reason",
+                  "format": {
+                    "type": "date"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "casing has no pattern",
+      "valid": false,
+      "content": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "field",
+                "attrs": {
+                  "id": "name",
+                  "label": "Name",
+                  "expression": "applicant.name",
+                  "format": {
+                    "type": "uppercase",
+                    "pattern": "x"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "blank has no optionality",
+      "valid": false,
+      "content": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "field",
+                "attrs": {
+                  "id": "reason",
+                  "label": "Reason",
+                  "optional": true
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

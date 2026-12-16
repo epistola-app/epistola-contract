@@ -396,3 +396,5 @@ export function catalogContainerRepository(prefix: string, catalog: CatalogConta
   if (name.length > MAX_CATALOG_CONTAINER_REPOSITORY_LENGTH) throw new Error(`repository name '${name}' is longer than ${MAX_CATALOG_CONTAINER_REPOSITORY_LENGTH} characters`)
   return name
 }
+
+export type { TextContent } from '../generated/text-content.js'

@@ -27,3 +27,8 @@ for (const c of cases) {
   for (const p of c.probes ?? []) assert.equal(catalog.textOfferTakes(c.offer, p.catalog, p.key, p.tags), p.takes, c.name);
 }
 console.log(`text offer cases: ${cases.length} passed (schema and npm)`);
+
+for (const c of (await read('../fixtures/v1/text-offers.json')).comparisons) assert.equal(catalog.textOfferCovers(c.after, c.before), c.covers, c.name);
+const contentSchema = await read('../schemas/text-content-v1.json');
+const validateContent = new Ajv2020({ allErrors: true, strict: true, strictTuples: false }).compile(contentSchema);
+for (const c of (await read('../fixtures/v1/text-placeholders.json')).cases) assert.equal(validateContent(c.content), c.valid, c.name);

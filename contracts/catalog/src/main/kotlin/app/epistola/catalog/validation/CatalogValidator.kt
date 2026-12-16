@@ -55,7 +55,6 @@ import app.epistola.catalog.protocol.ThemeResource
 import app.epistola.catalog.schema.DataContracts
 import app.epistola.catalog.schema.DataTypeCatalog
 import app.epistola.catalog.schema.DataTypeDependency
-import app.epistola.catalog.schema.DataTypeLookup
 import app.epistola.catalog.schema.DataTypeScope
 import app.epistola.catalog.schema.SchemaFinding
 import app.epistola.catalog.schema.SchemaFindingCodes
@@ -698,45 +697,26 @@ object ResourceValidator {
         if (resource.alternatives.isEmpty() || resource.alternatives.size > TextResource.MAX_ALTERNATIVES) {
             findings.error(CatalogValidationCodes.TEXT_CONTENT_INVALID, "$path.alternatives", "a text has 1 to ${TextResource.MAX_ALTERNATIVES} alternatives")
         }
-        val fields = when (val found = textDataTypeFields(resource, context, path, findings)) {
-            TextDataTypeFields.Unknown -> return
-            TextDataTypeFields.None -> null
-            is TextDataTypeFields.Of -> found.fields
-        }
+        validateTextDataType(resource, context, path, findings)
         resource.alternatives.forEachIndexed { index, alternative ->
-            TextFields.placeholderProblems(alternative.content, fields).forEach { problem ->
+            TextFields.placeholderProblems(alternative.content, resource.dataType != null).forEach { problem ->
                 findings.error(CatalogValidationCodes.TEXT_PLACEHOLDER_INVALID, "$path.alternatives[$index].content", problem)
             }
         }
     }
 
-    /** What a text's data type lets its placeholders name. */
-    private sealed interface TextDataTypeFields {
-        /** The text has no data type. */
-        data object None : TextDataTypeFields
-
-        /** Its data type cannot be followed: reported, or in a catalog not at hand and so not checked. */
-        data object Unknown : TextDataTypeFields
-
-        /** The single values of its data type, outside any list. */
-        data class Of(val fields: List<TextFields.SimpleField>) : TextDataTypeFields
-    }
-
-    private fun textDataTypeFields(
+    private fun validateTextDataType(
         resource: TextResource,
         context: ResourceValidationContext,
         path: String,
         findings: MutableList<CatalogValidationFinding>,
-    ): TextDataTypeFields {
-        val dataType = resource.dataType ?: return TextDataTypeFields.None
+    ) {
+        val dataType = resource.dataType ?: return
         val reference = dataType.reference as? SchemaReference.DataType ?: run {
             findings.error(CatalogValidationCodes.TEXT_DATA_TYPE_INVALID, "$path.dataType", "'${dataType.ref}' is not a data type reference epistola:dataType/[{alias}/]{key}")
-            return TextDataTypeFields.Unknown
+            return
         }
         validateReference(CatalogResourceReference("dataType", reference.key, reference.alias), context, "$path.dataType", findings)
-        val scope = context.dataTypeScope()
-        if (scope.find(reference.alias, reference.key) !is DataTypeLookup.Found) return TextDataTypeFields.Unknown
-        return TextDataTypeFields.Of(TextFields.simpleFields(DataContracts.fieldView(mapOf("\$ref" to dataType.ref), scope), throughLists = false))
     }
 
     /**

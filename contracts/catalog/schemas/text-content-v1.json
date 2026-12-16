@@ -1,10 +1,13 @@
 {
     "$id": "https://epistola.app/schemas/text-content-v1.json",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "title": "Epistola Standard Text Content v1",
-    "description": "The wording of a standard text in one language: rich text with placeholders. Allowed nodes: doc, paragraph, hard_break, bullet_list, ordered_list, list_item, text and field. A field is an inline atom, a placeholder with an id that is unique in the document: a value of the text's data type by its path, an expression over that data type, or a blank that a person replaces with words. Allowed marks: strong, em, underline, strikethrough, subscript, superscript, link, textStyle. This is not a schema for data: a data contract cannot refer to it, and a document's data never holds a path or an expression.",
+    "title": "TextContent",
+    "description": "Authored standard text: rich text with expression placeholders and labelled blanks. Each placeholder has a unique id and a label. A computed placeholder evaluates one JSONata expression against its data-type subject, with explicit optionality and formatting. No direct path representation is accepted. Letter data names these placeholders by id only.",
     "type": "object",
-    "required": ["type", "content"],
+    "required": [
+        "type",
+        "content"
+    ],
     "properties": {
         "type": {
             "const": "doc"
@@ -33,7 +36,9 @@
         },
         "paragraph": {
             "type": "object",
-            "required": ["type"],
+            "required": [
+                "type"
+            ],
             "properties": {
                 "type": {
                     "const": "paragraph"
@@ -53,16 +58,27 @@
         },
         "bulletList": {
             "type": "object",
-            "required": ["type", "content"],
+            "required": [
+                "type",
+                "content"
+            ],
             "properties": {
                 "type": {
-                    "enum": ["bullet_list", "bulletList"]
+                    "enum": [
+                        "bullet_list",
+                        "bulletList"
+                    ]
                 },
                 "attrs": {
                     "type": "object",
                     "properties": {
                         "listStyle": {
-                            "enum": ["disc", "circle", "square", "dash"]
+                            "enum": [
+                                "disc",
+                                "circle",
+                                "square",
+                                "dash"
+                            ]
                         }
                     },
                     "additionalProperties": false
@@ -78,10 +94,16 @@
         },
         "orderedList": {
             "type": "object",
-            "required": ["type", "content"],
+            "required": [
+                "type",
+                "content"
+            ],
             "properties": {
                 "type": {
-                    "enum": ["ordered_list", "orderedList"]
+                    "enum": [
+                        "ordered_list",
+                        "orderedList"
+                    ]
                 },
                 "attrs": {
                     "type": "object",
@@ -113,10 +135,16 @@
         },
         "listItem": {
             "type": "object",
-            "required": ["type", "content"],
+            "required": [
+                "type",
+                "content"
+            ],
             "properties": {
                 "type": {
-                    "enum": ["list_item", "listItem"]
+                    "enum": [
+                        "list_item",
+                        "listItem"
+                    ]
                 },
                 "content": {
                     "type": "array",
@@ -148,7 +176,10 @@
         },
         "textNode": {
             "type": "object",
-            "required": ["type", "text"],
+            "required": [
+                "type",
+                "text"
+            ],
             "properties": {
                 "type": {
                     "const": "text"
@@ -166,16 +197,22 @@
             "additionalProperties": false
         },
         "field": {
-            "description": "A placeholder. With a path: a value of the text's data type. With an expression: what the expression gives, read against the data type. With neither: a blank, which the person who writes a letter replaces with words.",
+            "description": "An expression placeholder, or a labelled blank with no expression.",
             "type": "object",
-            "required": ["type", "attrs"],
+            "required": [
+                "type",
+                "attrs"
+            ],
             "properties": {
                 "type": {
                     "const": "field"
                 },
                 "attrs": {
                     "type": "object",
-                    "required": ["id"],
+                    "required": [
+                        "id",
+                        "label"
+                    ],
                     "properties": {
                         "id": {
                             "description": "What a letter's data names the placeholder by. Unique in the document.",
@@ -183,68 +220,59 @@
                             "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
                             "maxLength": 50
                         },
-                        "path": {
-                            "description": "The value's place in the text's data type: names separated by dots (applicant.name). It ends at a single value, outside any list.",
-                            "type": "string",
-                            "maxLength": 200,
-                            "pattern": "^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)*$"
-                        },
                         "format": {
-                            "description": "How a value with a path is written, in place of what its type says. For a date the tokens of $formatDate (d MMMM writes 2 October); for a number the picture of $formatLocaleNumber (#,##0.00); for text one of uppercase, lowercase, capitalized. A yes/no value has no format.",
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 50
+                            "$ref": "#/$defs/PlaceholderFormat"
                         },
                         "expression": {
-                            "description": "An expression in the language of a template's expressions, read against the field of the text's data type. Its result is printed as text.",
+                            "description": "JSONata evaluated on the server against the matched data-type subject; its result is printed as text.",
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 2000
                         },
                         "optional": {
-                            "description": "For an expression: whether its result may be empty. An expression without it must give a value, or the letter is refused. A value with a path takes this from the data type.",
+                            "description": "Whether an empty expression result is allowed. Omitted or false means a value is required; independent of the data contract required list.",
                             "type": "boolean"
                         },
                         "label": {
-                            "description": "What the placeholder is called where it has no value. Required for an expression and for a blank; a value with a path is called by the data type's title.",
-                            "type": ["string", "null"],
-                            "maxLength": 200
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200,
+                            "pattern": "\\S"
                         }
-                    },
-                    "not": {
-                        "required": ["path", "expression"]
                     },
                     "allOf": [
                         {
                             "if": {
-                                "not": {
-                                    "required": ["path"]
-                                }
-                            },
-                            "then": {
-                                "required": ["label"],
-                                "properties": {
-                                    "label": {
-                                        "type": "string",
-                                        "minLength": 1
+                                "anyOf": [
+                                    {
+                                        "required": [
+                                            "format"
+                                        ],
+                                        "properties": {
+                                            "format": {}
+                                        }
+                                    },
+                                    {
+                                        "required": [
+                                            "optional"
+                                        ],
+                                        "properties": {
+                                            "optional": {}
+                                        }
                                     }
+                                ],
+                                "properties": {
+                                    "format": {},
+                                    "optional": {}
                                 }
-                            }
-                        },
-                        {
-                            "if": {
-                                "required": ["format"]
                             },
                             "then": {
-                                "required": ["path"]
-                            }
-                        },
-                        {
-                            "if": {
-                                "required": ["optional"]
-                            },
-                            "then": {
-                                "required": ["expression"]
+                                "required": [
+                                    "expression"
+                                ],
+                                "properties": {
+                                    "expression": {}
+                                }
                             }
                         }
                     ],
@@ -261,10 +289,15 @@
         },
         "hardBreak": {
             "type": "object",
-            "required": ["type"],
+            "required": [
+                "type"
+            ],
             "properties": {
                 "type": {
-                    "enum": ["hard_break", "hardBreak"]
+                    "enum": [
+                        "hard_break",
+                        "hardBreak"
+                    ]
                 }
             },
             "additionalProperties": false
@@ -299,27 +332,39 @@
         },
         "markStrong": {
             "type": "object",
-            "required": ["type"],
+            "required": [
+                "type"
+            ],
             "properties": {
                 "type": {
-                    "enum": ["strong", "bold"]
+                    "enum": [
+                        "strong",
+                        "bold"
+                    ]
                 }
             },
             "additionalProperties": false
         },
         "markEm": {
             "type": "object",
-            "required": ["type"],
+            "required": [
+                "type"
+            ],
             "properties": {
                 "type": {
-                    "enum": ["em", "italic"]
+                    "enum": [
+                        "em",
+                        "italic"
+                    ]
                 }
             },
             "additionalProperties": false
         },
         "markUnderline": {
             "type": "object",
-            "required": ["type"],
+            "required": [
+                "type"
+            ],
             "properties": {
                 "type": {
                     "const": "underline"
@@ -329,17 +374,24 @@
         },
         "markStrikethrough": {
             "type": "object",
-            "required": ["type"],
+            "required": [
+                "type"
+            ],
             "properties": {
                 "type": {
-                    "enum": ["strike", "strikethrough"]
+                    "enum": [
+                        "strike",
+                        "strikethrough"
+                    ]
                 }
             },
             "additionalProperties": false
         },
         "markSubscript": {
             "type": "object",
-            "required": ["type"],
+            "required": [
+                "type"
+            ],
             "properties": {
                 "type": {
                     "const": "subscript"
@@ -349,7 +401,9 @@
         },
         "markSuperscript": {
             "type": "object",
-            "required": ["type"],
+            "required": [
+                "type"
+            ],
             "properties": {
                 "type": {
                     "const": "superscript"
@@ -359,14 +413,19 @@
         },
         "markLink": {
             "type": "object",
-            "required": ["type", "attrs"],
+            "required": [
+                "type",
+                "attrs"
+            ],
             "properties": {
                 "type": {
                     "const": "link"
                 },
                 "attrs": {
                     "type": "object",
-                    "required": ["href"],
+                    "required": [
+                        "href"
+                    ],
                     "properties": {
                         "href": {
                             "type": "string",
@@ -379,7 +438,10 @@
                             "type": "string"
                         },
                         "title": {
-                            "type": ["string", "null"]
+                            "type": [
+                                "string",
+                                "null"
+                            ]
                         }
                     },
                     "additionalProperties": false
@@ -389,7 +451,9 @@
         },
         "markTextStyle": {
             "type": "object",
-            "required": ["type"],
+            "required": [
+                "type"
+            ],
             "properties": {
                 "type": {
                     "const": "textStyle"
@@ -405,6 +469,54 @@
                     "additionalProperties": false
                 }
             },
+            "additionalProperties": false
+        },
+        "PlaceholderFormat": {
+            "type": "object",
+            "required": [
+                "type"
+            ],
+            "properties": {
+                "type": {
+                    "enum": [
+                        "date",
+                        "date-time",
+                        "number",
+                        "boolean",
+                        "uppercase",
+                        "lowercase",
+                        "capitalized"
+                    ]
+                },
+                "pattern": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 50
+                }
+            },
+            "allOf": [
+                {
+                    "if": {
+                        "required": [
+                            "pattern"
+                        ],
+                        "properties": {
+                            "pattern": {}
+                        }
+                    },
+                    "then": {
+                        "properties": {
+                            "type": {
+                                "enum": [
+                                    "date",
+                                    "date-time",
+                                    "number"
+                                ]
+                            }
+                        }
+                    }
+                }
+            ],
             "additionalProperties": false
         }
     }

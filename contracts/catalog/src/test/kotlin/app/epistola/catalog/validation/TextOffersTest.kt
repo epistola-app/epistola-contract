@@ -102,4 +102,20 @@ class TextOffersTest {
         assertEquals(listOf(CatalogValidationCodes.RESOURCE_REFERENCE_MISSING), report(ResourceResolution.PRESENT, declared = false).map { it.code })
         assertTrue(visited.isEmpty(), "an unrelated catalog is never queried")
     }
+
+    @Test
+    fun `policy inclusion and expression shapes match shared npm fixtures`() {
+        fun offer(node: tools.jackson.databind.JsonNode): TextFields.Offer {
+            val raw = mapper.convertValue(node, Any::class.java)
+            return TextFields.at(mapOf("\$ref" to TextFields.FIELD_SCHEMA, TextFields.TEXTS to raw), "")!!.offer!!
+        }
+        read("fixtures/v1/text-offers.json")["comparisons"].forEach { case ->
+            assertEquals(case["covers"].asBoolean(), offer(case["after"]).covers(offer(case["before"])), case["name"].asString())
+        }
+        @Suppress("UNCHECKED_CAST")
+        val schema = mapper.convertValue(read("schemas/text-content-v1.json"), Map::class.java) as Map<String, Any?>
+        read("fixtures/v1/text-placeholders.json")["cases"].forEach { case ->
+            assertEquals(case["valid"].asBoolean(), PortableJsonSchema.validate(mapper.convertValue(case["content"], Any::class.java), schema).isEmpty(), case["name"].asString())
+        }
+    }
 }

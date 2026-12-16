@@ -32,10 +32,11 @@ libraries.
   `field` node are for a screen to show. A value of this schema never holds a path or an expression.
   Every v1 value is a v2 value; v1 is unchanged.
 - **Schema `text-content-v1`**: the wording of a standard text. Rich text whose `field` node is a
-  placeholder with an `id`: a value of the text's data type by its `path` (with an optional `format`:
-  a date pattern, a number picture, or `uppercase`, `lowercase`, `capitalized` for text), an
-  `expression` over that data type (with a `label`, and `optional` when its result may be empty), or
-  a blank with only a `label`. It is not a schema for data: a data contract cannot refer to it.
+  placeholder with an `id` and `label`: an `expression` over the text's data type, with explicit
+  `optional` and formatting settings, or a labelled blank. Formatting is an object with a `type`
+  (date, date-time, number, boolean, uppercase, lowercase or capitalized) and an optional date/number
+  `pattern`. The former direct `path` representation is refused. Labels and optionality no longer
+  change implicitly with the data type. It is not a schema for data: a data contract cannot refer to it.
 - **Standard texts** (wire v9, additive). A `text` resource is written against a data type
   (`dataType: { "$ref": "epistola:dataType/…" }`, optional for a text of words and blanks only). It
   holds its wording per language in `alternatives`, each a `language` (BCP 47) and `content` (a

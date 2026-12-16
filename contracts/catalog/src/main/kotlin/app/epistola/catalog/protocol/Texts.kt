@@ -6,6 +6,7 @@ package app.epistola.catalog.protocol
 
 import app.epistola.catalog.schema.SchemaReference
 import app.epistola.catalog.schema.SchemaReferences
+import com.dashjoin.jsonata.Jsonata.jsonata
 import com.fasterxml.jackson.annotation.JsonIgnore
 import com.fasterxml.jackson.annotation.JsonInclude
 import com.fasterxml.jackson.annotation.JsonProperty
@@ -14,8 +15,7 @@ import com.fasterxml.jackson.annotation.JsonProperty
  * A standard text (wire v9, suite ADR 0059): wording that a template offers for one of its rich-text
  * fields. A letter's data names it by its key, and the consumer fills it in from that data.
  *
- * A text is written against a data type ([dataType]): a placeholder is a value of that type by its
- * path, an expression over it, or a blank ([TextFields]). A template offers it for a field when its
+ * A text is written against a data type ([dataType]): a placeholder is an expression over that type, or a blank ([TextFields]). A template offers it for a field when its
  * data contract has a field of that data type. A text without values and expressions needs no data
  * type and fits every field.
  *
@@ -72,9 +72,8 @@ data class TextAlternative(
  * placeholders of a text's own content (`text-content-v1`), the offer a data contract field makes
  * (`x-epistola-texts`), and what the value of such a field holds (`richtext-block-v2`).
  *
- * **In a text's content** a placeholder is a `field` node with an `id`. With a `path` it is a value
- * of the text's data type, optionally with a `format`; with an `expression` it is what that gives,
- * read against the data type; with neither it is a blank, which a person replaces with words.
+ * **In authored content** every `field` has an id and label. An expression reads the data-type
+ * subject with explicit optionality and formatting; without an expression it is a blank.
  *
  * **A field's offer** is a union of sources, each naming a catalog (omitted for its own),
  * explicit text keys and/or tags. Keys and tags are additive within that source; a source with
@@ -107,15 +106,10 @@ object TextFields {
     /** The node of a placeholder in a text's content, and of a mark for one in a letter's data. */
     const val FIELD: String = "field"
 
-    /** A value's path into a text's data type: names separated by dots, outside any list. */
-    val PATH_PATTERN: Regex = Regex("^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)*$")
-
     /** A placeholder's id. */
     val ID_PATTERN: Regex = Regex("^[a-z0-9]+(-[a-z0-9]+)*$")
     const val ID_MAX_LENGTH: Int = 50
 
-    /** The formats of a value that is text and not a date. */
-    val TEXT_FORMATS: List<String> = listOf("uppercase", "lowercase", "capitalized")
     const val MAX_TAGS: Int = 50
     const val MAX_SOURCES: Int = 20
     const val MAX_TEXTS: Int = 500
@@ -134,6 +128,17 @@ object TextFields {
         fun takes(catalog: String?, key: String, tags: List<String>): Boolean = sources.any { (it.catalog == "*" || it.catalog == catalog) && it.takes(key, tags) }
 
         fun includes(catalog: String?): Boolean = sources.any { it.catalog == "*" || it.catalog == catalog }
+
+        /** Whether this policy accepts every identity the previous policy selected, without catalog reads. */
+        fun covers(previous: Offer): Boolean = previous.sources.all { old ->
+            val covering = sources.filter { it.catalog == "*" || it.catalog == old.catalog }
+            val unrestricted = covering.any { it.texts.isEmpty() && it.tags.isEmpty() }
+            if (old.texts.isEmpty() && old.tags.isEmpty()) {
+                unrestricted
+            } else {
+                unrestricted || (old.texts.all { key -> covering.any { key in it.texts } } && old.tags.all { tag -> covering.any { tag in it.tags } })
+            }
+        }
     }
 
     /**
@@ -154,24 +159,21 @@ object TextFields {
     }
 
     /** What a placeholder of a text is. */
-    enum class PlaceholderKind { VALUE, EXPRESSION, BLANK }
+    enum class PlaceholderKind { EXPRESSION, BLANK }
 
     /**
-     * One placeholder of a text's content: its [id], and a [path] into the data type (with an
-     * optional [format]), an [expression] (which says whether its result is [optional]), or neither,
-     * for a blank. [label] is what an expression and a blank are called.
+     * An expression or a labelled blank. Formatting and optionality are explicit author settings;
+     * the data type only supplies the expression's subject. Letter data refers to [id] alone.
      */
     data class Placeholder(
         val id: String?,
-        val path: String?,
         val expression: String?,
         val label: String?,
-        val format: String?,
+        val format: Map<String, Any?>?,
         val optional: Boolean,
     ) {
         val kind: PlaceholderKind
             get() = when {
-                path != null -> PlaceholderKind.VALUE
                 expression != null -> PlaceholderKind.EXPRESSION
                 else -> PlaceholderKind.BLANK
             }
@@ -222,40 +224,27 @@ object TextFields {
 
     /**
      * What is wrong with the placeholders of [content], a text's content, that its schema cannot say:
-     * an id used twice, a value that is not a single value of the text's data type ([fields]: its
-     * simple fields outside any list, null for a text without a data type), a format that does not fit
-     * the value's type, and an expression in a text without a data type.
+     * an id used twice and an expression in a text without a data type. The content schema checks
+     * labels, formatting and the absence of the former path representation.
      */
-    fun placeholderProblems(content: Any?, fields: List<SimpleField>?): List<String> {
+    fun placeholderProblems(content: Any?, hasDataType: Boolean): List<String> {
         val problems = mutableListOf<String>()
         val ids = mutableSetOf<String>()
         placeholdersIn(content).forEach { placeholder ->
             val id = placeholder.id ?: return@forEach
             if (!ids.add(id)) problems += "placeholder id '$id' is used twice"
-            when (placeholder.kind) {
-                PlaceholderKind.VALUE -> {
-                    val field = fields?.firstOrNull { it.path == placeholder.path }
-                    when {
-                        fields == null -> problems += "placeholder '$id' names the value '${placeholder.path}', but the text has no data type"
-                        field == null -> problems += "placeholder '$id' names '${placeholder.path}', which is not a single value of the text's data type"
-                        placeholder.format != null -> formatProblem(field, placeholder.format)?.let { problems += "placeholder '$id': $it" }
-                    }
+            if (placeholder.kind == PlaceholderKind.EXPRESSION && !hasDataType) problems += "placeholder '$id' is an expression, but the text has no data type to read"
+            placeholder.expression?.let { expression ->
+                try {
+                    jsonata(expression)
+                } catch (e: Exception) {
+                    problems += "placeholder '$id' has an unreadable expression: ${e.message}"
+                } catch (_: StackOverflowError) {
+                    problems += "placeholder '$id' expression is nested too deeply"
                 }
-                PlaceholderKind.EXPRESSION -> if (fields == null) problems += "placeholder '$id' is an expression, but the text has no data type to read"
-                PlaceholderKind.BLANK -> Unit
             }
         }
         return problems
-    }
-
-    /**
-     * Why [format] does not fit a value of [field], or null when it does: a date takes a pattern and a
-     * number a picture, text takes one of [TEXT_FORMATS], and a yes/no value takes none.
-     */
-    fun formatProblem(field: SimpleField, format: String): String? = when {
-        field.type == "boolean" -> "a yes/no value has no format"
-        field.type == "string" && !field.isDate && format !in TEXT_FORMATS -> "a text value is formatted as one of ${TEXT_FORMATS.joinToString()}"
-        else -> null
     }
 
     /**
@@ -467,10 +456,9 @@ object TextFields {
                     val attrs = node["attrs"] as? Map<*, *>
                     into += Placeholder(
                         id = attrs?.get("id") as? String,
-                        path = attrs?.get("path") as? String,
                         expression = attrs?.get("expression") as? String,
                         label = attrs?.get("label") as? String,
-                        format = attrs?.get("format") as? String,
+                        format = (attrs?.get("format") as? Map<*, *>)?.entries?.associate { it.key.toString() to it.value },
                         optional = attrs?.get("optional") == true,
                     )
                 }

@@ -1871,5 +1871,194 @@
       },
       "valid": false
     }
+  ],
+  "comparisons": [
+    {
+      "name": "removing a key narrows",
+      "before": {
+        "sources": [
+          {
+            "texts": [
+              "text-one",
+              "text-two"
+            ]
+          }
+        ]
+      },
+      "after": {
+        "sources": [
+          {
+            "texts": [
+              "text-one"
+            ]
+          }
+        ]
+      },
+      "covers": false
+    },
+    {
+      "name": "adding a key widens",
+      "before": {
+        "sources": [
+          {
+            "texts": [
+              "text-one"
+            ]
+          }
+        ]
+      },
+      "after": {
+        "sources": [
+          {
+            "texts": [
+              "text-one",
+              "text-two"
+            ]
+          }
+        ]
+      },
+      "covers": true
+    },
+    {
+      "name": "removing a tag narrows",
+      "before": {
+        "sources": [
+          {
+            "tags": [
+              "a",
+              "b"
+            ]
+          }
+        ]
+      },
+      "after": {
+        "sources": [
+          {
+            "tags": [
+              "a"
+            ]
+          }
+        ]
+      },
+      "covers": false
+    },
+    {
+      "name": "wildcard covers a concrete source",
+      "before": {
+        "sources": [
+          {
+            "catalog": "legal",
+            "tags": [
+              "a"
+            ]
+          }
+        ]
+      },
+      "after": {
+        "sources": [
+          {
+            "catalog": "*",
+            "tags": [
+              "a"
+            ]
+          }
+        ]
+      },
+      "covers": true
+    },
+    {
+      "name": "concrete sources do not cover a wildcard",
+      "before": {
+        "sources": [
+          {
+            "catalog": "*",
+            "tags": [
+              "a"
+            ]
+          }
+        ]
+      },
+      "after": {
+        "sources": [
+          {
+            "catalog": "legal",
+            "tags": [
+              "a"
+            ]
+          }
+        ]
+      },
+      "covers": false
+    },
+    {
+      "name": "a tag does not prove a listed key is covered",
+      "before": {
+        "sources": [
+          {
+            "texts": [
+              "text-one"
+            ]
+          }
+        ]
+      },
+      "after": {
+        "sources": [
+          {
+            "tags": [
+              "a"
+            ]
+          }
+        ]
+      },
+      "covers": false
+    },
+    {
+      "name": "separate rules can cover a union",
+      "before": {
+        "sources": [
+          {
+            "tags": [
+              "a"
+            ],
+            "texts": [
+              "text-one"
+            ]
+          }
+        ]
+      },
+      "after": {
+        "sources": [
+          {
+            "tags": [
+              "a"
+            ]
+          },
+          {
+            "texts": [
+              "text-one"
+            ]
+          }
+        ]
+      },
+      "covers": true
+    },
+    {
+      "name": "filtering an unrestricted source narrows",
+      "before": {
+        "sources": [
+          {}
+        ]
+      },
+      "after": {
+        "sources": [
+          {
+            "tags": [
+              "a"
+            ]
+          }
+        ]
+      },
+      "covers": false
+    }
   ]
 }

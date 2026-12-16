@@ -1195,15 +1195,15 @@ class CatalogValidatorTest {
     }
 
     @Test
-    fun `a text's content has placeholders with an id, each a value, an expression or a blank`() {
+    fun `a text's content has placeholders with an id, each an expression or a blank`() {
         fun problems(vararg inline: Map<String, Any?>) = PortableJsonSchema.validate(doc(paragraph(*inline)), mapOf("\$ref" to TextFields.CONTENT_SCHEMA))
 
         assertEquals(
             emptyList(),
             problems(
                 text("Dear "),
-                field(mapOf("id" to "applicant-name", "path" to "applicant.name")),
-                field(mapOf("id" to "decided", "path" to "decisionDate", "format" to "d MMMM")),
+                field(mapOf("id" to "applicant-name", "expression" to "applicant.name", "label" to "Applicant")),
+                field(mapOf("id" to "decided", "expression" to "decisionDate", "label" to "Decision date", "format" to mapOf("type" to "date", "pattern" to "d MMMM"))),
                 field(mapOf("id" to "salutation", "expression" to "applicant.gender = 'f' ? 'Ms' : 'Mr'", "label" to "Salutation", "optional" to true)),
                 field(mapOf("id" to "reason", "label" to "Reason")),
             ),
@@ -1274,7 +1274,7 @@ class CatalogValidatorTest {
         assertEquals(only(CatalogValidationCodes.TEXT_LANGUAGE_DUPLICATE), report(text.copy(alternatives = text.alternatives + TextAlternative("NL", body()))).intersect(textCodes), "one alternative per language")
         assertEquals(only(CatalogValidationCodes.TEXT_DATA_TYPE_INVALID), report(text.copy(dataType = TextDataType("#/\$defs/case"))).intersect(textCodes))
         assertEquals(only(CatalogValidationCodes.RESOURCE_REFERENCE_MISSING), report(text, dataTypes = emptyList()).intersect(textCodes), "its data type is there")
-        assertEquals(only(CatalogValidationCodes.TEXT_PLACEHOLDER_INVALID), report(with(value("applicant", "applicant"))).intersect(textCodes), "a path ends at a single value")
+        assertEquals(emptySet(), report(with(value("documents", "\$join(hearings.date, \", \")"))).intersect(textCodes), "arbitrary expressions are allowed")
         assertEquals(only(CatalogValidationCodes.TEXT_PLACEHOLDER_INVALID), report(with(value("a", "applicant.name"), value("a", "caseReference"))).intersect(textCodes), "an id is used once")
         assertEquals(only(CatalogValidationCodes.TEXT_PLACEHOLDER_INVALID), report(text.copy(dataType = null)).intersect(textCodes), "a value needs a data type")
         assertEquals(
@@ -1283,8 +1283,8 @@ class CatalogValidatorTest {
             "an expression needs a data type",
         )
         assertEquals(emptySet(), report(with(value("on", "decisionDate", "EEEE d MMMM"), value("ref", "caseReference", "uppercase"), value("fee", "fee", "#,##0.00"))).intersect(textCodes), "a pattern, a case, a picture")
-        assertEquals(only(CatalogValidationCodes.TEXT_PLACEHOLDER_INVALID), report(with(value("ref", "caseReference", "d MMMM"))).intersect(textCodes), "text is not formatted as a date")
-        assertEquals(only(CatalogValidationCodes.TEXT_PLACEHOLDER_INVALID), report(with(value("paid", "paid", "uppercase"))).intersect(textCodes), "a yes or no has no format")
+        assertEquals(only(CatalogValidationCodes.TEXT_CONTENT_INVALID), report(with(field(mapOf("id" to "old", "path" to "caseReference", "label" to "Old")))).intersect(textCodes), "paths are refused")
+        assertEquals(only(CatalogValidationCodes.TEXT_CONTENT_INVALID), report(with(field(mapOf("id" to "invalid", "expression" to "paid", "label" to "Paid", "format" to mapOf("type" to "unsupported"))))).intersect(textCodes), "formats are explicit and known")
     }
 
     @Test
@@ -1421,7 +1421,20 @@ class CatalogValidatorTest {
     private fun field(attrs: Map<String, Any?>): Map<String, Any?> = mapOf("type" to "field", "attrs" to attrs)
 
     /** A value of the text's data type, in a text's content. */
-    private fun value(id: String, path: String, format: String? = null): Map<String, Any?> = field(listOfNotNull("id" to id, "path" to path, format?.let { "format" to it }).toMap())
+    private fun value(id: String, path: String, format: String? = null): Map<String, Any?> = field(
+        listOfNotNull(
+            "id" to id,
+            "expression" to path,
+            "label" to path,
+            format?.let {
+                "format" to when (it) {
+                    "uppercase", "lowercase", "capitalized" -> mapOf("type" to it)
+                    "#,##0.00" -> mapOf("type" to "number", "pattern" to it)
+                    else -> mapOf("type" to "date", "pattern" to it)
+                }
+            },
+        ).toMap(),
+    )
 
     /** A blank, in a text's content. */
     private fun blank(id: String, label: String): Map<String, Any?> = field(mapOf("id" to id, "label" to label))
