@@ -353,7 +353,7 @@ never as the latest version: npm publishes it under the `next` dist-tag instead 
 mock-server image gets no `latest` tag, and the docs do not move `latest/`. NuGet and PyPI
 (`2.0.0a1`) treat it as a pre-release by its version. Its Maven artifacts go to GitHub Packages
 (`https://maven.pkg.github.com/epistola-app/epistola-contract`, read with a GitHub token, as for
-feature snapshots), because Maven Central limits how many releases an organization publishes a
+the snapshots of `main` and `feature/*`), because Maven Central limits how many releases an organization publishes a
 month and refuses releases once that limit has been exceeded for a month. Versions published to
 Maven Central, NuGet and PyPI cannot be withdrawn.
 
