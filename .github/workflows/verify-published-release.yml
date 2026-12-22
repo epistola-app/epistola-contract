@@ -11,13 +11,15 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Version to verify, without the leading v (e.g. 2.0.0-beta.1)'
+        description: 'Version to verify, without the leading v (e.g. 2.1.0); not a pre-release'
         required: true
         type: string
 
 jobs:
   verify-catalog:
     name: Catalog on Maven Central and npm
+    # A pre-release goes to neither (release.yml).
+    if: ${{ !contains(inputs.version || github.event.release.tag_name, '-') }}
     runs-on: ubuntu-latest
     # Polling runs for up to five hours; leave room for the checks after it.
     timeout-minutes: 330
@@ -33,9 +35,7 @@ jobs:
       - name: Setup Node and Java
         uses: ./.github/actions/setup-build-tools
 
-      # A pre-release's Maven artifacts go to GitHub Packages, not Maven Central (release.yml).
       - name: Wait for the catalog on Maven Central
-        if: ${{ !contains(env.VERSION, '-') }}
         run: |
           BASE="https://repo1.maven.org/maven2/app/epistola/contract/epistola-catalog/$VERSION"
           # Every 5 minutes for 5 hours.

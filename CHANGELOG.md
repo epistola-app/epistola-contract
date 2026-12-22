@@ -11,13 +11,17 @@ libraries.
 
 ### Changed
 
-- **Pre-releases are no longer published to Maven Central.** The Maven artifacts of a pre-release
-  (`-alpha`, `-beta`, `-rc`) go to GitHub Packages, `https://maven.pkg.github.com/epistola-app/epistola-contract`,
-  which is read with a GitHub token, as feature snapshots are. Maven Central limits how many releases
-  an organization publishes a month, and pre-releases were most of ours. npm, NuGet and PyPI still
-  receive pre-releases as before, and releases still go to Maven Central. A new manual workflow,
-  *Publish a release to GitHub Packages*, publishes a release's Maven artifacts there too, for when
-  Maven Central refuses a release.
+- **Pre-releases are no longer published to the public registries** (Maven Central, npm, NuGet.org,
+  PyPI), which receive releases only; those already there stay. The Maven and .NET packages of a
+  pre-release (`-alpha`, `-beta`, `-rc`) go to GitHub Packages,
+  `https://maven.pkg.github.com/epistola-app/epistola-contract` and
+  `https://nuget.pkg.github.com/epistola-app/index.json`, which are read with a GitHub token, as
+  snapshots are. The npm and Python packages are attached to the GitHub Release and install from
+  their URL without a token; npm's `next` tag no longer moves. A manual workflow, *Publish a release
+  to GitHub Packages*, publishes a release's Maven artifacts there too, for when Maven Central
+  refuses a release, and such a refusal no longer keeps the catalog off npm.
+- The release workflow can also publish every release and pre-release to a Forgejo package registry.
+  It is off until the repository variable `FORGEJO_URL` is set (README, "Publishing to Forgejo").
 - **Snapshots of `main` are no longer published to Maven Central either.** Their Maven artifacts
   (`2.2-SNAPSHOT`) go to GitHub Packages too, unsigned, as feature snapshots do, so Maven Central
   receives releases only. A build that reads them from
