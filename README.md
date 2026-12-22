@@ -348,20 +348,14 @@ branch. A push never releases anything.
 **Pre-releases:** `make release PRERELEASE=alpha.1` publishes `v<info.version>-alpha.1` (for example
 `v2.0.0-alpha.1`) for the current commit, marked as a pre-release, without changing the spec. It
 works from `main`, `release/*` and `feature/*`, and is refused once `v<info.version>` itself is
-released. The public registries (Maven Central, npm, NuGet.org, PyPI) receive releases only, because
-a version published there cannot be withdrawn and Maven Central limits how many releases an
-organization publishes a month. A pre-release goes to GitHub instead:
-
-| Package | Where a pre-release is | How to use it |
-|---------|------------------------|---------------|
-| Maven | GitHub Packages, `https://maven.pkg.github.com/epistola-app/epistola-contract` | Add the repository, with a GitHub token (`read:packages`) |
-| .NET | GitHub Packages, `https://nuget.pkg.github.com/epistola-app/index.json` | Add the source, with a GitHub token (`read:packages`) |
-| Node.js client, catalog (npm) | The GitHub Release's assets | `npm install https://github.com/epistola-app/epistola-contract/releases/download/v2.2.0-rc.3/epistola.app-epistola-client-2.2.0-rc.3.tgz` (`epistola.app-epistola-catalog-…` for the catalog) |
-| Python | The GitHub Release's assets | `pip install https://github.com/epistola-app/epistola-contract/releases/download/v2.2.0-rc.3/epistola_client-2.2.0rc3-py3-none-any.whl` |
-
-The npm and Python packages are release assets because GitHub Packages has no Python registry and
-only takes npm packages scoped to `@epistola-app`. They need no token. The mock-server image of a
-pre-release gets no `latest` tag, and the docs do not move `latest/`.
+released. A pre-release is published where a release is, apart from Maven Central (below), but
+never as the latest version: npm publishes it under the `next` dist-tag instead of `latest`, the
+mock-server image gets no `latest` tag, and the docs do not move `latest/`. NuGet and PyPI
+(`2.0.0a1`) treat it as a pre-release by its version. Its Maven artifacts go to GitHub Packages
+(`https://maven.pkg.github.com/epistola-app/epistola-contract`, read with a GitHub token, as for
+the snapshots of `main` and `feature/*`), because Maven Central limits how many releases an organization publishes a
+month and refuses releases once that limit has been exceeded for a month. Versions published to
+Maven Central, NuGet and PyPI cannot be withdrawn.
 
 The workflow will:
 1. **Validate** - The tag's `major.minor` matches the spec, the commit is on an allowed branch, and
@@ -370,12 +364,12 @@ The workflow will:
 3. **Build and test** - Run the full build with that version
 4. **Preflight artifacts** - Generate Kotlin API documentation and build, pack,
    and inspect the exact npm tarball before publishing anything
-5. **Publish** - Sign and publish to Maven Central, npm, NuGet, and PyPI (a pre-release: see
-   above), and to Forgejo when it is configured; publication errors fail the workflow
+5. **Publish** - Sign and publish to Maven Central, npm, NuGet, and PyPI, and to
+   Forgejo when it is configured; publication errors fail the workflow
 6. **Verify** - Resolve the catalog from Maven Central and npm using clean
    consumers and inspect the published registries and API documentation
 7. **Finalize** - Attach the bundled `openapi.yaml` (single-file spec with all refs resolved) and
-   the .NET SBOM to the GitHub release, and a pre-release's npm and Python packages
+   the .NET SBOM to the GitHub release
 
 ### Branch Strategy
 

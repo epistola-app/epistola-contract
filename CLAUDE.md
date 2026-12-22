@@ -457,10 +457,9 @@ This project uses a **trunk-based** development model with releases from `main`:
 - **Release branches** (`release/X.Y`) can be created for hotfixing older versions; they release the
   same way as `main`, with `make release` on the branch.
 - **Pre-releases** (`make release PRERELEASE=alpha.1` → `v<info.version>-alpha.1`) may also come from
-  a `feature/*` branch. The GitHub Release is marked pre-release (the workflow refuses a mismatch), and
-  neither the mock-server image nor the docs move `latest`. **No public registry receives it**: its
-  Maven and .NET packages go to GitHub Packages, and its npm and Python packages are attached to the
-  GitHub Release (GitHub Packages cannot hold them). For Maven Central this matters most: Central counts every release
+  a `feature/*` branch. The GitHub Release is marked pre-release (the workflow refuses a mismatch), npm
+  publishes under the `next` dist-tag, and neither the mock-server image nor the docs move `latest`.
+  Its Maven artifacts go to **GitHub Packages, never Maven Central**: Central counts every release
   against the organization's monthly limit (the `epistola` org: about 7) and refuses releases once
   it has been over it for a month, which is what blocked 2.1.2. Keep it that way. When Central
   refuses a release, `publish-github-packages.yml` (manual, `tag` input, run from main) publishes
