@@ -451,6 +451,7 @@ This project uses a **trunk-based** development model with releases from `main`:
 
 - **`main`** is the only long-lived branch. All development happens here.
 - **Snapshots** are published on every push to `main`; feature snapshots on every push to `feature/*`.
+  The Maven artifacts of both go to **GitHub Packages**; Maven Central receives releases only.
 - **Releases** are only ever started by hand, by publishing a GitHub Release (`make release`). No push
   releases anything, on any branch.
 - **Release branches** (`release/X.Y`) can be created for hotfixing older versions; they release the

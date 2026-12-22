@@ -166,11 +166,15 @@ jobs:
         working-directory: ${{ matrix.module }}
         run: ./gradlew build -Pversion=${{ needs.spec-validation.outputs.snapshot_version }}
 
-  # Only publish after all builds succeed
+  # Only publish after all builds succeed. Snapshots go to GitHub Packages, as feature snapshots and
+  # pre-releases do: Maven Central is for releases only.
   publish:
     name: Publish ${{ matrix.artifact_id }} Snapshot
     needs: [spec-validation, detect-changes, build]
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
     strategy:
       matrix:
         include:
@@ -218,16 +222,12 @@ jobs:
         if: steps.should_run.outputs.enabled == 'true'
         uses: ./.github/actions/setup-build-tools
 
-      - name: Publish snapshot to Maven Central
+      - name: Publish snapshot to GitHub Packages
         if: steps.should_run.outputs.enabled == 'true'
         working-directory: ${{ matrix.module }}
         env:
-          ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.OSSRH_USERNAME }}
-          ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.OSSRH_PASSWORD }}
-          ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.GPG_PRIVATE_KEY }}
-          ORG_GRADLE_PROJECT_signingInMemoryKeyId: ${{ secrets.GPG_KEY_ID }}
-          ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.GPG_PASSPHRASE }}
-        run: ./gradlew publishToMavenCentral -Pversion=${{ needs.spec-validation.outputs.snapshot_version }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: ./gradlew publishAllPublicationsToGitHubPackagesRepository -Pversion=${{ needs.spec-validation.outputs.snapshot_version }}
 
   # Build the .NET client before publishing its snapshot
   build-dotnet:

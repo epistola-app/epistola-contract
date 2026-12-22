@@ -18,6 +18,11 @@ libraries.
   receive pre-releases as before, and releases still go to Maven Central. A new manual workflow,
   *Publish a release to GitHub Packages*, publishes a release's Maven artifacts there too, for when
   Maven Central refuses a release.
+- **Snapshots of `main` are no longer published to Maven Central either.** Their Maven artifacts
+  (`2.2-SNAPSHOT`) go to GitHub Packages too, unsigned, as feature snapshots do, so Maven Central
+  receives releases only. A build that reads them from
+  `https://central.sonatype.com/repository/maven-snapshots/` must switch to the GitHub Packages
+  repository above.
 
 ### Added
 
