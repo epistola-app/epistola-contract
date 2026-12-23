@@ -550,7 +550,8 @@ It is excluded from `./gradlew build` and from CI because it pulls a WildFly ima
 
 | | Artifact | HTTP | JSON |
 | --- | --- | --- | --- |
-| Kotlin / Spring Boot 3 | `app.epistola.contract:client-spring3-restclient` | Spring `RestClient` | Jackson |
+| Kotlin / Spring Boot 3 (deprecated) | `app.epistola.contract:client-spring3-restclient` | Spring `RestClient` | Jackson 2 |
+| Kotlin / Spring Boot 4 | `app.epistola.contract:client-spring4-restclient` | Spring `RestClient` | Jackson 3 |
 | **Jakarta EE** | **`app.epistola.contract:client-jakarta`** | **MicroProfile Rest Client** | **JSON-B** |
 | .NET 8 | `Epistola.Contract.Client` | `HttpClient` | Newtonsoft.Json |
 | Python | `epistola-client` | `urllib3` | Pydantic |

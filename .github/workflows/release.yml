@@ -107,6 +107,8 @@ jobs:
             needs_spec: false
           - module: contracts/api/clients/kotlin-spring-restclient
             needs_spec: true
+          - module: contracts/api/clients/kotlin-spring4-restclient
+            needs_spec: true
           - module: contracts/api/clients/jakarta
             needs_spec: true
           - module: contracts/api/server-stubs/kotlin-springboot4
@@ -305,6 +307,9 @@ jobs:
         include:
           - module: contracts/api/clients/kotlin-spring-restclient
             artifact_id: client-spring3-restclient
+            needs_spec: true
+          - module: contracts/api/clients/kotlin-spring4-restclient
+            artifact_id: client-spring4-restclient
             needs_spec: true
           - module: contracts/api/clients/jakarta
             artifact_id: client-jakarta

@@ -53,6 +53,7 @@ build-protocol:
 build-client: bundle
 	@echo "==> Building Kotlin client..."
 	cd $(API_DIR)/clients/kotlin-spring-restclient && ./gradlew build
+	cd $(API_DIR)/clients/kotlin-spring4-restclient && ./gradlew build
 
 # Build Jakarta EE client (generates from the bundled spec, then builds and tests)
 build-jakarta: bundle
@@ -127,6 +128,7 @@ clean:
 	@echo "==> Cleaning..."
 	cd $(API_DIR)/protocol-java && ./gradlew clean
 	cd $(API_DIR)/clients/kotlin-spring-restclient && ./gradlew clean
+	cd $(API_DIR)/clients/kotlin-spring4-restclient && ./gradlew clean
 	cd $(API_DIR)/clients/jakarta && ./gradlew clean
 	cd $(API_DIR)/server-stubs/kotlin-springboot4 && ./gradlew clean
 	cd contracts/catalog && ./gradlew clean
@@ -145,6 +147,7 @@ publish-local: VERSION ?= $(shell $(API_DIR)/scripts/spec-version.sh)
 publish-local: build
 	@echo "==> Publishing $(VERSION) to local Maven repository..."
 	cd $(API_DIR)/clients/kotlin-spring-restclient && ./gradlew publishToMavenLocal -Pversion=$(VERSION)
+	cd $(API_DIR)/clients/kotlin-spring4-restclient && ./gradlew publishToMavenLocal -Pversion=$(VERSION)
 	cd $(API_DIR)/clients/jakarta && ./gradlew publishToMavenLocal -Pversion=$(VERSION)
 	cd $(API_DIR)/server-stubs/kotlin-springboot4 && ./gradlew publishToMavenLocal -Pversion=$(VERSION)
 	cd contracts/catalog && ./gradlew publishToMavenLocal -Pversion=$(VERSION)

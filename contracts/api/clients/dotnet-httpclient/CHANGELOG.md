@@ -9,6 +9,11 @@ records contract changes; this file records changes to the hand-written library 
 
 ## [Unreleased]
 
+### Changed
+
+- Raised package minimums within their majors: System.IdentityModel.Tokens.Jwt 8.25.0, Polly 8.9.1
+  and JsonSubTypes 2.2.0. None of them needs more of Newtonsoft.Json than 13.0.4, which stays.
+
 ## [2.1.1] - 2026-11-20
 
 ## [2.1.0] - 2026-11-19

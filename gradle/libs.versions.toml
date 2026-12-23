@@ -3,9 +3,10 @@
 # Each settings.gradle.kts imports this file explicitly; there are no
 # module-local catalogs. Renovate tracks this single file.
 #
-# The client deliberately targets Spring Boot 3 / Jackson 2 (artifact
-# `client-spring3-restclient`), the server Spring Boot 4 / Jackson 3 —
-# hence the spring-boot3/spring-boot4 and jackson2/jackson3 aliases.
+# The client comes in two builds from one spec: `client-spring3-restclient`
+# for Spring Boot 3 / Jackson 2 and `client-spring4-restclient` for Spring
+# Boot 4 / Jackson 3. The server targets Spring Boot 4 / Jackson 3 — hence the
+# spring-boot3/spring-boot4 and jackson2/jackson3 aliases.
 #
 # The Jakarta client (artifact `client-jakarta`) pins the *Jakarta EE 10* /
 # *MicroProfile 6* API levels on purpose. They are the widest common
@@ -27,12 +28,17 @@ java-toolchain = "21"
 spring-boot3 = "3.5.16"
 # The Spring Framework line Spring Boot 3.5.x ships.
 spring6 = "6.2.19"
-jackson2 = "2.21.8"
+jackson2 = "2.21.10"
 json-schema-validator = "1.5.9"
-mockk = "1.14.11"
-nimbus-jose-jwt = "10.10"
+mockk = "1.14.13"
+nimbus-jose-jwt = "10.11.1"
+# client-spring4-restclient (Spring Boot 4 / Jackson 3): the Spring Framework and Jackson lines
+# Spring Boot 4.1.x ships, not jackson3 below. A library compiled against a newer Jackson than its
+# host runs calls methods that host does not have.
+spring7 = "7.0.11"
+jackson3-client = "3.1.8"
 # server (Spring Boot 4 / Jackson 3)
-spring-boot4 = "4.1.2"
+spring-boot4 = "4.1.4"
 jackson3 = "3.2.4"
 jakarta-validation = "3.1.1"
 # jakarta client (Jakarta EE 10 / MicroProfile 6 APIs — all compileOnly)
@@ -46,12 +52,12 @@ microprofile-rest-client = "3.0.1"
 microprofile-config = "3.1"
 # jakarta client test-only runtime: a real MicroProfile Rest Client stack, so the
 # generated interfaces are exercised over the wire instead of being merely compiled.
-resteasy = "6.2.19.Final"
-resteasy-microprofile = "3.0.1.Final"
+resteasy = "6.2.21.Final"
+resteasy-microprofile = "3.0.2.Final"
 smallrye-config = "3.18.3"
 yasson = "3.0.5"
 parsson = "1.1.9"
-junit = "5.14.4"
+junit = "5.14.5"
 # JSpecify nullness annotations: compileOnly everywhere, so Kotlin consumers get real nullable
 # types across the Java boundary without anyone shipping the annotation jar.
 jspecify = "1.0.1"
@@ -60,7 +66,7 @@ testcontainers = "1.21.4"
 # (json-kotlin-gradle stays inline in its buildscript block — catalog
 # accessors are not available there; Renovate tracks it in the build file)
 jackson-annotations = "2.21"
-jsonata = "0.9.10"
+jsonata = "0.9.11"
 commons-compress = "1.28.0"
 networknt-json-schema = "3.0.7"
 
@@ -75,6 +81,10 @@ spring-context = { module = "org.springframework:spring-context", version.ref = 
 jackson2-module-kotlin = { module = "com.fasterxml.jackson.module:jackson-module-kotlin", version.ref = "jackson2" }
 jackson2-datatype-jsr310 = { module = "com.fasterxml.jackson.datatype:jackson-datatype-jsr310", version.ref = "jackson2" }
 jackson2-databind = { module = "com.fasterxml.jackson.core:jackson-databind", version.ref = "jackson2" }
+spring7-web = { module = "org.springframework:spring-web", version.ref = "spring7" }
+jackson3-client-module-kotlin = { module = "tools.jackson.module:jackson-module-kotlin", version.ref = "jackson3-client" }
+# Test-only: a Jackson module that is found on the classpath, to show the client's mappers do not pick one up.
+jackson3-client-module-blackbird = { module = "tools.jackson.module:jackson-module-blackbird", version.ref = "jackson3-client" }
 json-schema-validator = { module = "com.networknt:json-schema-validator", version.ref = "json-schema-validator" }
 mockk = { module = "io.mockk:mockk", version.ref = "mockk" }
 nimbus-jose-jwt = { module = "com.nimbusds:nimbus-jose-jwt", version.ref = "nimbus-jose-jwt" }

@@ -28,6 +28,18 @@
       "automergeType": "pr"
     },
     {
+      "description": "client-spring4-restclient compiles against the Spring Framework line Spring Boot 4.1 ships (spring7 in gradle/libs.versions.toml): a library built against a newer one calls methods its hosts do not have. Move it with the Boot line, by hand.",
+      "matchPackageNames": ["org.springframework:spring-web"],
+      "matchCurrentVersion": "/^7\\.0\\./",
+      "allowedVersions": "/^7\\.0\\./"
+    },
+    {
+      "description": "Likewise its Jackson 3 (jackson3-client), which the server stubs' newer jackson3 must not drag along.",
+      "matchPackageNames": ["tools.jackson.module:jackson-module-kotlin", "tools.jackson.module:jackson-module-blackbird"],
+      "matchCurrentVersion": "/^3\\.1\\./",
+      "allowedVersions": "/^3\\.1\\./"
+    },
+    {
       "description": "Group major updates separately",
       "matchUpdateTypes": ["major"],
       "groupName": "major updates",

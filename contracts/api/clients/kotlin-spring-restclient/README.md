@@ -1,5 +1,10 @@
 # Epistola Kotlin Client
 
+> **Deprecated:** this build, `client-spring3-restclient` (Spring Boot 3, Jackson 2), will be removed
+> in the next major release of the contract (3.0). Use
+> [`client-spring4-restclient`](../kotlin-spring4-restclient/README.md), the same client for Spring
+> Boot 4 and Jackson 3: same packages, classes and builders. This README documents both.
+
 Generated Kotlin client for the Epistola API using Spring RestClient, with additional utilities for authentication, identity management, and generation result collection.
 
 ## Installation

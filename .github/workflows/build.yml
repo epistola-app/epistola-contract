@@ -97,6 +97,44 @@ jobs:
         working-directory: contracts/api/conformance
         run: node src/run.mjs --client kotlin
 
+  # The same client for Spring Boot 4 / Jackson 3, held to the same conformance scenarios
+  kotlin-client-spring4:
+    name: Kotlin Client (Spring RestClient, Spring Boot 4)
+    needs: spec-validation
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: contracts/api/clients/kotlin-spring4-restclient
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Download bundled spec
+        uses: actions/download-artifact@v7
+        with:
+          name: openapi-spec
+          path: contracts/api/build
+
+      - name: Setup tools
+        uses: ./.github/actions/setup-build-tools
+        with:
+          # Prism, which the spec-validation scenarios run against, lives in contracts/api/tools.
+          install-npm-deps: 'true'
+          npm-working-directory: contracts/api/tools
+
+      - name: Build and test
+        run: ./gradlew build
+
+      # The client is built above; this drives it against the scripted conformance server, which
+      # judges the requests it makes against the same expectations every other client is held to.
+      - name: Install conformance harness
+        working-directory: contracts/api/conformance
+        run: pnpm install --frozen-lockfile
+
+      - name: Cross-client conformance
+        working-directory: contracts/api/conformance
+        run: node src/run.mjs --client kotlin-spring4
+
   # Jakarta EE client build (MicroProfile Rest Client)
   jakarta-client:
     name: Jakarta EE Client (MicroProfile Rest Client)

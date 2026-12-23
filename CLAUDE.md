@@ -29,7 +29,8 @@ epistola-contract/
 │   └── components/
 │       ├── schemas/               # Data models (DTOs, requests, responses)
 │       └── responses/             # Shared error responses
-│   ├── clients/kotlin-spring-restclient/  # Generated Kotlin client
+│   ├── clients/kotlin-spring-restclient/  # Generated Kotlin client (Spring Boot 3 / Jackson 2), deprecated
+│   ├── clients/kotlin-spring4-restclient/ # The same client for Spring Boot 4 / Jackson 3
 │   ├── clients/jakarta/                   # Generated Jakarta EE client
 │   ├── clients/dotnet-httpclient/         # Generated .NET client
 │   ├── clients/python-urllib3/            # Generated Python client

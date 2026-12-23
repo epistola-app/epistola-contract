@@ -479,7 +479,9 @@ object Driver {
                 description = config.optionalText("description"),
                 clearExpiresAt = config.optionalBoolean("clearExpiresAt"),
                 grantedPermissions = config.get("grantedPermissions")?.takeUnless { it.isNull }
-                    ?.let { EpistolaJson.objectMapper.convertValue(it, ConsumerPermissions::class.java) },
+                    // Through JSON text rather than convertValue: the driver's own tree is Jackson 2,
+                    // and kotlin-spring4's client reads with Jackson 3, which cannot take that tree.
+                    ?.let { EpistolaJson.objectMapper.readValue(it.toString(), ConsumerPermissions::class.java) },
             ),
             ifMatch = config.optionalText("ifMatch"),
         )
