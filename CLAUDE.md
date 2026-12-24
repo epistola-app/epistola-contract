@@ -466,6 +466,9 @@ This project uses a **trunk-based** development model with releases from `main`:
   refuses a release, `publish-github-packages.yml` (manual, `tag` input, run from main) publishes
   that tag's Maven artifacts to GitHub Packages for downstream builds. Re-run the release
   workflow's failed jobs once Central accepts uploads again.
+- **Forgejo**: with the repository variable `FORGEJO_URL` set, `release.yml` also publishes every
+  release and pre-release to that Forgejo's package registry (`scripts/publish-forgejo.sh`; README,
+  "Publishing to Forgejo"). A new published module needs an entry in the `publish-forgejo` matrix too.
 
 ### Creating a Release
 

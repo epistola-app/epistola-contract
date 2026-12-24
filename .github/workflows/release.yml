@@ -3,6 +3,9 @@ name: Release to Maven Central
 # A release is always started by hand, by publishing a GitHub Release (`make release`); pushing to
 # main or a release branch never releases. A tag with a pre-release suffix (v2.0.0-alpha.1) is a
 # pre-release: it may also come from a feature branch, and is never published as the latest version.
+#
+# Every release and pre-release also goes to a Forgejo package registry once the repository variable
+# FORGEJO_URL is set (publish-forgejo; README, "Publishing to Forgejo").
 on:
   release:
     types: [published]
@@ -189,12 +192,13 @@ jobs:
         if: matrix.module == 'contracts/catalog'
         uses: actions/upload-artifact@v7
         with:
-          name: npm-epistola-catalog-${{ needs.validate-and-bundle.outputs.release_version }}
+          name: npm-epistola-catalog
           path: contracts/catalog/release/npm/*.tgz
           if-no-files-found: error
           retention-days: 7
 
-  # Build and test the .NET client before publishing anything (parallels the gradle build job).
+  # Build, test and pack the .NET client before publishing anything (parallels the gradle build job).
+  # The package published later is exactly the one built here.
   build-dotnet:
     needs: validate-and-bundle
     runs-on: ubuntu-latest
@@ -220,7 +224,36 @@ jobs:
         working-directory: contracts/api/clients/dotnet-httpclient
         run: ./generate.sh && dotnet test Epistola.Client.sln -c Release
 
+      - name: Pack
+        working-directory: contracts/api/clients/dotnet-httpclient
+        run: dotnet pack src/Epistola.Client/Epistola.Client.csproj -c Release -p:Version=${{ needs.validate-and-bundle.outputs.release_version }} -o nupkgs
+
+      - name: Upload tested NuGet package
+        uses: actions/upload-artifact@v7
+        with:
+          name: nuget-epistola-client
+          path: contracts/api/clients/dotnet-httpclient/nupkgs/*.nupkg
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Generate SBOM (CycloneDX)
+        working-directory: contracts/api/clients/dotnet-httpclient
+        run: |
+          dotnet tool install --global CycloneDX
+          export PATH="$PATH:$HOME/.dotnet/tools"
+          # SBOM of the shipped package's runtime dependency closure (excludes test/build tooling).
+          dotnet CycloneDX src/Epistola.Client/Epistola.Client.csproj \
+            --output sbom --json --filename epistola-dotnet-client-sbom.json \
+            --set-version ${{ needs.validate-and-bundle.outputs.release_version }}
+
+      - name: Upload SBOM artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: dotnet-sbom
+          path: contracts/api/clients/dotnet-httpclient/sbom/epistola-dotnet-client-sbom.json
+
   # Build and test the Python client before publishing anything (parallels the gradle build job).
+  # The wheel and sdist published later are exactly the ones built here.
   build-python:
     needs: validate-and-bundle
     runs-on: ubuntu-latest
@@ -245,6 +278,22 @@ jobs:
       - name: Build and test
         working-directory: contracts/api/clients/python-urllib3
         run: ./generate.sh && uv run --group dev pytest
+
+      - name: Build wheel + sdist
+        working-directory: contracts/api/clients/python-urllib3
+        # Version comes from the stamped spec's info.version via generate.sh -> contract_version.py
+        # (hatchling normalises a pre-release to PEP 440: 2.2.0-rc.1 becomes 2.2.0rc1).
+        run: uv build
+
+      - name: Upload tested Python packages
+        uses: actions/upload-artifact@v7
+        with:
+          name: python-epistola-client
+          path: |
+            contracts/api/clients/python-urllib3/dist/*.whl
+            contracts/api/clients/python-urllib3/dist/*.tar.gz
+          if-no-files-found: error
+          retention-days: 7
 
   # Build, test and pack the Node.js client before publishing anything (parallels the gradle build job).
   # The tarball published later is exactly the one tested here.
@@ -283,12 +332,12 @@ jobs:
       - name: Upload tested npm artifact
         uses: actions/upload-artifact@v7
         with:
-          name: npm-epistola-client-${{ needs.validate-and-bundle.outputs.release_version }}
+          name: npm-epistola-client
           path: contracts/api/clients/nodejs-fetch/release/npm/*.tgz
           if-no-files-found: error
           retention-days: 7
 
-  # Only publish after ALL builds succeed
+  # Publish the Maven artifacts. Like every publish job, only after ALL builds succeed.
   publish:
     needs: [validate-and-bundle, build, build-dotnet, build-python, build-node]
     if: |
@@ -299,7 +348,6 @@ jobs:
       needs.build-node.result == 'success'
     runs-on: ubuntu-latest
     permissions:
-      id-token: write
       contents: read
       packages: write
     strategy:
@@ -362,33 +410,9 @@ jobs:
           ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.GPG_PASSPHRASE }}
         run: ./gradlew publishAllPublicationsToGitHubPackagesRepository -Pversion=${{ needs.validate-and-bundle.outputs.release_version }}
 
-      - name: Download tested catalog npm artifact
-        if: matrix.module == 'contracts/catalog'
-        uses: actions/download-artifact@v7
-        with:
-          name: npm-epistola-catalog-${{ needs.validate-and-bundle.outputs.release_version }}
-          path: contracts/catalog/release/npm
-
-      - name: Setup npm registry
-        if: matrix.module == 'contracts/catalog'
-        uses: actions/setup-node@v6
-        with:
-          registry-url: https://registry.npmjs.org
-
-      - name: Publish to npm
-        if: matrix.module == 'contracts/catalog'
-        working-directory: contracts/catalog
-        run: npm publish release/npm/*.tgz --provenance --access public --tag ${{ needs.validate-and-bundle.outputs.npm_tag }}
-
   # Publish the .NET client release to NuGet.org (parallels the gradle publish job)
   publish-dotnet:
     needs: [validate-and-bundle, build, build-dotnet, build-python, build-node]
-    if: |
-      always() &&
-      needs.build.result == 'success' &&
-      needs.build-dotnet.result == 'success' &&
-      needs.build-python.result == 'success' &&
-      needs.build-node.result == 'success'
     runs-on: ubuntu-latest
     # OIDC trusted publishing to NuGet.org — no stored API key (mirrors the npm OIDC publish).
     permissions:
@@ -397,20 +421,15 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v6
-        with:
-          fetch-depth: 0
-
-      - name: Download bundled spec
-        uses: actions/download-artifact@v7
-        with:
-          name: openapi-spec
-          path: contracts/api/build
 
       - name: Setup tools
         uses: ./.github/actions/setup-build-tools
+
+      - name: Download tested NuGet package
+        uses: actions/download-artifact@v7
         with:
-          install-npm-deps: 'true'
-          npm-working-directory: contracts/api/tools
+          name: nuget-epistola-client
+          path: nupkgs
 
       - name: NuGet trusted-publishing login (OIDC)
         id: nuget-login
@@ -420,89 +439,46 @@ jobs:
           # owner — the trusted-publisher policy selects Epistola as the owner separately.
           user: sdegroot
 
-      - name: Pack and publish to NuGet.org
-        working-directory: contracts/api/clients/dotnet-httpclient
-        run: |
-          ./generate.sh
-          dotnet pack src/Epistola.Client/Epistola.Client.csproj -c Release -p:Version=${{ needs.validate-and-bundle.outputs.release_version }} -o nupkgs
-          dotnet nuget push "nupkgs/*.nupkg" --api-key "${{ steps.nuget-login.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json --skip-duplicate
-
-      - name: Generate SBOM (CycloneDX)
-        working-directory: contracts/api/clients/dotnet-httpclient
-        run: |
-          dotnet tool install --global CycloneDX
-          export PATH="$PATH:$HOME/.dotnet/tools"
-          # SBOM of the shipped package's runtime dependency closure (excludes test/build tooling).
-          dotnet CycloneDX src/Epistola.Client/Epistola.Client.csproj \
-            --output sbom --json --filename epistola-dotnet-client-sbom.json \
-            --set-version ${{ needs.validate-and-bundle.outputs.release_version }}
-
-      - name: Upload SBOM artifact
-        uses: actions/upload-artifact@v7
-        with:
-          name: dotnet-sbom
-          path: contracts/api/clients/dotnet-httpclient/sbom/epistola-dotnet-client-sbom.json
+      - name: Publish to NuGet.org
+        env:
+          NUGET_API_KEY: ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
+        run: dotnet nuget push "nupkgs/*.nupkg" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate
 
   # Publish the Python client release to PyPI (parallels the gradle/nuget publish jobs)
   publish-python:
     needs: [validate-and-bundle, build, build-dotnet, build-python, build-node]
-    if: |
-      always() &&
-      needs.build.result == 'success' &&
-      needs.build-dotnet.result == 'success' &&
-      needs.build-python.result == 'success' &&
-      needs.build-node.result == 'success'
     runs-on: ubuntu-latest
     # OIDC trusted publishing to PyPI — no stored token (mirrors the npm/NuGet OIDC publishes).
     permissions:
       id-token: write
       contents: read
     steps:
-      - name: Checkout
-        uses: actions/checkout@v6
-        with:
-          fetch-depth: 0
-
-      - name: Download bundled spec
+      - name: Download tested Python packages
         uses: actions/download-artifact@v7
         with:
-          name: openapi-spec
-          path: contracts/api/build
-
-      - name: Setup tools
-        uses: ./.github/actions/setup-build-tools
-        with:
-          install-npm-deps: 'true'
-          npm-working-directory: contracts/api/tools
-
-      - name: Build wheel + sdist
-        working-directory: contracts/api/clients/python-urllib3
-        # Version comes from the stamped spec's info.version via generate.sh -> contract_version.py
-        # (release version is already valid PEP 440; no normalisation needed).
-        run: |
-          ./generate.sh
-          uv build
+          name: python-epistola-client
+          path: dist
 
       - name: Publish to PyPI (OIDC trusted publishing)
         uses: pypa/gh-action-pypi-publish@release/v1
         with:
-          packages-dir: contracts/api/clients/python-urllib3/dist
+          packages-dir: dist
           skip-existing: true
 
-  # Publish the Node.js client release to npm (parallels the catalog's npm publish: the tarball
-  # tested in build-node, through npm trusted publishing — no stored token).
-  publish-node:
+  # Publish the npm packages: the tarballs tested in the build jobs, through npm trusted publishing (no
+  # stored token). Apart from the Maven job, so that Maven Central refusing a release does not keep the
+  # catalog off npm.
+  publish-npm:
+    name: Publish ${{ matrix.package }} to npm
     needs: [validate-and-bundle, build, build-dotnet, build-python, build-node]
-    if: |
-      always() &&
-      needs.build.result == 'success' &&
-      needs.build-dotnet.result == 'success' &&
-      needs.build-python.result == 'success' &&
-      needs.build-node.result == 'success'
     runs-on: ubuntu-latest
     permissions:
       id-token: write
       contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [epistola-client, epistola-catalog]
     steps:
       - name: Checkout
         uses: actions/checkout@v6
@@ -513,8 +489,8 @@ jobs:
       - name: Download tested npm artifact
         uses: actions/download-artifact@v7
         with:
-          name: npm-epistola-client-${{ needs.validate-and-bundle.outputs.release_version }}
-          path: contracts/api/clients/nodejs-fetch/release/npm
+          name: npm-${{ matrix.package }}
+          path: release/npm
 
       - name: Setup npm registry
         uses: actions/setup-node@v6
@@ -522,20 +498,80 @@ jobs:
           registry-url: https://registry.npmjs.org
 
       - name: Publish to npm
-        working-directory: contracts/api/clients/nodejs-fetch
-        run: npm publish release/npm/*.tgz --provenance --access public --tag ${{ needs.validate-and-bundle.outputs.npm_tag }}
+        run: npm publish ./release/npm/*.tgz --provenance --access public --tag ${{ needs.validate-and-bundle.outputs.npm_tag }}
 
-  # Upload release assets and create GitHub release for release branch pushes
+  # Publish every package, of a release or a pre-release, to the Forgejo registry that the repository
+  # variables FORGEJO_URL and FORGEJO_OWNER name; skipped while FORGEJO_URL is not set. Nothing waits
+  # for it and it waits for no other registry, so neither can hold the other up.
+  publish-forgejo:
+    name: Publish ${{ matrix.name }} to Forgejo
+    needs: [validate-and-bundle, build, build-dotnet, build-python, build-node]
+    if: vars.FORGEJO_URL != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: client-spring3-restclient
+            module: contracts/api/clients/kotlin-spring-restclient
+          - name: client-jakarta
+            module: contracts/api/clients/jakarta
+          - name: server-kotlin-springboot4
+            module: contracts/api/server-stubs/kotlin-springboot4
+          - name: epistola-catalog
+            module: contracts/catalog
+          - name: npm, NuGet and Python packages
+    env:
+      VERSION: ${{ needs.validate-and-bundle.outputs.release_version }}
+      FORGEJO_URL: ${{ vars.FORGEJO_URL }}
+      FORGEJO_OWNER: ${{ vars.FORGEJO_OWNER }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Setup tools
+        uses: ./.github/actions/setup-build-tools
+
+      - name: Download bundled spec
+        if: matrix.module
+        uses: actions/download-artifact@v7
+        with:
+          name: openapi-spec
+          path: contracts/api/build
+
+      - name: Publish the Maven module
+        if: matrix.module
+        env:
+          FORGEJO_TOKEN: ${{ secrets.FORGEJO_TOKEN }}
+          ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.GPG_PRIVATE_KEY }}
+          ORG_GRADLE_PROJECT_signingInMemoryKeyId: ${{ secrets.GPG_KEY_ID }}
+          ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.GPG_PASSPHRASE }}
+        run: scripts/publish-forgejo.sh maven "$VERSION" "${{ matrix.module }}" "${{ matrix.name }}"
+
+      - name: Download the tested npm, NuGet and Python packages
+        if: ${{ !matrix.module }}
+        uses: actions/download-artifact@v7
+        with:
+          pattern: '{npm,nuget,python}-epistola-*'
+          path: packages
+          merge-multiple: true
+
+      - name: Publish the npm, NuGet and Python packages
+        if: ${{ !matrix.module }}
+        env:
+          FORGEJO_TOKEN: ${{ secrets.FORGEJO_TOKEN }}
+        run: |
+          scripts/publish-forgejo.sh npm "$VERSION" packages/*.tgz
+          scripts/publish-forgejo.sh nuget packages/*.nupkg
+          scripts/publish-forgejo.sh python packages/*.whl packages/*.tar.gz
+
+  # Attach the bundled spec and the .NET SBOM to the GitHub Release.
   finalize-release:
     # It does not wait for the artifacts to appear on Maven Central, which can take hours; the
     # verify-published-release workflow checks that separately.
-    needs: [validate-and-bundle, publish, publish-dotnet, publish-python, publish-node]
-    if: |
-      always() &&
-      needs.publish.result == 'success' &&
-      needs.publish-dotnet.result == 'success' &&
-      needs.publish-python.result == 'success' &&
-      needs.publish-node.result == 'success'
+    needs: [validate-and-bundle, publish, publish-dotnet, publish-python, publish-npm]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -544,18 +580,18 @@ jobs:
         uses: actions/download-artifact@v7
         with:
           name: openapi-spec
-          path: contracts/api/build
+          path: assets
 
       - name: Download .NET SBOM
         uses: actions/download-artifact@v7
         with:
           name: dotnet-sbom
+          path: assets
 
       - name: Upload assets to the GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release upload "${{ github.event.release.tag_name }}" contracts/api/build/openapi.yaml epistola-dotnet-client-sbom.json --clobber --repo "${{ github.repository }}"
+        run: gh release upload "${{ github.event.release.tag_name }}" assets/* --clobber --repo "${{ github.repository }}"
 
   # Publish mock server after successful release
   mock-server:
@@ -571,3 +607,23 @@ jobs:
     permissions:
       contents: read
       packages: write
+
+  # Copy the mock server image to Forgejo as well (see publish-forgejo).
+  mock-server-forgejo:
+    name: Copy the mock server to Forgejo
+    needs: [validate-and-bundle, mock-server]
+    if: ${{ !cancelled() && needs.mock-server.result == 'success' && vars.FORGEJO_URL != '' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Copy the image
+        env:
+          VERSION: ${{ needs.validate-and-bundle.outputs.release_version }}
+          FORGEJO_URL: ${{ vars.FORGEJO_URL }}
+          FORGEJO_OWNER: ${{ vars.FORGEJO_OWNER }}
+          FORGEJO_TOKEN: ${{ secrets.FORGEJO_TOKEN }}
+        run: scripts/publish-forgejo.sh image "$VERSION" epistola-contract-mock-server "ghcr.io/${{ github.repository }}/mock-server:$VERSION"

@@ -23,6 +23,9 @@ libraries.
   receives releases only. A build that reads them from
   `https://central.sonatype.com/repository/maven-snapshots/` must switch to the GitHub Packages
   repository above.
+- The release workflow can also publish every release and pre-release to a Forgejo package registry.
+  It is off until the repository variable `FORGEJO_URL` is set (README, "Publishing to Forgejo").
+- Maven Central refusing a release no longer keeps `@epistola.app/epistola-catalog` off npm.
 
 ### Added
 

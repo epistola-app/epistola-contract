@@ -380,8 +380,8 @@ The workflow will:
 3. **Build and test** - Run the full build with that version
 4. **Preflight artifacts** - Generate Kotlin API documentation and build, pack,
    and inspect the exact npm tarball before publishing anything
-5. **Publish** - Sign and publish to Maven Central, npm, NuGet, and PyPI;
-   publication errors fail the workflow
+5. **Publish** - Sign and publish to Maven Central, npm, NuGet, and PyPI, and to
+   Forgejo when it is configured; publication errors fail the workflow
 6. **Verify** - Resolve the catalog from Maven Central and npm using clean
    consumers and inspect the published registries and API documentation
 7. **Finalize** - Attach the bundled `openapi.yaml` (single-file spec with all refs resolved) and
@@ -503,6 +503,27 @@ Epistola PyPI organization is pending approval, configure the `epistola-client` 
 under Sander de Groot's personal PyPI/TestPyPI account. The trusted-publisher records
 still use GitHub owner `epistola-app`, repository `epistola-contract`, and the workflow
 files `release.yml` (PyPI) and `snapshot.yml` (TestPyPI).
+
+### Publishing to Forgejo
+
+The release workflow can also publish every release and pre-release to a Forgejo package registry:
+the Maven, npm, NuGet and Python packages and the mock-server image, all under one owner. It is off
+until it is configured, and is additional: the other registries keep receiving what they do now. To
+turn it on:
+
+1. Make sure the instance is reachable from GitHub's runners over HTTPS (the internal
+   `code.int.epistola.io` is not), and create the organization that will own the packages.
+2. Create an access token with the `write:package` scope, for a user that may write that
+   organization's packages.
+3. In this repository's Actions settings, add the variables `FORGEJO_URL` (`https://…`, without a
+   path) and `FORGEJO_OWNER` (the organization), and the secret `FORGEJO_TOKEN`.
+
+A failure to publish there fails the workflow run but holds up no other registry; re-run the failed
+jobs. Versions already published are left as they are, so releases from before it was turned on are
+not added.
+
+`scripts/publish-forgejo.sh` does the publishing. It also works against a local instance
+(`FORGEJO_URL=http://localhost:3000`), which is how to try a change to it.
 
 ### Local Testing
 
