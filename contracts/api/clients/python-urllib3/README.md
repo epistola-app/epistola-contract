@@ -259,6 +259,32 @@ generation.generate_document("acme", GenerateDocumentRequest(
 A form cancelled or left to expire ends the job `cancelled`, with `cancel_reason` `user`,
 `expired` or `caller`.
 
+## Marking a preview (alpha)
+
+A preview can mark the PDF it returns (contract ADR 0013). `missingData` renders although required
+data is missing, and marks each place that needs it, where an ordinary preview is refused with
+`template-data-invalid`. `dataUsage` highlights where data is used, telling a value that is shown
+from one that only decides what is shown. Epistola Suite may not implement it yet, and a server that
+does not support it ignores it: the `X-EP-Preview-Markings` response header says what was applied, so
+use the `_with_http_info` variant:
+
+```python
+from epistola_client import GenerationApi, PreviewDocumentRequest, PreviewMarkings
+
+preview = GenerationApi(http).preview_document_with_http_info(
+    "acme-corp",
+    PreviewDocumentRequest(
+        namespace="acme-corp",
+        catalog_key="letters",
+        template_key="invoice",
+        data={"customerName": "Acme B.V."},  # incomplete on purpose
+        markings=PreviewMarkings(missing_data=True, data_usage=True),
+    ),
+)
+applied = preview.headers.get("X-EP-Preview-Markings")  # "missing-data, data-usage", or None
+pdf = preview.data
+```
+
 ## Your context, back with the result
 
 A request can carry a `context` of your own (2.2): references the result gives back unchanged as

@@ -49,6 +49,7 @@ import app.epistola.client.model.MergeIntoCatalogDraftRequest
 import app.epistola.client.model.Node
 import app.epistola.client.model.PingRequest
 import app.epistola.client.model.PreviewDocumentRequest
+import app.epistola.client.model.PreviewMarkings
 import app.epistola.client.model.PublishReleaseToRegistryRequest
 import app.epistola.client.model.ReleaseCatalogDraftRequest
 import app.epistola.client.model.TemplateDocument
@@ -677,11 +678,12 @@ object Driver {
     }
 
     /**
-     * Previews a document of the release `config.releaseId` and reports what arrived, byte for byte.
-     * Only the members the scenario sets are sent.
+     * Previews a document of the release `config.releaseId`, with `config.markings` when present, and
+     * reports what arrived, byte for byte, plus the `X-EP-Preview-Markings` header. Only the members
+     * the scenario sets are sent.
      */
     private fun previewDocument(baseUrl: String, config: ObjectNode) {
-        val resource = GenerationApi(restClient(baseUrl, config)).previewDocument(
+        val response = GenerationApi(restClient(baseUrl, config)).previewDocumentWithHttpInfo(
             config["tenantKey"].asText(),
             PreviewDocumentRequest(
                 namespace = config["namespace"].asText(),
@@ -690,9 +692,16 @@ object Driver {
                 registry = config.optionalText("registry"),
                 releaseId = config.optionalText("releaseId"),
                 data = mapper.convertValue(config["data"], Map::class.java),
+                markings = config["markings"]?.let {
+                    PreviewMarkings(missingData = it["missingData"]?.asBoolean(), dataUsage = it["dataUsage"]?.asBoolean())
+                },
             ),
         )
-        reportBytes(baseUrl, resource.inputStream.use { it.readBytes() })
+        reportBytes(
+            baseUrl,
+            response.body!!.inputStream.use { it.readBytes() },
+            mapOf("previewMarkings" to (response.headers.getFirst("X-EP-Preview-Markings") ?: "null")),
+        )
     }
 
     /**
@@ -2072,12 +2081,12 @@ object Driver {
 
     private fun JsonNode.optionalBoolean(name: String): Boolean? = get(name)?.takeUnless { it.isNull }?.asBoolean()
 
-    private fun reportBytes(baseUrl: String, bytes: ByteArray) = report(
+    private fun reportBytes(baseUrl: String, bytes: ByteArray, extra: Map<String, Any> = emptyMap()) = report(
         baseUrl,
         mapOf(
             "byteLength" to bytes.size,
             "sha256" to MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) },
-        ),
+        ) + extra,
     )
 
     // --- Client assembly ---

@@ -254,7 +254,8 @@ tasks.openApiGenerate {
         logger.lifecycle("Taught $unknownDefaults inline enum deserializer(s) to read an unknown value as UNKNOWN_DEFAULT_OPEN_API")
     }
 
-    // The response headers of an operation that answers with an `ETag` or a `Location`. A
+    // The response headers of an operation that answers with an `ETag`, a `Location`, or the
+    // `X-EP-Preview-Markings` of a preview, whose body is a PDF and so cannot say it. A
     // MicroProfile Rest Client method returns its body alone, and the generator has no option to
     // return the Response as well, so a caller had no way to read the `ETag` of a read and send it
     // back as `If-Match` (optimistic locking was unusable from this client), nor the `Location` a
@@ -266,7 +267,7 @@ tasks.openApiGenerate {
     doLast {
         @Suppress("UNCHECKED_CAST")
         val paths = (org.yaml.snakeyaml.Yaml().load<Map<String, Any>>(spec.readText())["paths"] as Map<String, Map<String, Any>>)
-        val exposedHeaders = setOf("etag", "location")
+        val exposedHeaders = setOf("etag", "location", "x-ep-preview-markings")
         val headerOperations = paths.values
             .flatMap { pathItem -> pathItem.values.filterIsInstance<Map<String, Any>>() }
             .filter { operation ->
@@ -279,7 +280,7 @@ tasks.openApiGenerate {
             .map { it["operationId"] as String }
             .toSortedSet()
         check(headerOperations.isNotEmpty()) {
-            "no operation in the spec answers with an ETag or a Location header any more — remove the WithHttpInfo rewrite"
+            "no operation in the spec answers with an ETag, Location or X-EP-Preview-Markings header any more — remove the WithHttpInfo rewrite"
         }
 
         val rewritten = mutableSetOf<String>()
@@ -299,7 +300,7 @@ tasks.openApiGenerate {
     /**
      * {@code $operation}, answering with the whole {@link Response} rather than its body alone: its
      * status, its headers (the {@code ETag} to send back as {@code If-Match}, or the {@code Location}
-     * of what it created, among them), and its
+     * of what it created, or a preview's {@code X-EP-Preview-Markings}, among them), and its
      * body, read with {@code readEntity($returnType.class)}. Close the response when done with it.
      * An error response still arrives as a {@code ProblemDetailException}.
      */
@@ -314,7 +315,7 @@ $annotations    Response ${operation}WithHttpInfo($parameters) throws ApiExcepti
             "the WithHttpInfo rewrite found no generated method for $missing — the generator's emitted " +
                 "method shape changed; update this rewrite"
         }
-        logger.lifecycle("Gave ${rewritten.size} operation(s) answering with an ETag or a Location a WithHttpInfo sibling")
+        logger.lifecycle("Gave ${rewritten.size} operation(s) answering with an ETag, a Location or preview markings a WithHttpInfo sibling")
     }
 
     // After the WithHttpInfo rewrite, so an upload's sibling is rewritten onto EntityPart too and

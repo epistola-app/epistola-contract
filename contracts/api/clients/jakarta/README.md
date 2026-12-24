@@ -286,8 +286,8 @@ a read (and an update) returns as the `ETag` response header. Send it back as `I
 refused with 412 `resource-modified` if someone changed the resource since you read it.
 
 A generated method returns the body alone, so each operation that answers with an `ETag` or a
-`Location` (every create, and the accepted `generateDocument` / `generateDocumentBatch` jobs) has a
-sibling, `…WithHttpInfo`, with the same parameters, that returns the whole `Response`: read the
+`Location` (every create, and the accepted `generateDocument` / `generateDocumentBatch` jobs), and
+`previewDocument`, has a sibling, `…WithHttpInfo`, with the same parameters, that returns the whole `Response`: read the
 header from it and the body with `readEntity`, and close it when done. An error still arrives as a
 `ProblemDetailException`.
 
@@ -469,6 +469,27 @@ generationApi.generateDocument(tenantKey, new GenerateDocumentRequest()
         .variantKey(item.getVariantKey())
         .data(item.getData())                     // no conversion: both are Object
         .interactive(new InteractiveGenerationRequest().trigger(InteractiveGenerationTrigger.ALWAYS)));
+```
+
+### Marking a preview (alpha)
+
+A preview can mark the PDF it returns (contract ADR 0013). `missingData` renders although required
+data is missing, and marks each place that needs it, where an ordinary preview is refused with
+`template-data-invalid`. `dataUsage` highlights where data is used, telling a value that is shown
+from one that only decides what is shown. Epistola Suite may not implement it yet, and a server that
+does not support it ignores it: the `X-EP-Preview-Markings` response header says what was applied, so
+read it through `previewDocumentWithHttpInfo`:
+
+```java
+try (Response preview = generationApi.previewDocumentWithHttpInfo("acme-corp", new PreviewDocumentRequest()
+        .namespace("acme-corp")
+        .catalogKey("letters")
+        .templateKey("invoice")
+        .data(Map.of("customerName", "Acme B.V."))          // incomplete on purpose
+        .markings(new PreviewMarkings().missingData(true).dataUsage(true)))) {
+    String applied = preview.getHeaderString("X-EP-Preview-Markings");  // "missing-data, data-usage", or null
+    File pdf = preview.readEntity(File.class);
+}
 ```
 
 ## Client-side validation

@@ -118,6 +118,50 @@ PreviewDocumentRequest:
             taxRate: 0
         notes: "Payment due within 30 days. Please reference invoice number on transfer."
         currency: EUR
+    markings:
+      oneOf:
+        - $ref: '#/PreviewMarkings'
+        - type: 'null'
+      x-experimental: true
+      description: |
+        What to mark in the preview (alpha, `x-experimental`, contract ADR 0013; see "Preview
+        markings" in the API description): the places that lack data, the places that use data, or
+        both. Omitted or null: nothing, and data that breaks the contract is refused, as before.
+
+        A server that does not support it may ignore it. The response then has no
+        `X-EP-Preview-Markings` header, which is how a caller tells.
+      example: null
+
+PreviewMarkings:
+  type: object
+  x-experimental: true
+  description: |
+    What to mark in a preview (alpha, contract ADR 0013). The two are independent and may be
+    combined; a place that lacks data is then marked as missing, not as using data.
+  properties:
+    missingData:
+      type: boolean
+      default: false
+      description: |
+        Render although required data is missing, and mark each place in the document that needs it,
+        instead of refusing the request with `template-data-invalid`. Missing is a value the data
+        contract requires and the data leaves out, and an empty one it refuses: a null, an empty
+        text, or a list or object with fewer entries than required (`minItems`, `minProperties`).
+        Any other value that breaks the contract, such as a text where a number is expected, is
+        still refused.
+      example: true
+    dataUsage:
+      type: boolean
+      default: false
+      description: |
+        Highlight each place in the document that uses the data, telling apart data that is
+        **presented** (its value is shown, as it is, formatted or computed with) and data that is
+        only **evaluated** (it decides what is shown, such as in a condition, and is not shown
+        itself).
+      example: true
+  example:
+    missingData: true
+    dataUsage: true
 
 VariantSelectionAttribute:
   type: object

@@ -387,8 +387,9 @@ async function downloadDocument(baseUrl, config) {
 }
 
 /**
- * Previews a document of the release `config.releaseId` and reports what arrived, byte for byte.
- * Only the members the scenario sets are sent.
+ * Previews a document of the release `config.releaseId`, with `config.markings` when present, and
+ * reports what arrived, byte for byte, plus the `X-EP-Preview-Markings` header. Only the members the
+ * scenario sets are sent.
  */
 async function previewDocument(baseUrl, config) {
   const request = {
@@ -396,10 +397,10 @@ async function previewDocument(baseUrl, config) {
     catalogKey: config.catalogKey,
     templateKey: config.templateKey,
     data: config.data,
-    ...pick(config, ['registry', 'releaseId']),
+    ...pick(config, ['registry', 'releaseId', 'markings']),
   }
-  const blob = await new GenerationApi(client(baseUrl, config)).previewDocument({ tenantKey: config.tenantKey, previewDocumentRequest: request })
-  await reportBytes(baseUrl, blob)
+  const response = await new GenerationApi(client(baseUrl, config)).previewDocumentRaw({ tenantKey: config.tenantKey, previewDocumentRequest: request })
+  await reportBytes(baseUrl, await response.value(), { previewMarkings: show(response.raw.headers.get('X-EP-Preview-Markings')) })
 }
 
 /**
@@ -1735,9 +1736,9 @@ async function conditionalUpdate(baseUrl, call, fields) {
   await report(baseUrl, { ...fields(await response.value()), etag: show(response.raw.headers.get('ETag')) })
 }
 
-async function reportBytes(baseUrl, blob) {
+async function reportBytes(baseUrl, blob, extra = {}) {
   const bytes = Buffer.from(await blob.arrayBuffer())
-  await report(baseUrl, { byteLength: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex') })
+  await report(baseUrl, { byteLength: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex'), ...extra })
 }
 
 /**

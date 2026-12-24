@@ -366,6 +366,30 @@ if (item.data != null) {
 }
 ```
 
+## Marking a preview
+
+**Alpha** (`x-experimental`). A preview can mark the PDF it returns (contract ADR 0013). `missingData` renders although required
+data is missing, and marks each place that needs it, where an ordinary preview is refused with
+`template-data-invalid`. `dataUsage` highlights where data is used, telling a value that is shown
+from one that only decides what is shown. Epistola Suite may not implement it yet, and a server that
+does not support it ignores it: the `X-EP-Preview-Markings` response header says what was applied, so
+use the `Raw` variant:
+
+```ts
+const preview = await new GenerationApi(client).previewDocumentRaw({
+  tenantKey: 'acme-corp',
+  previewDocumentRequest: {
+    namespace: 'acme-corp',
+    catalogKey: 'letters',
+    templateKey: 'invoice',
+    data: { customerName: 'Acme B.V.' }, // incomplete on purpose
+    markings: { missingData: true, dataUsage: true },
+  },
+})
+const applied = preview.raw.headers.get('X-EP-Preview-Markings') // "missing-data, data-usage", or null
+const pdf = await preview.value()
+```
+
 ## Template data validation
 
 Template data is checked by **Epistola**, through `validateTemplateData`. Nothing is compiled here,

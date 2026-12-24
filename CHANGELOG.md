@@ -26,6 +26,17 @@ libraries.
 
 ### Added
 
+- **Markings in a preview** (alpha, `x-experimental`, contract ADR 0013): `previewDocument` takes an
+  optional `markings`, with two switches that can be combined. `missingData` renders a preview
+  although required data is missing, and marks each place in the PDF that needs it, instead of
+  refusing the request; a list with fewer items than its `minItems` shows a placeholder item, and a
+  condition that cannot be decided shows its content. A value that is wrong rather than missing is
+  still refused. `dataUsage` highlights where data is used, telling data that is **presented**
+  (shown, formatted or not) from data that is only **evaluated** (a condition, the list a table
+  repeats over). The new response header `X-EP-Preview-Markings` names the markings applied, and is
+  absent from a server that does not support them; Epistola Suite may not implement them yet. Without
+  `markings` nothing changes. The Jakarta client gains `previewDocumentWithHttpInfo` to read the
+  header. Two conformance scenarios (152 and 153) hold every client to sending and reading it.
 - **`context` on a generation request** (epistola-suite#1590): data of the caller's own that
   Epistola stores with the job and returns unchanged on the result line from
   `collectGenerationResults`, on every status, and on the job's items, so a caller that keeps no

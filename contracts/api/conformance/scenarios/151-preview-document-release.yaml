@@ -55,7 +55,7 @@ expect:
           data:
             customerName: Acme B.V.
         jsonAbsent: [draft]
-        jsonNullOrAbsent: [versionRange, environmentKey, variantKey, registry]
+        jsonNullOrAbsent: [versionRange, environmentKey, variantKey, registry, markings]
   report:
     byteLength: 41
     sha256: 5f402992d916d5e8f644a7881f81e4b0bfa9d78311b352bb96b8d9224a599990
