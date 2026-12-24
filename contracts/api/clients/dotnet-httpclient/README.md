@@ -380,10 +380,12 @@ double's precision comes back rounded.
 
 ### Marking a preview
 
-**Alpha** (`x-experimental`). A preview can mark the PDF it returns (contract ADR 0013). `missingData` renders although required
-data is missing, and marks each place that needs it, where an ordinary preview is refused with
-`template-data-invalid`. `dataUsage` highlights where data is used, telling a value that is shown
-from one that only decides what is shown. Epistola Suite may not implement it yet, and a server that
+**Alpha** (`x-experimental`).
+`dataHandling` says what a preview does with data (contract ADR 0013). By default, missing or
+invalid data is refused with `template-data-invalid`. `missing: mark` renders although required data
+is missing, and `invalid: mark` although supplied data is wrong, each marking the places in the PDF
+that need it. `used: mark` highlights where data is used, telling a value that is shown from one that
+only decides what is shown. Epistola Suite may not implement it yet, and a server that
 does not support it ignores it: the `X-EP-Preview-Markings` response header says what was applied, so
 use the `WithHttpInfo` variant:
 
@@ -393,9 +395,12 @@ var preview = generation.PreviewDocumentWithHttpInfo("acme-corp", new PreviewDoc
     catalogKey: "letters",
     templateKey: "invoice",
     data: JObject.Parse("""{"customerName": "Acme B.V."}"""),   // incomplete on purpose
-    markings: new PreviewMarkings(missingData: true, dataUsage: true)));
+    dataHandling: new PreviewDataHandling(
+        missing: PreviewFaultHandling.Mark,      // or Refuse, the default
+        invalid: PreviewFaultHandling.Mark,
+        used: PreviewUsageHandling.Mark)));
 
-var honoured = preview.Headers.ContainsKey("X-EP-Preview-Markings");   // "missing-data, data-usage"
+var honoured = preview.Headers.ContainsKey("X-EP-Preview-Markings");   // "missing, invalid, used"
 preview.Data.Content.CopyTo(output);
 ```
 

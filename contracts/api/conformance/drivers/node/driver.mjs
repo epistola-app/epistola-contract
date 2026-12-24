@@ -387,7 +387,7 @@ async function downloadDocument(baseUrl, config) {
 }
 
 /**
- * Previews a document of the release `config.releaseId`, with `config.markings` when present, and
+ * Previews a document of the release `config.releaseId`, with `config.dataHandling` when present, and
  * reports what arrived, byte for byte, plus the `X-EP-Preview-Markings` header. Only the members the
  * scenario sets are sent.
  */
@@ -397,7 +397,7 @@ async function previewDocument(baseUrl, config) {
     catalogKey: config.catalogKey,
     templateKey: config.templateKey,
     data: config.data,
-    ...pick(config, ['registry', 'releaseId', 'markings']),
+    ...pick(config, ['registry', 'releaseId', 'dataHandling']),
   }
   const response = await new GenerationApi(client(baseUrl, config)).previewDocumentRaw({ tenantKey: config.tenantKey, previewDocumentRequest: request })
   await reportBytes(baseUrl, await response.value(), { previewMarkings: show(response.raw.headers.get('X-EP-Preview-Markings')) })

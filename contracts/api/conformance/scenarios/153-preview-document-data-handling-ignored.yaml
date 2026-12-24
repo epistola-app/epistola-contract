@@ -2,15 +2,15 @@
 #
 # SPDX-License-Identifier: EUPL-1.2
 
-id: preview-document-markings-ignored
-title: A server that does not support markings answers an ordinary preview, and the caller can tell
+id: preview-document-data-handling-ignored
+title: A server that does not support dataHandling answers an ordinary preview, and the caller can tell
 why: >
-  A server may ignore a request member it does not know, so one that predates `markings` (alpha,
-  contract ADR 0013) renders complete data as an ordinary PDF. The missing `X-EP-Preview-Markings`
+  A server may ignore a request member it does not know, so one that predates `dataHandling`
+  (alpha, contract ADR 0013) renders complete data as an ordinary PDF. The missing `X-EP-Preview-Markings`
   header is the only sign, and a client must report it as absent rather than fail on it.
 
-  Only `dataUsage` is asked for here. `missingData` may go out as its default, false, but never as
-  true: that would have a newer server render incomplete data the caller expects it to refuse.
+  Only `used` is asked for here. `missing` and `invalid` go out as null or not at all, never as
+  `mark`: that would have a newer server render data the caller expects it to refuse.
 
 action:
   name: preview-document
@@ -25,8 +25,8 @@ action:
     releaseId: d7k2m9px
     data:
       customerName: Acme B.V.
-    markings:
-      dataUsage: true
+    dataHandling:
+      used: mark
 
 script:
   - status: 200
@@ -43,9 +43,10 @@ expect:
         json:
           data:
             customerName: Acme B.V.
-          markings:
-            missingData: { whenPresent: { equals: false } }
-            dataUsage: true
+          dataHandling:
+            missing: { whenPresent: { equals: null } }
+            invalid: { whenPresent: { equals: null } }
+            used: mark
   report:
     byteLength: 41
     sha256: 5f402992d916d5e8f644a7881f81e4b0bfa9d78311b352bb96b8d9224a599990

@@ -17,10 +17,11 @@ preview-document:
       found (the template, the variant, a release that satisfies `versionRange`, or the selected
       release not containing the template) and where it was looked for.
 
-      With `markings` (alpha, `x-experimental`, contract ADR 0013) the preview marks the places
-      that lack required data, instead of the request being refused for it, or highlights the places
-      that use data; see "Preview markings" in the API description. Epistola Suite may not implement
-      it yet: the `X-EP-Preview-Markings` response header says which markings were applied.
+      With `dataHandling` (alpha, `x-experimental`, contract ADR 0013) the preview marks the places
+      that need missing or invalid data, instead of the request being refused for it, or highlights
+      the places that use data; see "Data handling in a preview" in the API description. Epistola
+      Suite may not implement it yet: the `X-EP-Preview-Markings` response header says which markings
+      were applied.
     tags:
       - Generation
     x-required-permissions: [DOCUMENT_GENERATE]

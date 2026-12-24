@@ -697,14 +697,14 @@ public static class Driver
     }
 
     /// <summary>
-    /// Previews a document of the release <c>config.releaseId</c>, with <c>config.markings</c> when
+    /// Previews a document of the release <c>config.releaseId</c>, with <c>config.dataHandling</c> when
     /// present, and reports what arrived, byte for byte, plus the <c>X-EP-Preview-Markings</c> header.
     /// Only the members the scenario sets are sent.
     /// </summary>
     private static void PreviewDocument(string baseUrl, JsonElement config)
     {
         var (http, apiBase) = Client(baseUrl, config);
-        var markings = config.TryGetProperty("markings", out var marks) ? marks : (JsonElement?)null;
+        var handling = config.TryGetProperty("dataHandling", out var members) ? members : (JsonElement?)null;
         var response = new GenerationApi(http, apiBase).PreviewDocumentWithHttpInfo(
             Str(config, "tenantKey"),
             new PreviewDocumentRequest(
@@ -715,8 +715,11 @@ public static class Driver
                 releaseId: OptStr(config, "releaseId")!,
                 // Parsed with Newtonsoft, as for generation: the generated models serialize through it.
                 data: Newtonsoft.Json.JsonConvert.DeserializeObject(config.GetProperty("data").GetRawText()),
-                markings: markings is { } m
-                    ? new PreviewMarkings(missingData: OptBool(m, "missingData") ?? false, dataUsage: OptBool(m, "dataUsage") ?? false)
+                dataHandling: handling is { } h
+                    ? new PreviewDataHandling(
+                        missing: OptStr(h, "missing") is { } missing ? Parse<PreviewFaultHandling>(missing) : null,
+                        invalid: OptStr(h, "invalid") is { } invalid ? Parse<PreviewFaultHandling>(invalid) : null,
+                        used: OptStr(h, "used") is { } used ? Parse<PreviewUsageHandling>(used) : null)
                     : null!));
 
         ReportBytes(baseUrl, response.Data, new() { ["previewMarkings"] = Header(response, "X-EP-Preview-Markings") });

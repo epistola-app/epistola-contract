@@ -48,8 +48,10 @@ import app.epistola.client.model.InteractiveGenerationTrigger
 import app.epistola.client.model.MergeIntoCatalogDraftRequest
 import app.epistola.client.model.Node
 import app.epistola.client.model.PingRequest
+import app.epistola.client.model.PreviewDataHandling
 import app.epistola.client.model.PreviewDocumentRequest
-import app.epistola.client.model.PreviewMarkings
+import app.epistola.client.model.PreviewFaultHandling
+import app.epistola.client.model.PreviewUsageHandling
 import app.epistola.client.model.PublishReleaseToRegistryRequest
 import app.epistola.client.model.ReleaseCatalogDraftRequest
 import app.epistola.client.model.TemplateDocument
@@ -678,7 +680,7 @@ object Driver {
     }
 
     /**
-     * Previews a document of the release `config.releaseId`, with `config.markings` when present, and
+     * Previews a document of the release `config.releaseId`, with `config.dataHandling` when present, and
      * reports what arrived, byte for byte, plus the `X-EP-Preview-Markings` header. Only the members
      * the scenario sets are sent.
      */
@@ -692,8 +694,12 @@ object Driver {
                 registry = config.optionalText("registry"),
                 releaseId = config.optionalText("releaseId"),
                 data = mapper.convertValue(config["data"], Map::class.java),
-                markings = config["markings"]?.let {
-                    PreviewMarkings(missingData = it["missingData"]?.asBoolean(), dataUsage = it["dataUsage"]?.asBoolean())
+                dataHandling = config["dataHandling"]?.let { handling ->
+                    PreviewDataHandling(
+                        missing = handling["missing"]?.asText()?.let { wire -> PreviewFaultHandling.entries.single { it.value == wire } },
+                        invalid = handling["invalid"]?.asText()?.let { wire -> PreviewFaultHandling.entries.single { it.value == wire } },
+                        used = handling["used"]?.asText()?.let { wire -> PreviewUsageHandling.entries.single { it.value == wire } },
+                    )
                 },
             ),
         )

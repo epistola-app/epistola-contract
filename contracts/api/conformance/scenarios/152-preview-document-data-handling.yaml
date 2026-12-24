@@ -2,17 +2,17 @@
 #
 # SPDX-License-Identifier: EUPL-1.2
 
-id: preview-document-markings
-title: A preview asks for its markings with incomplete data, and the caller can read which were applied
+id: preview-document-data-handling
+title: A preview asks to mark missing, invalid and used data, and the caller can read what was applied
 why: >
-  `markings` (alpha, contract ADR 0013) has the server render a preview although required data is
-  missing, marking the places that need it, and highlight the places that use data. The data is sent
-  incomplete on purpose, so a client must pass it on as given: no check of its own that refuses it,
-  and no member filled in.
+  `dataHandling` (alpha, contract ADR 0013) has the server render a preview although data is missing
+  or invalid, marking the places that need it, and highlight the places that use data. The data is
+  incomplete and wrong on purpose (an empty list, a number for a name), so a client must pass it on as
+  given: no check of its own that refuses it, no member filled in and no value converted.
 
   The answer is a PDF, which cannot say whether the server honoured the request, so the server says
   it in the `X-EP-Preview-Markings` header. A client whose preview returns the bytes alone leaves the
-  caller unable to tell a document that uses no data from a server that ignored `markings`.
+  caller unable to tell a document that uses no data from a server that ignored `dataHandling`.
 
 action:
   name: preview-document
@@ -26,16 +26,18 @@ action:
     templateKey: invoice
     releaseId: d7k2m9px
     data:
+      customerName: 42
       lineItems: []
-    markings:
-      missingData: true
-      dataUsage: true
+    dataHandling:
+      missing: mark
+      invalid: mark
+      used: mark
 
 script:
   - status: 200
     contentType: application/pdf
     headers:
-      X-EP-Preview-Markings: missing-data, data-usage
+      X-EP-Preview-Markings: missing, invalid, used
     # "%PDF-1.7\n%\xe2\xe3\xcf\xd3\n1 0 obj\n<<>>\nendobj\n%%EOF\n"
     bodyBase64: JVBERi0xLjcKJeLjz9MKMSAwIG9iago8PD4+CmVuZG9iagolJUVPRgo=
 
@@ -51,12 +53,14 @@ expect:
           templateKey: invoice
           releaseId: d7k2m9px
           data:
+            customerName: 42
             lineItems: []
-          markings:
-            missingData: true
-            dataUsage: true
+          dataHandling:
+            missing: mark
+            invalid: mark
+            used: mark
         jsonNullOrAbsent: [versionRange, environmentKey, variantKey, registry]
   report:
     byteLength: 41
     sha256: 5f402992d916d5e8f644a7881f81e4b0bfa9d78311b352bb96b8d9224a599990
-    previewMarkings: missing-data, data-usage
+    previewMarkings: missing, invalid, used

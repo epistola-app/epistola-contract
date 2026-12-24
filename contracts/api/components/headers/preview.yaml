@@ -1,14 +1,14 @@
 # Response header of a preview: which markings the server applied. The body is a PDF, so this is
-# where a caller learns whether the server honoured the request's `markings`.
+# where a caller learns whether the server honoured the request's `dataHandling`.
 
 PreviewMarkings:
   x-experimental: true
   description: |
     The markings this preview was rendered with (alpha, `x-experimental`, contract ADR 0013): a
-    comma-separated list of `missing-data` and `data-usage`, one for each member of the request's
-    `markings` that was true and that the server honoured, whether or not there was anything to
-    mark. Absent when the request asked for none, or when the server does not support `markings`
-    and ignored it. Ignore a value you do not recognize; the order means nothing.
+    comma-separated list of `missing`, `invalid` and `used`, one for each member of the request's
+    `dataHandling` that was `mark` and that the server honoured, whether or not there was anything
+    to mark. Absent when the request asked for none, or when the server does not support
+    `dataHandling` and ignored it. Ignore a value you do not recognize; the order means nothing.
   schema:
     type: string
-  example: missing-data, data-usage
+  example: missing, invalid, used

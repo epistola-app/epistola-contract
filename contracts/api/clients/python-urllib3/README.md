@@ -261,15 +261,19 @@ A form cancelled or left to expire ends the job `cancelled`, with `cancel_reason
 
 ## Marking a preview (alpha)
 
-A preview can mark the PDF it returns (contract ADR 0013). `missingData` renders although required
-data is missing, and marks each place that needs it, where an ordinary preview is refused with
-`template-data-invalid`. `dataUsage` highlights where data is used, telling a value that is shown
-from one that only decides what is shown. Epistola Suite may not implement it yet, and a server that
+`dataHandling` says what a preview does with data (contract ADR 0013). By default, missing or
+invalid data is refused with `template-data-invalid`. `missing: mark` renders although required data
+is missing, and `invalid: mark` although supplied data is wrong, each marking the places in the PDF
+that need it. `used: mark` highlights where data is used, telling a value that is shown from one that
+only decides what is shown. Epistola Suite may not implement it yet, and a server that
 does not support it ignores it: the `X-EP-Preview-Markings` response header says what was applied, so
 use the `_with_http_info` variant:
 
 ```python
-from epistola_client import GenerationApi, PreviewDocumentRequest, PreviewMarkings
+from epistola_client import (
+    GenerationApi, PreviewDataHandling, PreviewDocumentRequest, PreviewFaultHandling,
+    PreviewUsageHandling,
+)
 
 preview = GenerationApi(http).preview_document_with_http_info(
     "acme-corp",
@@ -278,10 +282,14 @@ preview = GenerationApi(http).preview_document_with_http_info(
         catalog_key="letters",
         template_key="invoice",
         data={"customerName": "Acme B.V."},  # incomplete on purpose
-        markings=PreviewMarkings(missing_data=True, data_usage=True),
+        data_handling=PreviewDataHandling(
+            missing=PreviewFaultHandling.MARK,  # or REFUSE, the default
+            invalid=PreviewFaultHandling.MARK,
+            used=PreviewUsageHandling.MARK,
+        ),
     ),
 )
-applied = preview.headers.get("X-EP-Preview-Markings")  # "missing-data, data-usage", or None
+applied = preview.headers.get("X-EP-Preview-Markings")  # "missing, invalid, used", or None
 pdf = preview.data
 ```
 

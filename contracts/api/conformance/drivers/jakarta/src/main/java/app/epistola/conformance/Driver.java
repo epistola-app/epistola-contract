@@ -78,8 +78,10 @@ import app.epistola.client.jakarta.model.MergeIntoCatalogDraftResponse;
 import app.epistola.client.jakarta.model.Node;
 import app.epistola.client.jakarta.model.PartitionAssignment;
 import app.epistola.client.jakarta.model.PingRequest;
+import app.epistola.client.jakarta.model.PreviewDataHandling;
 import app.epistola.client.jakarta.model.PreviewDocumentRequest;
-import app.epistola.client.jakarta.model.PreviewMarkings;
+import app.epistola.client.jakarta.model.PreviewFaultHandling;
+import app.epistola.client.jakarta.model.PreviewUsageHandling;
 import app.epistola.client.jakarta.model.PublishReleaseToRegistryRequest;
 import app.epistola.client.jakarta.model.RegistryReleaseDto;
 import app.epistola.client.jakarta.model.RegistryReleaseListResponse;
@@ -716,7 +718,7 @@ public final class Driver {
     }
 
     /**
-     * Previews a document of the release {@code config.releaseId}, with {@code config.markings} when
+     * Previews a document of the release {@code config.releaseId}, with {@code config.dataHandling} when
      * present, and reports what arrived, byte for byte, plus the {@code X-EP-Preview-Markings} header,
      * read through {@code previewDocumentWithHttpInfo}. Only the members the scenario sets are sent.
      */
@@ -728,11 +730,19 @@ public final class Driver {
                 .templateKey(config.getString("templateKey"))
                 .releaseId(optional(config, "releaseId"))
                 .data(config.getJsonObject("data"));
-        JsonObject markings = config.getJsonObject("markings");
-        if (markings != null) {
-            request.markings(new PreviewMarkings()
-                    .missingData(markings.getBoolean("missingData", false))
-                    .dataUsage(markings.getBoolean("dataUsage", false)));
+        JsonObject members = config.getJsonObject("dataHandling");
+        if (members != null) {
+            PreviewDataHandling handling = new PreviewDataHandling();
+            if (members.containsKey("missing")) {
+                handling.missing(PreviewFaultHandling.fromValue(members.getString("missing")));
+            }
+            if (members.containsKey("invalid")) {
+                handling.invalid(PreviewFaultHandling.fromValue(members.getString("invalid")));
+            }
+            if (members.containsKey("used")) {
+                handling.used(PreviewUsageHandling.fromValue(members.getString("used")));
+            }
+            request.dataHandling(handling);
         }
         try (Response response = clients(baseUrl, config)
                 .api(GenerationApi.class)
