@@ -139,13 +139,17 @@ async function main() {
 // --- Actions ---
 
 async function ping(baseUrl, config) {
-  await new SystemApi(client(baseUrl, config)).ping({
+  const pong = await new SystemApi(client(baseUrl, config)).ping({
     pingRequest: {
       name: 'Conformance Driver',
       description: 'Drives the Node.js client through one conformance scenario',
       contact: 'conformance@epistola.app',
     },
   })
+
+  if (config.feature) {
+    await report(baseUrl, { supported: String(pong.details?.features?.includes(config.feature) ?? false) })
+  }
 }
 
 /** Reports what the client made of the last listing, `id` included while it is still served. */

@@ -78,6 +78,7 @@ import app.epistola.client.jakarta.model.MergeIntoCatalogDraftResponse;
 import app.epistola.client.jakarta.model.Node;
 import app.epistola.client.jakarta.model.PartitionAssignment;
 import app.epistola.client.jakarta.model.PingRequest;
+import app.epistola.client.jakarta.model.PongResponse;
 import app.epistola.client.jakarta.model.PreviewDataHandling;
 import app.epistola.client.jakarta.model.PreviewDocumentRequest;
 import app.epistola.client.jakarta.model.PreviewFaultHandling;
@@ -92,6 +93,7 @@ import app.epistola.client.jakarta.model.ReleaseCatalogDraftResponse;
 import app.epistola.client.jakarta.model.ReleaseDependencyDto;
 import app.epistola.client.jakarta.model.ReleasedChangeDto;
 import app.epistola.client.jakarta.model.ReleasedDependencyDto;
+import app.epistola.client.jakarta.model.ServerFeature;
 import app.epistola.client.jakarta.model.StencilContentDto;
 import app.epistola.client.jakarta.model.StencilUsageDto;
 import app.epistola.client.jakarta.model.CreateDataTypeRequest;
@@ -251,12 +253,18 @@ public final class Driver {
     // --- Actions ---
 
     private static void ping(String baseUrl, JsonObject config) {
-        clients(baseUrl, config)
+        PongResponse pong = clients(baseUrl, config)
                 .api(SystemApi.class)
                 .ping(new PingRequest()
                         .name("Conformance Driver")
                         .description("Drives the Jakarta client through one conformance scenario")
                         .contact("conformance@epistola.app"));
+
+        if (config.containsKey("feature")) {
+            List<ServerFeature> features = pong.getDetails() == null ? null : pong.getDetails().getFeatures();
+            boolean supported = features != null && features.contains(ServerFeature.fromValue(config.getString("feature")));
+            report(baseUrl, Map.of("supported", String.valueOf(supported)));
+        }
     }
 
     /** Reports what the client made of the last listing, {@code id} included while it is still served. */

@@ -238,7 +238,8 @@ info:
     - A cancelled job says why (`cancelReason`: `caller`, `user` or `expired`), and the collect
       stream delivers a `cancelled` result for a job with a form.
 
-    A server that does not support it ignores `interactive`, and its response carries none.
+    A server that does not support it ignores `interactive`, and its response carries none. One that
+    does lists `interactive-generation` in the `features` of an authenticated `ping`.
 
     ## Data handling in a preview
 
@@ -487,7 +488,9 @@ info:
     `x-experimental` are outside these rules.
 
     A server may ignore a request member it does not know. A member whose effect the caller must
-    rely on is therefore echoed in the response, as `interactive` is: a response without it means the server did not honour it.
+    rely on therefore has a name in `ServerFeature`, which `ping` lists when the server supports it,
+    and may be echoed in the response as well, as `interactive` is: a response without it means the
+    server did not honour it.
 
     A minor version adds members and parameters only after the existing ones, so the positional
     arguments of the generated clients keep their meaning; a major version may reorder them. A new optional parameter or member
@@ -508,6 +511,17 @@ info:
     releases (`listCatalogTemplates`), a dependency alias other than the catalog's key, interactive
     generation, and `dataHandling` in a preview among them. An operation a server does not implement yet answers 501
     `operation-not-implemented`.
+
+    A member of a request is different: a server that does not know it may ignore it, and answer as
+    if it was not sent. Such a feature has a name in `ServerFeature`, and an authenticated `ping`
+    lists the ones the server supports in `details.features` (contract ADR 0014). Check it before
+    offering or relying on the feature; the API version does not say, since a server may support a
+    version without its experimental parts. A server that sends no `features` supports none as far
+    as a caller can tell.
+
+    The list says what the server supports, not what a tenant may use: `ping` names no tenant, and a
+    feature that is off for one is refused where it is used. A server keeps listing a feature after
+    it stops being experimental.
   version: "2.2.0"
   contact:
     name: Epistola Team
@@ -1676,6 +1690,8 @@ components:
       $ref: './components/schemas/ping.yaml#/PongResponse'
     PongDetailsDto:
       $ref: './components/schemas/ping.yaml#/PongDetailsDto'
+    ServerFeature:
+      $ref: './components/schemas/ping.yaml#/ServerFeature'
 
     # Consumer schemas
     ConsumerDto:

@@ -13,13 +13,13 @@ ping:
       - **Unauthenticated**: Returns only `status` and `timestamp` — useful for load balancers,
         monitoring probes, and basic liveness checks.
       - **Authenticated**: Returns the full response including `details` with server version,
-        API spec version, and node identity. The client can also send its own metadata
+        API spec version, supported features, and node identity. The client can also send its own metadata
         (name, version, node ID) in the request body for server-side diagnostics.
 
       ## Recommended usage
 
       - **On startup**: Always ping once to verify the server is reachable and discover its
-        version before making business requests.
+        version and `features` before making business requests.
       - **Periodic health check**: Ping every **30–60 seconds** for ongoing health monitoring.
         More frequent pings add unnecessary load; less frequent pings delay issue detection.
       - **On-demand after failures**: When a business request fails, ping to determine whether

@@ -38,6 +38,12 @@ libraries.
   lists `preview-data-handling` in the `features` of `ping`; Epistola Suite may not implement it yet.
   Without `dataHandling` nothing changes. Two conformance scenarios (152 and 153) hold every client
   to sending it.
+- **A server says which features it supports** (contract ADR 0014): an authenticated `ping` has an
+  optional `details.features`, a list of the new enum `ServerFeature`. It names the features a server
+  may lack without refusing a request that uses them, since it ignores a request member it does not
+  know; `interactive-generation` is the first. Absent or empty means: rely on none. Epistola Suite may
+  not report it yet. Two conformance scenarios (202 and 203) hold every client to reading it, next
+  to a name it does not know and when the list is absent.
 - **`context` on a generation request** (epistola-suite#1590): data of the caller's own that
   Epistola stores with the job and returns unchanged on the result line from
   `collectGenerationResults`, on every status, and on the job's items, so a caller that keeps no

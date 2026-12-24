@@ -107,6 +107,19 @@ this client knows. That matters where a write replaces what was read: a template
 Edit template documents with a client at least as new as the server, and change a consumer's
 permissions by sending only the resources you change, never the object you read.
 
+## What the server supports
+
+A server may ignore a request member it does not support, so check before relying on one: an
+authenticated `ping` lists what the server supports in `details.features` (contract ADR 0014). No
+list means the server does not report any, so rely on none. It says what the server supports, not
+what your tenant may use.
+
+```python
+details = SystemApi(http).ping(PingRequest()).details
+if details and ServerFeature.INTERACTIVE_MINUS_GENERATION in (details.features or []):
+    ...  # offer the form
+```
+
 ## Error handling
 
 Install the opt-in problem-detail handler on the client
