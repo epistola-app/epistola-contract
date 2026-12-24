@@ -698,14 +698,13 @@ public static class Driver
 
     /// <summary>
     /// Previews a document of the release <c>config.releaseId</c>, with <c>config.dataHandling</c> when
-    /// present, and reports what arrived, byte for byte, plus the <c>X-EP-Preview-Markings</c> header.
-    /// Only the members the scenario sets are sent.
+    /// present, and reports what arrived, byte for byte. Only the members the scenario sets are sent.
     /// </summary>
     private static void PreviewDocument(string baseUrl, JsonElement config)
     {
         var (http, apiBase) = Client(baseUrl, config);
         var handling = config.TryGetProperty("dataHandling", out var members) ? members : (JsonElement?)null;
-        var response = new GenerationApi(http, apiBase).PreviewDocumentWithHttpInfo(
+        var file = new GenerationApi(http, apiBase).PreviewDocument(
             Str(config, "tenantKey"),
             new PreviewDocumentRequest(
                 registry: OptStr(config, "registry")!,
@@ -722,7 +721,7 @@ public static class Driver
                         used: OptStr(h, "used") is { } used ? Parse<PreviewUsageHandling>(used) : null)
                     : null!));
 
-        ReportBytes(baseUrl, response.Data, new() { ["previewMarkings"] = Header(response, "X-EP-Preview-Markings") });
+        ReportBytes(baseUrl, file);
     }
 
     /// <summary>
@@ -1594,13 +1593,13 @@ public static class Driver
             Str(config, "registry"), Str(config, "namespace"), Str(config, "catalogKey"), Str(config, "release"));
     }
 
-    private static void ReportBytes(string baseUrl, FileParameter file, Dictionary<string, object>? extra = null)
+    private static void ReportBytes(string baseUrl, FileParameter file)
     {
         using var buffer = new MemoryStream();
         file.Content.CopyTo(buffer);
         var bytes = buffer.ToArray();
 
-        Report(baseUrl, new Dictionary<string, object>(extra ?? new())
+        Report(baseUrl, new Dictionary<string, object>
         {
             ["byteLength"] = bytes.Length,
             ["sha256"] = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes)).ToLowerInvariant(),

@@ -2,15 +2,12 @@
 #
 # SPDX-License-Identifier: EUPL-1.2
 
-id: preview-document-data-handling-ignored
-title: A server that does not support dataHandling answers an ordinary preview, and the caller can tell
+id: preview-document-used-data
+title: A preview that only highlights used data does not relax the check on its data
 why: >
-  A server may ignore a request member it does not know, so one that predates `dataHandling`
-  (alpha, contract ADR 0013) renders complete data as an ordinary PDF. The missing `X-EP-Preview-Markings`
-  header is the only sign, and a client must report it as absent rather than fail on it.
-
-  Only `used` is asked for here. `missing` and `invalid` go out as null or not at all, never as
-  `mark`: that would have a newer server render data the caller expects it to refuse.
+  The members of `dataHandling` (alpha, contract ADR 0013) are independent. Only `used` is asked for
+  here, so `missing` and `invalid` go out as null or not at all, never as `mark`: that would have the
+  server render data the caller expects it to refuse.
 
 action:
   name: preview-document
@@ -50,4 +47,3 @@ expect:
   report:
     byteLength: 41
     sha256: 5f402992d916d5e8f644a7881f81e4b0bfa9d78311b352bb96b8d9224a599990
-    previewMarkings: 'null'

@@ -681,11 +681,10 @@ object Driver {
 
     /**
      * Previews a document of the release `config.releaseId`, with `config.dataHandling` when present, and
-     * reports what arrived, byte for byte, plus the `X-EP-Preview-Markings` header. Only the members
-     * the scenario sets are sent.
+     * reports what arrived, byte for byte. Only the members the scenario sets are sent.
      */
     private fun previewDocument(baseUrl: String, config: ObjectNode) {
-        val response = GenerationApi(restClient(baseUrl, config)).previewDocumentWithHttpInfo(
+        val resource = GenerationApi(restClient(baseUrl, config)).previewDocument(
             config["tenantKey"].asText(),
             PreviewDocumentRequest(
                 namespace = config["namespace"].asText(),
@@ -703,11 +702,7 @@ object Driver {
                 },
             ),
         )
-        reportBytes(
-            baseUrl,
-            response.body!!.inputStream.use { it.readBytes() },
-            mapOf("previewMarkings" to (response.headers.getFirst("X-EP-Preview-Markings") ?: "null")),
-        )
+        reportBytes(baseUrl, resource.inputStream.use { it.readBytes() })
     }
 
     /**
@@ -2087,12 +2082,12 @@ object Driver {
 
     private fun JsonNode.optionalBoolean(name: String): Boolean? = get(name)?.takeUnless { it.isNull }?.asBoolean()
 
-    private fun reportBytes(baseUrl: String, bytes: ByteArray, extra: Map<String, Any> = emptyMap()) = report(
+    private fun reportBytes(baseUrl: String, bytes: ByteArray) = report(
         baseUrl,
         mapOf(
             "byteLength" to bytes.size,
             "sha256" to MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) },
-        ) + extra,
+        ),
     )
 
     // --- Client assembly ---

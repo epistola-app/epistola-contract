@@ -4,7 +4,7 @@
 - **Date:** 2026-12-24
 - **Scope:** API contract (`contracts/api`), contract 2.x (additive, alpha)
 - **Related:** ADR 0011 (completing generation data in a form), whose rules on ignored request
-  members and on empty data this follows
+  members and on empty data this follows; ADR 0014 (server features)
 
 ## Context
 
@@ -58,16 +58,16 @@ The response stays a PDF. Returning JSON with the PDF and a list of places was c
 changes the response type of an operation every client has, and the point is what a person sees on
 the page. A caller that wants the missing fields as data has them from `validateTemplateData`.
 
-### The header says what was applied
+### Knowing whether the server supports it
 
-A server may ignore a request member it does not know, and a member whose effect the caller relies on
-is echoed. A PDF has nowhere to echo it, so the response carries `X-EP-Preview-Markings`, listing
-`missing`, `invalid` and `used` as applied. Without it, a highlighted preview of a template that uses
-no data and a preview from a server that ignored the request look the same.
+A server may ignore a request member it does not know, and a PDF cannot say so. A caller that asked
+for `used: mark` and got an ordinary document would take data for fixed text. So the feature has a
+name, `preview-data-handling`, in the `features` a server reports in `ping` (ADR 0014), and a caller
+checks that before offering it.
 
-The Jakarta client's methods return the body alone, so `previewDocument` gets a `…WithHttpInfo`
-sibling there, as operations answering with an `ETag` or a `Location` have. The other clients expose
-headers on every operation.
+A response header naming the markings applied was considered. It says so only after the request, most
+clients have to call a variant of the operation to read it, and once a server supports the feature it
+says nothing new.
 
 ### What is missing
 
@@ -175,7 +175,7 @@ reader. Markings may move lines and pages.
   never rendered with data missing or invalid.
 - A marked preview names fields of the data contract to a caller with only `DOCUMENT_GENERATE`. The
   refusal it replaces already did.
-- Every client sends and reads it, held by two conformance scenarios: one with every marking, one
-  against a server that ignores them. No scenario can check the markings in the PDF; the rules above
+- Every client sends it as given, held by two conformance scenarios: one with every marking, one that
+  leaves `missing` and `invalid` out. No scenario can check the markings in the PDF; the rules above
   are for the server's own tests.
-- Alpha: the members, the header and the rules may change once Suite has built it.
+- Alpha: the members and the rules may change once Suite has built it.

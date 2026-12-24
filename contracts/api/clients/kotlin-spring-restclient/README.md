@@ -550,11 +550,11 @@ invalid data is refused with `template-data-invalid`. `missing: mark` renders al
 is missing, and `invalid: mark` although supplied data is wrong, each marking the places in the PDF
 that need it. `used: mark` highlights where data is used, telling a value that is shown from one that
 only decides what is shown. Epistola Suite may not implement it yet, and a server that
-does not support it ignores it: the `X-EP-Preview-Markings` response header says what was applied, so
-use the `WithHttpInfo` variant:
+does not support it ignores it, so check that `ping` lists the feature `preview-data-handling` first
+("What the server supports"):
 
 ```kotlin
-val preview = api.previewDocumentWithHttpInfo("acme-corp", PreviewDocumentRequest(
+val preview = api.previewDocument("acme-corp", PreviewDocumentRequest(
     namespace = "acme-corp",
     catalogKey = "letters",
     templateKey = "invoice",
@@ -565,8 +565,7 @@ val preview = api.previewDocumentWithHttpInfo("acme-corp", PreviewDocumentReques
         used = PreviewUsageHandling.mark,
     ),
 ))
-val applied = preview.headers.getFirst("X-EP-Preview-Markings")  // "missing, invalid, used", or null
-preview.body!!.inputStream.use { input -> input.copyTo(outputStream) }
+preview.inputStream.use { input -> input.copyTo(outputStream) }
 ```
 
 ### Routing Keys

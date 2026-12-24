@@ -719,8 +719,7 @@ public final class Driver {
 
     /**
      * Previews a document of the release {@code config.releaseId}, with {@code config.dataHandling} when
-     * present, and reports what arrived, byte for byte, plus the {@code X-EP-Preview-Markings} header,
-     * read through {@code previewDocumentWithHttpInfo}. Only the members the scenario sets are sent.
+     * present, and reports what arrived, byte for byte. Only the members the scenario sets are sent.
      */
     private static void previewDocument(String baseUrl, JsonObject config) throws Exception {
         PreviewDocumentRequest request = new PreviewDocumentRequest()
@@ -744,15 +743,10 @@ public final class Driver {
             }
             request.dataHandling(handling);
         }
-        try (Response response = clients(baseUrl, config)
+        File file = clients(baseUrl, config)
                 .api(GenerationApi.class)
-                .previewDocumentWithHttpInfo(config.getString("tenantKey"), request)) {
-            File file = response.readEntity(File.class);
-            reportBytes(
-                    baseUrl,
-                    Files.readAllBytes(file.toPath()),
-                    Map.of("previewMarkings", String.valueOf(response.getHeaderString("X-EP-Preview-Markings"))));
-        }
+                .previewDocument(config.getString("tenantKey"), request);
+        reportBytes(baseUrl, Files.readAllBytes(file.toPath()));
     }
 
     /**
@@ -2559,18 +2553,11 @@ public final class Driver {
     }
 
     private static void reportBytes(String baseUrl, byte[] bytes) throws Exception {
-        reportBytes(baseUrl, bytes, Map.of());
-    }
-
-    private static void reportBytes(String baseUrl, byte[] bytes, Map<String, Object> extra) throws Exception {
         StringBuilder hex = new StringBuilder();
         for (byte b : MessageDigest.getInstance("SHA-256").digest(bytes)) {
             hex.append(String.format("%02x", b));
         }
-        Map<String, Object> values = new LinkedHashMap<>(extra);
-        values.put("byteLength", bytes.length);
-        values.put("sha256", hex.toString());
-        report(baseUrl, values);
+        report(baseUrl, Map.of("byteLength", bytes.length, "sha256", hex.toString()));
     }
 
     // --- Client assembly ---

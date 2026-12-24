@@ -374,11 +374,11 @@ invalid data is refused with `template-data-invalid`. `missing: mark` renders al
 is missing, and `invalid: mark` although supplied data is wrong, each marking the places in the PDF
 that need it. `used: mark` highlights where data is used, telling a value that is shown from one that
 only decides what is shown. Epistola Suite may not implement it yet, and a server that
-does not support it ignores it: the `X-EP-Preview-Markings` response header says what was applied, so
-use the `Raw` variant:
+does not support it ignores it, so check that `ping` lists the feature `preview-data-handling` first
+("What the server supports"):
 
 ```ts
-const preview = await new GenerationApi(client).previewDocumentRaw({
+const pdf = await new GenerationApi(client).previewDocument({
   tenantKey: 'acme-corp',
   previewDocumentRequest: {
     namespace: 'acme-corp',
@@ -388,8 +388,6 @@ const preview = await new GenerationApi(client).previewDocumentRaw({
     dataHandling: { missing: 'mark', invalid: 'mark', used: 'mark' }, // 'refuse' and 'plain' by default
   },
 })
-const applied = preview.raw.headers.get('X-EP-Preview-Markings') // "missing, invalid, used", or null
-const pdf = await preview.value()
 ```
 
 ## Template data validation

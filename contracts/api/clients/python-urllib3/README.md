@@ -266,8 +266,8 @@ invalid data is refused with `template-data-invalid`. `missing: mark` renders al
 is missing, and `invalid: mark` although supplied data is wrong, each marking the places in the PDF
 that need it. `used: mark` highlights where data is used, telling a value that is shown from one that
 only decides what is shown. Epistola Suite may not implement it yet, and a server that
-does not support it ignores it: the `X-EP-Preview-Markings` response header says what was applied, so
-use the `_with_http_info` variant:
+does not support it ignores it, so check that `ping` lists the feature `preview-data-handling` first
+("What the server supports"):
 
 ```python
 from epistola_client import (
@@ -275,7 +275,7 @@ from epistola_client import (
     PreviewUsageHandling,
 )
 
-preview = GenerationApi(http).preview_document_with_http_info(
+pdf = GenerationApi(http).preview_document(
     "acme-corp",
     PreviewDocumentRequest(
         namespace="acme-corp",
@@ -289,8 +289,6 @@ preview = GenerationApi(http).preview_document_with_http_info(
         ),
     ),
 )
-applied = preview.headers.get("X-EP-Preview-Markings")  # "missing, invalid, used", or None
-pdf = preview.data
 ```
 
 ## Your context, back with the result

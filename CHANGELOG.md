@@ -34,11 +34,10 @@ libraries.
   `minItems` shows a placeholder item, a condition that cannot be decided shows its content, and an
   invalid value shows as it was supplied. `used: mark` (`plain` by default) highlights where data is
   used, telling data that is **presented** (shown, formatted or not) from data that is only
-  **evaluated** (a condition, the list a table repeats over). The new response header
-  `X-EP-Preview-Markings` names the markings applied, and is absent from a server that does not
-  support them; Epistola Suite may not implement them yet. Without `dataHandling` nothing changes.
-  The Jakarta client gains `previewDocumentWithHttpInfo` to read the header. Two conformance
-  scenarios (152 and 153) hold every client to sending and reading it.
+  **evaluated** (a condition, the list a table repeats over). A server that supports it
+  lists `preview-data-handling` in the `features` of `ping`; Epistola Suite may not implement it yet.
+  Without `dataHandling` nothing changes. Two conformance scenarios (152 and 153) hold every client
+  to sending it.
 - **`context` on a generation request** (epistola-suite#1590): data of the caller's own that
   Epistola stores with the job and returns unchanged on the result line from
   `collectGenerationResults`, on every status, and on the job's items, so a caller that keeps no

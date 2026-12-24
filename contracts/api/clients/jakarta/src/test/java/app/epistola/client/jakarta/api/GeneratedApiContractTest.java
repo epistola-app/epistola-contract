@@ -539,8 +539,8 @@ class GeneratedApiContractTest {
      * Optimistic locking needs the {@code ETag} a read answers with, and a created resource or an
      * accepted generation job is addressed by the {@code Location} it answers with, but a
      * MicroProfile Rest Client method returns its body alone. The build gives every operation that
-     * answers with an {@code ETag} or a {@code Location}, and a preview, which answers with
-     * {@code X-EP-Preview-Markings}, a {@code WithHttpInfo} sibling returning the {@link Response}; this fails if one goes missing or stops matching its operation.
+     * answers with an {@code ETag} or a {@code Location} a {@code WithHttpInfo} sibling returning the
+     * {@link Response}; this fails if one goes missing or stops matching its operation.
      */
     @Test
     void every_operation_answering_with_an_etag_or_a_location_has_a_response_returning_sibling() {
@@ -567,9 +567,7 @@ class GeneratedApiContractTest {
                 "GenerationApi.generateDocument", "GenerationApi.generateDocumentBatch",
                 "ImagesApi.uploadImage", "QualityProfilesApi.createQualityProfile", "StencilsApi.createStencil",
                 "TemplatesApi.createTemplate",
-                "TenantsApi.createTenant", "ThemesApi.createTheme", "VariantsApi.createVariant",
-                // X-EP-Preview-Markings: the body is a PDF, so only the header says what was marked
-                "GenerationApi.previewDocument");
+                "TenantsApi.createTenant", "ThemesApi.createTheme", "VariantsApi.createVariant");
         assertEquals(
                 operations.stream().sorted().collect(Collectors.toList()),
                 GENERATED_APIS.stream()

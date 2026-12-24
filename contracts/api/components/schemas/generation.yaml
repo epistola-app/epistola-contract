@@ -128,8 +128,8 @@ PreviewDocumentRequest:
         ADR 0013; see "Data handling in a preview" in the API description). Omitted or null: missing
         or invalid data is refused and nothing is marked, as before.
 
-        A server that does not support it may ignore it. The response then has no
-        `X-EP-Preview-Markings` header, which is how a caller tells.
+        A server that does not support it may ignore it. One that does lists `preview-data-handling`
+        in the `features` of an authenticated `ping`.
       example: null
 
 PreviewDataHandling:

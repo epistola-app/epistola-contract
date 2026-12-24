@@ -244,8 +244,8 @@ info:
 
     (alpha, `x-experimental`, contract ADR 0013.) `previewDocument` refuses data that breaks the
     template's data contract, unless `dataHandling` says otherwise. Each of its members set to `mark`
-    puts markings in the PDF. The answer is a PDF as always, and its `X-EP-Preview-Markings` header
-    names the markings the server applied; a server that does not support them sends no such header.
+    puts markings in the PDF. The answer is a PDF as always. A server that does not support it may
+    ignore it; one that does lists `preview-data-handling` in the `features` of an authenticated `ping`.
     `missing` and `invalid` are separate: the fault left at `refuse` is still refused with 400
     `template-data-invalid`. With both at `mark`, no data is refused for breaking the data contract.
     Generation has no such setting and always refuses.
@@ -487,8 +487,7 @@ info:
     `x-experimental` are outside these rules.
 
     A server may ignore a request member it does not know. A member whose effect the caller must
-    rely on is therefore echoed in the response, as `interactive` is, or `dataHandling` in the
-    `X-EP-Preview-Markings` header: a response without it means the server did not honour it.
+    rely on is therefore echoed in the response, as `interactive` is: a response without it means the server did not honour it.
 
     A minor version adds members and parameters only after the existing ones, so the positional
     arguments of the generated clients keep their meaning; a major version may reorder them. A new optional parameter or member
@@ -2116,8 +2115,6 @@ components:
       $ref: './components/headers/concurrency.yaml#/ETag'
     Location:
       $ref: './components/headers/location.yaml#/Location'
-    PreviewMarkings:
-      $ref: './components/headers/preview.yaml#/PreviewMarkings'
 
   securitySchemes:
     bearerAuth:

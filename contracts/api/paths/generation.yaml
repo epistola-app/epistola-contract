@@ -20,8 +20,8 @@ preview-document:
       With `dataHandling` (alpha, `x-experimental`, contract ADR 0013) the preview marks the places
       that need missing or invalid data, instead of the request being refused for it, or highlights
       the places that use data; see "Data handling in a preview" in the API description. Epistola
-      Suite may not implement it yet: the `X-EP-Preview-Markings` response header says which markings
-      were applied.
+      Suite may not implement it yet: a server that does lists `preview-data-handling` in the `features`
+      of an authenticated `ping`.
     tags:
       - Generation
     x-required-permissions: [DOCUMENT_GENERATE]
@@ -41,9 +41,6 @@ preview-document:
     responses:
       '200':
         description: Preview PDF document
-        headers:
-          X-EP-Preview-Markings:
-            $ref: '../components/headers/preview.yaml#/PreviewMarkings'
         content:
           application/pdf:
             schema:

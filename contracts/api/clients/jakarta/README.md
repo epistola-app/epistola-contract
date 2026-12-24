@@ -286,8 +286,8 @@ a read (and an update) returns as the `ETag` response header. Send it back as `I
 refused with 412 `resource-modified` if someone changed the resource since you read it.
 
 A generated method returns the body alone, so each operation that answers with an `ETag` or a
-`Location` (every create, and the accepted `generateDocument` / `generateDocumentBatch` jobs), and
-`previewDocument`, has a sibling, `…WithHttpInfo`, with the same parameters, that returns the whole `Response`: read the
+`Location` (every create, and the accepted `generateDocument` / `generateDocumentBatch` jobs) has a
+sibling, `…WithHttpInfo`, with the same parameters, that returns the whole `Response`: read the
 header from it and the body with `readEntity`, and close it when done. An error still arrives as a
 `ProblemDetailException`.
 
@@ -478,11 +478,11 @@ invalid data is refused with `template-data-invalid`. `missing: mark` renders al
 is missing, and `invalid: mark` although supplied data is wrong, each marking the places in the PDF
 that need it. `used: mark` highlights where data is used, telling a value that is shown from one that
 only decides what is shown. Epistola Suite may not implement it yet, and a server that
-does not support it ignores it: the `X-EP-Preview-Markings` response header says what was applied, so
-read it through `previewDocumentWithHttpInfo`:
+does not support it ignores it, so check that `ping` lists the feature `preview-data-handling` first
+("What the server supports"):
 
 ```java
-try (Response preview = generationApi.previewDocumentWithHttpInfo("acme-corp", new PreviewDocumentRequest()
+File pdf = generationApi.previewDocument("acme-corp", new PreviewDocumentRequest()
         .namespace("acme-corp")
         .catalogKey("letters")
         .templateKey("invoice")
@@ -490,10 +490,7 @@ try (Response preview = generationApi.previewDocumentWithHttpInfo("acme-corp", n
         .dataHandling(new PreviewDataHandling()
                 .missing(PreviewFaultHandling.MARK)          // or REFUSE, the default
                 .invalid(PreviewFaultHandling.MARK)
-                .used(PreviewUsageHandling.MARK)))) {
-    String applied = preview.getHeaderString("X-EP-Preview-Markings");  // "missing, invalid, used", or null
-    File pdf = preview.readEntity(File.class);
-}
+                .used(PreviewUsageHandling.MARK)));
 ```
 
 ## Client-side validation

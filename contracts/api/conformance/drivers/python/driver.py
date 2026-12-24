@@ -488,12 +488,12 @@ def _download_document(base_url: str, config: dict) -> None:
 
 def _preview_document(base_url: str, config: dict) -> None:
     """Previews a document of the release ``config.releaseId``, with ``config.dataHandling`` when present,
-    and reports what arrived, byte for byte, plus the ``X-EP-Preview-Markings`` header. Only the
-    members the scenario sets are sent."""
+    and reports what arrived, byte for byte. Only the members the scenario sets are
+    sent."""
     optional = {name: config[name] for name in ("registry", "releaseId") if name in config}
     if "dataHandling" in config:
         optional["dataHandling"] = PreviewDataHandling(**config["dataHandling"])
-    response = GenerationApi(_client(base_url, config)).preview_document_with_http_info(
+    content = GenerationApi(_client(base_url, config)).preview_document(
         config["tenantKey"],
         PreviewDocumentRequest(
             namespace=config["namespace"],
@@ -503,7 +503,7 @@ def _preview_document(base_url: str, config: dict) -> None:
             **optional,
         ),
     )
-    _report_bytes(base_url, bytes(response.data), {"previewMarkings": _header(response, "X-EP-Preview-Markings")})
+    _report_bytes(base_url, bytes(content))
 
 
 def _get_generation_job_status(base_url: str, config: dict) -> None:
@@ -1940,8 +1940,8 @@ def _report_environment(base_url: str, environment, extra: dict | None = None) -
     )
 
 
-def _report_bytes(base_url: str, data: bytes, extra: dict | None = None) -> None:
-    _report(base_url, {"byteLength": len(data), "sha256": hashlib.sha256(data).hexdigest(), **(extra or {})})
+def _report_bytes(base_url: str, data: bytes) -> None:
+    _report(base_url, {"byteLength": len(data), "sha256": hashlib.sha256(data).hexdigest()})
 
 
 def _update_consumer(base_url: str, config: dict) -> None:
