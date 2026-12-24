@@ -26,6 +26,18 @@ libraries.
 
 ### Added
 
+- **`dataHandling` in a preview** (alpha, `x-experimental`, contract ADR 0013): `previewDocument`
+  takes an optional `dataHandling`, saying what to do with data that is `missing`, `invalid` or
+  `used`. `missing: mark` renders a preview although required data is missing, and `invalid: mark`
+  although supplied data breaks the data contract, each marking the places in the PDF that need it;
+  both are `refuse` by default, which is the refusal of today. A list with fewer items than its
+  `minItems` shows a placeholder item, a condition that cannot be decided shows its content, and an
+  invalid value shows as it was supplied. `used: mark` (`plain` by default) highlights where data is
+  used, telling data that is **presented** (shown, formatted or not) from data that is only
+  **evaluated** (a condition, the list a table repeats over). A server that supports it
+  lists `preview-data-handling` in the `features` of `ping`; Epistola Suite may not implement it yet.
+  Without `dataHandling` nothing changes. Two conformance scenarios (152 and 153) hold every client
+  to sending it.
 - **A server says which features it supports** (contract ADR 0014): an authenticated `ping` has an
   optional `details.features`, a list of the new enum `ServerFeature`. It names the features a server
   may lack without refusing a request that uses them, since it ignores a request member it does not

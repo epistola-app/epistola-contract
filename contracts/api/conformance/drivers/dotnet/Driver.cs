@@ -703,12 +703,13 @@ public static class Driver
     }
 
     /// <summary>
-    /// Previews a document of the release <c>config.releaseId</c> and reports what arrived, byte for
-    /// byte. Only the members the scenario sets are sent.
+    /// Previews a document of the release <c>config.releaseId</c>, with <c>config.dataHandling</c> when
+    /// present, and reports what arrived, byte for byte. Only the members the scenario sets are sent.
     /// </summary>
     private static void PreviewDocument(string baseUrl, JsonElement config)
     {
         var (http, apiBase) = Client(baseUrl, config);
+        var handling = config.TryGetProperty("dataHandling", out var members) ? members : (JsonElement?)null;
         var file = new GenerationApi(http, apiBase).PreviewDocument(
             Str(config, "tenantKey"),
             new PreviewDocumentRequest(
@@ -718,7 +719,13 @@ public static class Driver
                 templateKey: Str(config, "templateKey"),
                 releaseId: OptStr(config, "releaseId")!,
                 // Parsed with Newtonsoft, as for generation: the generated models serialize through it.
-                data: Newtonsoft.Json.JsonConvert.DeserializeObject(config.GetProperty("data").GetRawText())));
+                data: Newtonsoft.Json.JsonConvert.DeserializeObject(config.GetProperty("data").GetRawText()),
+                dataHandling: handling is { } h
+                    ? new PreviewDataHandling(
+                        missing: OptStr(h, "missing") is { } missing ? Parse<PreviewFaultHandling>(missing) : null,
+                        invalid: OptStr(h, "invalid") is { } invalid ? Parse<PreviewFaultHandling>(invalid) : null,
+                        used: OptStr(h, "used") is { } used ? Parse<PreviewUsageHandling>(used) : null)
+                    : null!));
 
         ReportBytes(baseUrl, file);
     }

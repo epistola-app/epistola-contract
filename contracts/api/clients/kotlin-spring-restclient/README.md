@@ -543,6 +543,31 @@ val document = api.downloadDocument("acme-corp", documentId)
 document.inputStream.use { input -> input.copyTo(outputStream) }
 ```
 
+### Marking a preview (alpha)
+
+`dataHandling` says what a preview does with data (contract ADR 0013). By default, missing or
+invalid data is refused with `template-data-invalid`. `missing: mark` renders although required data
+is missing, and `invalid: mark` although supplied data is wrong, each marking the places in the PDF
+that need it. `used: mark` highlights where data is used, telling a value that is shown from one that
+only decides what is shown. Epistola Suite may not implement it yet, and a server that
+does not support it ignores it, so check that `ping` lists the feature `preview-data-handling` first
+("What the server supports"):
+
+```kotlin
+val preview = api.previewDocument("acme-corp", PreviewDocumentRequest(
+    namespace = "acme-corp",
+    catalogKey = "letters",
+    templateKey = "invoice",
+    data = mapOf("customerName" to "Acme B.V."),  // incomplete on purpose
+    dataHandling = PreviewDataHandling(
+        missing = PreviewFaultHandling.mark,      // or refuse, the default
+        invalid = PreviewFaultHandling.mark,
+        used = PreviewUsageHandling.mark,
+    ),
+))
+preview.inputStream.use { input -> input.copyTo(outputStream) }
+```
+
 ### Routing Keys
 
 The `routingKey` determines which consumer node receives the result via the collect endpoint. Results with the same routing key always go to the same node (consistent hashing).

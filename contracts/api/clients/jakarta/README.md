@@ -486,6 +486,28 @@ generationApi.generateDocument(tenantKey, new GenerateDocumentRequest()
         .interactive(new InteractiveGenerationRequest().trigger(InteractiveGenerationTrigger.ALWAYS)));
 ```
 
+### Marking a preview (alpha)
+
+`dataHandling` says what a preview does with data (contract ADR 0013). By default, missing or
+invalid data is refused with `template-data-invalid`. `missing: mark` renders although required data
+is missing, and `invalid: mark` although supplied data is wrong, each marking the places in the PDF
+that need it. `used: mark` highlights where data is used, telling a value that is shown from one that
+only decides what is shown. Epistola Suite may not implement it yet, and a server that
+does not support it ignores it, so check that `ping` lists the feature `preview-data-handling` first
+("What the server supports"):
+
+```java
+File pdf = generationApi.previewDocument("acme-corp", new PreviewDocumentRequest()
+        .namespace("acme-corp")
+        .catalogKey("letters")
+        .templateKey("invoice")
+        .data(Map.of("customerName", "Acme B.V."))          // incomplete on purpose
+        .dataHandling(new PreviewDataHandling()
+                .missing(PreviewFaultHandling.MARK)          // or REFUSE, the default
+                .invalid(PreviewFaultHandling.MARK)
+                .used(PreviewUsageHandling.MARK)));
+```
+
 ## Client-side validation
 
 Two independent layers, both opt-in.

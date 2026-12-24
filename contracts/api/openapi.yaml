@@ -241,6 +241,76 @@ info:
     A server that does not support it ignores `interactive`, and its response carries none. One that
     does lists `interactive-generation` in the `features` of an authenticated `ping`.
 
+    ## Data handling in a preview
+
+    (alpha, `x-experimental`, contract ADR 0013.) `previewDocument` refuses data that breaks the
+    template's data contract, unless `dataHandling` says otherwise. Each of its members set to `mark`
+    puts markings in the PDF. The answer is a PDF as always. A server that does not support it may
+    ignore it; one that does lists `preview-data-handling` in the `features` of an authenticated `ping`.
+    `missing` and `invalid` are separate: the fault left at `refuse` is still refused with 400
+    `template-data-invalid`. With both at `mark`, no data is refused for breaking the data contract.
+    Generation has no such setting and always refuses.
+
+    **`missing: mark`** renders a document although required data is missing, and marks each place
+    that needs it. A marking names what is missing, as a JSON Pointer or a readable form of it.
+
+    - **What counts as missing**: a value the data contract requires, after its defaults are applied,
+      and the data leaves out; and an empty value the contract refuses, which is a null, an empty
+      text, or a list or object with fewer entries than `minItems` or `minProperties` asks for.
+      Absent optional data is not missing: the document renders without it, as it would for real.
+    - **Empty data is taken as given** (`{}`): everything required is missing. It is never replaced by
+      the template's example data.
+    - **A place that shows a missing value**, or a value formatted or computed from one, shows the
+      marking instead, never a result computed without it, such as a total of 0. An image or a
+      barcode is a marked box.
+    - **A list with too few items** renders the items it has and then one placeholder item, in which
+      every value of the item is marked as missing, so that the layout of a row shows; the marking
+      says how many items are missing. An empty list the contract allows renders as empty, unmarked.
+    - **A condition that cannot be decided** without the missing value renders the content it guards,
+      marked as conditional on that value, rather than silently leaving it out.
+    - A missing value the document uses nowhere has no place to mark. `validateTemplateData` lists
+      every missing field, used or not.
+
+    **`invalid: mark`** renders a document although supplied data is invalid, and marks each place
+    that uses it. A marking names the value that is invalid, in the same way.
+
+    - **What counts as invalid**: any value that breaks the data contract and is not missing as above,
+      such as one of the wrong type or format, out of range, outside an enumeration, or a list with
+      more items than `maxItems`.
+    - **A place that shows an invalid value** shows it as it was supplied, as plain text, marked. It is
+      never corrected or converted, and never used as a link or to fetch something: an image or a
+      barcode made from it is a marked box.
+    - **A value formatted or computed from an invalid one** is shown and marked when it can be
+      computed from the value as supplied. When it cannot, such as a total over a text, the marking
+      stands in its place, and the preview does not fail.
+    - **A list with too many items** renders them all, and the list is marked. **A value that is not a
+      list where one is needed** renders one placeholder item, whose values are marked as invalid; a
+      value that is not an object marks every place that uses a member of it.
+    - **A condition on an invalid value** is decided as usual when it can be, and its place is marked;
+      otherwise the content it guards renders, marked as conditional on that value.
+    - An invalid value the document uses nowhere has no place to mark; `validateTemplateData` lists it.
+
+    **`used: mark`** highlights each place that uses the data, in one of two ways:
+
+    - **presented**: a value from the data is shown, as it is, formatted (a date, an amount) or
+      computed with (a total, a joined name). The shown value is highlighted. An image or a barcode
+      made from data is presented too.
+    - **evaluated**: data only decides what is shown and is not shown itself: the condition around a
+      paragraph, the list a table repeats over, an expression that picks one of two fixed texts. The
+      place is marked as depending on data, without reading as data. When a condition leaves its
+      content out, or a list is empty, a marking stands where the content would have been.
+
+    A place can be both, such as a presented value inside a conditional paragraph, and shows both.
+    Where a server cannot tell, it marks the place as presented. A value from a data contract default,
+    or passed on through a stencil's parameter, is data as well; fixed text, page numbers and the
+    current date are not.
+
+    Missing, invalid, presented and evaluated look clearly different from each other, and not by color
+    alone. How they look is the server's choice and may change, as may the layout: markings can move
+    lines and page breaks, so do not compare a marked preview with the final document by position. A
+    place marked as missing or invalid is not also marked as using data; one that needs both a missing
+    and an invalid value is marked as missing and names both.
+
     ## Versions and version ranges
 
     A version (`ReleaseVersion`) is a SemVer core version, `MAJOR.MINOR.PATCH` without leading
@@ -438,8 +508,8 @@ info:
     Consumers API) among them, may still change. Epistola Suite, the server that implements this
     contract, may not implement them yet, nor every part of the rest: installing missing dependency
     releases when deploying, recording who requested a document, listing a stencil's usage in a released release, listing a catalog's templates across its
-    releases (`listCatalogTemplates`), a dependency alias other than the catalog's key, and
-    interactive generation among them. An operation a server does not implement yet answers 501
+    releases (`listCatalogTemplates`), a dependency alias other than the catalog's key, interactive
+    generation, and `dataHandling` in a preview among them. An operation a server does not implement yet answers 501
     `operation-not-implemented`.
 
     A member of a request is different: a server that does not know it may ignore it, and answer as
@@ -1943,6 +2013,12 @@ components:
     # Generation schemas
     PreviewDocumentRequest:
       $ref: './components/schemas/generation.yaml#/PreviewDocumentRequest'
+    PreviewDataHandling:
+      $ref: './components/schemas/generation.yaml#/PreviewDataHandling'
+    PreviewFaultHandling:
+      $ref: './components/schemas/generation.yaml#/PreviewFaultHandling'
+    PreviewUsageHandling:
+      $ref: './components/schemas/generation.yaml#/PreviewUsageHandling'
     GenerateDocumentRequest:
       $ref: './components/schemas/generation.yaml#/GenerateDocumentRequest'
     InteractiveGenerationRequest:

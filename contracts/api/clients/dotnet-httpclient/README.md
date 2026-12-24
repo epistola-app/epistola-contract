@@ -393,6 +393,31 @@ Free-form JSON is read and written as it arrived: a date-like string in `Data` s
 was, so an item's data goes back unchanged. Numbers are read as `double`, so a number beyond a
 double's precision comes back rounded.
 
+### Marking a preview
+
+**Alpha** (`x-experimental`).
+`dataHandling` says what a preview does with data (contract ADR 0013). By default, missing or
+invalid data is refused with `template-data-invalid`. `missing: mark` renders although required data
+is missing, and `invalid: mark` although supplied data is wrong, each marking the places in the PDF
+that need it. `used: mark` highlights where data is used, telling a value that is shown from one that
+only decides what is shown. Epistola Suite may not implement it yet, and a server that
+does not support it ignores it, so check that `ping` lists the feature `preview-data-handling` first
+("What the server supports"):
+
+```csharp
+var preview = generation.PreviewDocument("acme-corp", new PreviewDocumentRequest(
+    @namespace: "acme-corp",
+    catalogKey: "letters",
+    templateKey: "invoice",
+    data: JObject.Parse("""{"customerName": "Acme B.V."}"""),   // incomplete on purpose
+    dataHandling: new PreviewDataHandling(
+        missing: PreviewFaultHandling.Mark,      // or Refuse, the default
+        invalid: PreviewFaultHandling.Mark,
+        used: PreviewUsageHandling.Mark)));
+
+preview.Content.CopyTo(output);
+```
+
 ## Releases
 
 A catalog consists of releases, each a `draft` or `released`. A catalog has any number of drafts,

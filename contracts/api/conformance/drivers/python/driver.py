@@ -48,6 +48,7 @@ from epistola_client import (
     JwtSigner,
     MergeIntoCatalogDraftRequest,
     PingRequest,
+    PreviewDataHandling,
     PreviewDocumentRequest,
     PublishReleaseToRegistryRequest,
     ProblemDetailException,
@@ -491,9 +492,12 @@ def _download_document(base_url: str, config: dict) -> None:
 
 
 def _preview_document(base_url: str, config: dict) -> None:
-    """Previews a document of the release ``config.releaseId`` and reports what arrived, byte for
-    byte. Only the members the scenario sets are sent."""
+    """Previews a document of the release ``config.releaseId``, with ``config.dataHandling`` when present,
+    and reports what arrived, byte for byte. Only the members the scenario sets are
+    sent."""
     optional = {name: config[name] for name in ("registry", "releaseId") if name in config}
+    if "dataHandling" in config:
+        optional["dataHandling"] = PreviewDataHandling(**config["dataHandling"])
     content = GenerationApi(_client(base_url, config)).preview_document(
         config["tenantKey"],
         PreviewDocumentRequest(

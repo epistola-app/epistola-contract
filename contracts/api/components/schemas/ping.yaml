@@ -102,7 +102,7 @@ PongDetailsDto:
         refusing a request that uses them (see "Experimental parts and server support" in the API
         description). In no particular order. Absent or empty: none, or a server that does not
         report them, which is to be read the same way: do not rely on any.
-      example: [interactive-generation]
+      example: [interactive-generation, preview-data-handling]
 
 ServerFeature:
   type: string
@@ -111,4 +111,6 @@ ServerFeature:
     member it does not know. Ignore a value you do not recognize.
 
     - `interactive-generation`: `interactive` on `generateDocument` (alpha, contract ADR 0011).
-  enum: [interactive-generation]
+    - `preview-data-handling`: `dataHandling` on `previewDocument`, all of its members (alpha,
+      contract ADR 0013).
+  enum: [interactive-generation, preview-data-handling]
