@@ -51,6 +51,7 @@ import app.epistola.client.model.PingRequest
 import app.epistola.client.model.PreviewDocumentRequest
 import app.epistola.client.model.PublishReleaseToRegistryRequest
 import app.epistola.client.model.ReleaseCatalogDraftRequest
+import app.epistola.client.model.ServerFeature
 import app.epistola.client.model.TemplateDocument
 import app.epistola.client.model.CreateDataTypeRequest
 import app.epistola.client.model.DataTypeDto
@@ -196,13 +197,18 @@ object Driver {
     // --- Actions ---
 
     private fun ping(baseUrl: String, config: ObjectNode) {
-        SystemApi(restClient(baseUrl, config)).ping(
+        val pong = SystemApi(restClient(baseUrl, config)).ping(
             PingRequest(
                 name = "Conformance Driver",
                 description = "Drives the Kotlin client through one conformance scenario",
                 contact = "conformance@epistola.app",
             ),
         )
+
+        config.optionalText("feature")?.let { name ->
+            val feature = ServerFeature.entries.single { it.value == name }
+            report(baseUrl, mapOf("supported" to (feature in pong.details?.features.orEmpty()).toString()))
+        }
     }
 
     /** Reports what the client made of the last listing, `id` included while it is still served. */

@@ -129,6 +129,20 @@ this client knows. That matters where a write replaces what was read: a template
 Edit template documents with a client at least as new as the server, and change a consumer's
 permissions by sending only the resources you change, never the object you read.
 
+## What the server supports
+
+A server may ignore a request member it does not support, so check before relying on one: an
+authenticated `ping` lists what the server supports in `details.features` (contract ADR 0014). No
+list means the server does not report any, so rely on none. It says what the server supports, not
+what your tenant may use.
+
+```ts
+const { details } = await new SystemApi(client).ping({ pingRequest: {} })
+if (details?.features?.includes('interactive-generation')) {
+  // offer the form
+}
+```
+
 ## Error handling
 
 Catch `ProblemDetailException` and switch on `typeSlug` against `KnownProblemSlugs`. The slug list is

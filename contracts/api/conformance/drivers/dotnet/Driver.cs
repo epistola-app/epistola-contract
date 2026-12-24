@@ -131,10 +131,16 @@ public static class Driver
     private static void Ping(string baseUrl, JsonElement config)
     {
         var (http, apiBase) = Client(baseUrl, config);
-        new SystemApi(http, apiBase).Ping(new PingRequest(
+        var pong = new SystemApi(http, apiBase).Ping(new PingRequest(
             name: "Conformance Driver",
             description: "Drives the .NET client through one conformance scenario",
             contact: "conformance@epistola.app"));
+
+        if (OptStr(config, "feature") is { } feature)
+        {
+            var supported = pong.Details?.Features?.Contains(Parse<ServerFeature>(feature)) ?? false;
+            Report(baseUrl, new Dictionary<string, object> { ["supported"] = supported ? "true" : "false" });
+        }
     }
 
     /// <summary>
