@@ -186,6 +186,21 @@ this client knows, and an unknown enum value goes out as `unknown_default_open_a
 documents with a client at least as new as the server, and change a consumer's permissions by
 sending only the resources you change, never the object you read.
 
+## What the server supports
+
+A server may ignore a request member it does not support, so check before relying on one: an
+authenticated `ping` lists what the server supports in `details.features` (contract ADR 0014). No
+list means the server does not report any, so rely on none. It says what the server supports, not
+what your tenant may use.
+
+```java
+PongDetailsDto details = systemApi.ping(new PingRequest()).getDetails();
+if (details != null && details.getFeatures() != null
+        && details.getFeatures().contains(ServerFeature.INTERACTIVE_GENERATION)) {
+    // offer the form
+}
+```
+
 ## Error handling
 
 `application/problem+json` responses arrive as a typed `ProblemDetailException`, with no

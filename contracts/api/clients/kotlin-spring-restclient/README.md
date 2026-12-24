@@ -713,6 +713,20 @@ println("Server version: ${pong.details?.serverVersion}")
 println("My partitions: ${pong.details?.partitions?.mine}")
 ```
 
+### What the server supports
+
+A server may ignore a request member it does not support, so check before relying on one: an
+authenticated `ping` lists what the server supports in `details.features` (contract ADR 0014). No
+list means the server does not report any, so rely on none. It says what the server supports, not
+what your tenant may use.
+
+```kotlin
+val features = systemApi.ping(PingRequest()).details?.features.orEmpty()
+if (ServerFeature.interactiveMinusGeneration in features) {
+    // offer the form
+}
+```
+
 ## Client-Side Validation
 
 The client includes generated `.validate()` extension functions for request DTOs:

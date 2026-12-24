@@ -52,6 +52,7 @@ from epistola_client import (
     PublishReleaseToRegistryRequest,
     ProblemDetailException,
     ReleaseCatalogDraftRequest,
+    ServerFeature,
     ResultCollector,
     StencilsApi,
     SystemApi,
@@ -178,13 +179,17 @@ def main() -> int:
 
 
 def _ping(base_url: str, config: dict) -> None:
-    SystemApi(_client(base_url, config)).ping(
+    pong = SystemApi(_client(base_url, config)).ping(
         PingRequest(
             name="Conformance Driver",
             description="Drives the Python client through one conformance scenario",
             contact="conformance@epistola.app",
         )
     )
+
+    if "feature" in config:
+        features = (pong.details.features if pong.details else None) or []
+        _report(base_url, {"supported": "true" if ServerFeature(config["feature"]) in features else "false"})
 
 
 def _list_templates(base_url: str, config: dict) -> None:
