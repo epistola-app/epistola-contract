@@ -26,6 +26,9 @@ libraries.
 
 ### Added
 
+- **Proposed: a theme can be based on another theme** (contract ADR 0015, epistola-suite#1550). The ADR
+  describes one base per theme, also from another catalog, and how each part of a theme is
+  overridden. Nothing in the API or the catalog format changes yet.
 - **`dataHandling` in a preview** (alpha, `x-experimental`, contract ADR 0013): `previewDocument`
   takes an optional `dataHandling`, saying what to do with data that is `missing`, `invalid` or
   `used`. `missing: mark` renders a preview although required data is missing, and `invalid: mark`
