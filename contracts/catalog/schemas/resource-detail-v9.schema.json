@@ -168,6 +168,30 @@
       ],
       "additionalProperties": false
     },
+    "ThemeBaseRef": {
+      "description": "A reference to the theme another theme is based on: the shape of the manifest's CatalogThemeRef.",
+      "type": "object",
+      "properties": {
+        "key": {
+          "description": "Key of the theme resource.",
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+          "minLength": 3,
+          "maxLength": 50
+        },
+        "catalogKey": {
+          "description": "The alias of the catalog holding the theme, as catalogDependencies declares it. Omitted means this catalog; a catalog never names itself by its own key.",
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$",
+          "minLength": 3,
+          "maxLength": 50
+        }
+      },
+      "required": [
+        "key"
+      ],
+      "additionalProperties": false
+    },
     "ThemeResource": {
       "type": "object",
       "properties": {
@@ -230,6 +254,10 @@
         },
         "defaultBlockStyles": {
           "$ref": "theme-v8.schema.json#/$defs/DefaultBlockStyles"
+        },
+        "basedOn": {
+          "description": "The theme this theme is based on (contract ADR 0015): this theme holds only what differs, and inherits the rest. In this catalog, or in another catalog this catalog depends on. A chain has at most five themes and never returns to one already in it. Left out when the theme has no base.",
+          "$ref": "#/$defs/ThemeBaseRef"
         },
         "tags": {
           "type": "array",

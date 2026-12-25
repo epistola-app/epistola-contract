@@ -17,6 +17,7 @@ import type {
   CatalogThemeRef,
   ResourceDetail,
   StencilResource,
+  ThemeResource,
   TemplateResource,
   ThemeRefOverride,
   VariantEntry,
@@ -273,3 +274,10 @@ const currency: DataTypeResource = { type: 'dataType', key: 'currency', name: 'C
 const dataTypeDetail: ResourceDetail = { schemaVersion: 9, resource: address }
 void currency
 void dataTypeDetail
+
+// A theme based on another (wire v9, contract ADR 0015): in its own catalog, or by alias in another.
+const parksTheme: ThemeResource = { type: 'theme', key: 'parks', name: 'Parks', basedOn: { key: 'house-style', catalogKey: 'brand' } }
+// @ts-expect-error a base names its theme by key
+const keylessBase: ThemeResource = { type: 'theme', key: 'parks', name: 'Parks', basedOn: { catalogKey: 'brand' } }
+void parksTheme
+void keylessBase

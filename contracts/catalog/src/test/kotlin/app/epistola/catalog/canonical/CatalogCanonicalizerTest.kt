@@ -309,6 +309,18 @@ class CatalogCanonicalizerTest {
         }
     }
 
+    @Test
+    fun `a theme's base is content, and a theme without one keeps its fingerprint`() {
+        val original = wireV8Archive()
+        val theme = original.resourceDetails.getValue("theme/default").resource as ThemeResource
+        val based = inMemory(original, theme.copy(basedOn = CatalogThemeRef("house-style")))
+        val elsewhere = inMemory(original, theme.copy(basedOn = CatalogThemeRef("house-style", "brand")))
+
+        val fingerprints = listOf(original, based, elsewhere).map { CatalogCanonicalizer.fingerprint(it, CatalogFingerprintVersion.V6) }
+        assertEquals(3, fingerprints.toSet().size)
+        assertEquals(CatalogCanonicalizer.fingerprint(original, CatalogFingerprintVersion.V6), CatalogCanonicalizer.fingerprint(inMemory(original, theme), CatalogFingerprintVersion.V6))
+    }
+
     private fun wireV8Archive(): CatalogArchive {
         val manifest = resource("wire-v8/catalog.json").use { mapper.readValue(it, CatalogManifest::class.java) }
         val details = listOf("theme/default", "template/letter").associateWith { key ->

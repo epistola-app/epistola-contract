@@ -99,6 +99,12 @@ The shape of a style map is an error, `TEMPLATE_NODE_PROPERTY_INVALID`:
 
 Style values are not checked, for these properties as for the others.
 
+A theme's `basedOn` (wire v9, contract ADR 0015) is a theme reference: a missing theme is
+`CATALOG_RESOURCE_REFERENCE_MISSING` and an undeclared alias `CATALOG_DEPENDENCY_CATALOG_UNDECLARED`. A
+theme that is based on itself through its bases is `CATALOG_THEME_BASE_CYCLE`, and one in a chain of
+more than five themes `CATALOG_THEME_BASE_TOO_DEEP`. A chain into another catalog is followed only when
+the consumer gives a `ResourceValidationContext.themeScope`.
+
 A theme's `spacingUnit` is the base of the spacing scale, in points: every `sp` value is a multiple
 of it (`2sp` at 4 is 8pt), and absent means 4pt. From wire v8 it is 0.5 to 16 with at most two
 decimals, as the API takes it (`CATALOG_THEME_SPACING_UNIT_INVALID`); an archive written before

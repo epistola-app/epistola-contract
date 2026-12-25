@@ -134,8 +134,8 @@ In a merge (ADR 0005), `basedOn` is one value.
 
 A draft cannot be released, and an archive is invalid, when a theme:
 
-- names a base that does not exist (`CATALOG_THEME_BASE_NOT_FOUND`), or an undeclared alias
-  (`CATALOG_DEPENDENCY_CATALOG_UNDECLARED`, as for every reference);
+- names a base that does not exist (`CATALOG_RESOURCE_REFERENCE_MISSING`) or an undeclared alias
+  (`CATALOG_DEPENDENCY_CATALOG_UNDECLARED`), as for every reference;
 - is, through its bases, based on itself (`CATALOG_THEME_BASE_CYCLE`);
 - has a chain longer than five (`CATALOG_THEME_BASE_TOO_DEEP`).
 

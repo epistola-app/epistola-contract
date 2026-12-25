@@ -253,3 +253,16 @@ visual-rhythm default is gone from the registry; a theme owns it now.
   from the registry lose it: that is the breaking part of this change.
 - V5 and V6 cover `defaultBlockStyles`; the legacy algorithms (V1 to V4) leave it out
   (`CatalogV8Additions`), so no fingerprint published before it moves.
+
+### A theme based on another theme (wire v9, contract ADR 0015)
+
+- `ThemeResource.basedOn` (`{key, catalogKey?}`) names a theme of the same catalog, or of a declared
+  dependency by its alias. The theme then holds only what differs. `ThemeBases.resolve` (npm:
+  `resolveThemeBases`) gives the whole theme; a consumer that renders, or asks what a theme styles, uses
+  that and not the stored resource.
+- It joined wire v9 before contract 2.2.0. A release candidate of 2.2 writes v9 without it and refuses a
+  theme that has it (`CATALOG_SCHEMA_UNKNOWN`). Wire v8 and earlier have no such member.
+- A theme without a base is written without the member, so no existing fingerprint moves. V6 covers
+  `basedOn` as part of the theme, and a base in another catalog through that dependency's pinned release.
+- An inherited `fontFamily` reference is read in the catalog of the theme that set it, which the
+  resolved theme's sources name.

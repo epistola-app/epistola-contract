@@ -1,0 +1,343 @@
+{
+  "description": "Catalog versions for the theme base cases (contract ADR 0015). Each scope is one catalog version: its themes by key, and the scope each alias it declares resolves to. An alias listed with null is declared, but its content is not at hand.",
+  "scopes": {
+    "brand": {
+      "catalog": {
+        "registry": "acme.com",
+        "namespace": "acme",
+        "key": "brand",
+        "version": "1.0.0"
+      },
+      "aliases": {
+        "fonts": null
+      },
+      "themes": {
+        "house-style": {
+          "type": "theme",
+          "key": "house-style",
+          "name": "House Style",
+          "description": "The house style",
+          "documentStyles": {
+            "fontFamily": {
+              "catalogKey": "fonts",
+              "key": "source-sans"
+            },
+            "color": "#111111",
+            "fontSize": "11pt"
+          },
+          "pageSettings": {
+            "format": "Letter",
+            "orientation": "landscape",
+            "margins": {
+              "top": 20,
+              "right": 25,
+              "bottom": 20,
+              "left": 25
+            },
+            "backgroundColor": "#fafafa"
+          },
+          "blockStylePresets": {
+            "heading": {
+              "label": "House heading",
+              "styles": {
+                "color": "#000080",
+                "fontSize": "18pt",
+                "marginTop": "4sp"
+              },
+              "applicableTo": [
+                "text"
+              ]
+            },
+            "callout": {
+              "label": "Callout",
+              "styles": {
+                "padding": "2sp"
+              }
+            }
+          },
+          "spacingUnit": 4.5,
+          "defaultBlockStyles": {
+            "marginBottom": "2sp",
+            "marginTop": "1sp"
+          }
+        },
+        "remote-based": {
+          "type": "theme",
+          "key": "remote-based",
+          "name": "Remote Based",
+          "basedOn": {
+            "key": "unknown-yet",
+            "catalogKey": "fonts"
+          }
+        }
+      }
+    },
+    "parks": {
+      "catalog": {
+        "registry": "acme.com",
+        "namespace": "acme",
+        "key": "parks",
+        "version": "1.0.0"
+      },
+      "aliases": {
+        "brand": "brand",
+        "remote": null
+      },
+      "themes": {
+        "plain": {
+          "type": "theme",
+          "key": "plain",
+          "name": "Plain",
+          "documentStyles": {
+            "color": "#222222",
+            "fontSize": null
+          }
+        },
+        "parks": {
+          "type": "theme",
+          "key": "parks",
+          "name": "Parks",
+          "tags": [
+            "green"
+          ],
+          "basedOn": {
+            "key": "house-style",
+            "catalogKey": "brand"
+          },
+          "documentStyles": {
+            "color": "#1f5130"
+          },
+          "blockStylePresets": {
+            "heading": {
+              "label": "Heading",
+              "styles": {
+                "color": "#2e7d32"
+              }
+            },
+            "tree/leaf": {
+              "label": "Leaf",
+              "styles": {
+                "color": "#00ff00"
+              }
+            }
+          }
+        },
+        "parks-events": {
+          "type": "theme",
+          "key": "parks-events",
+          "name": "Parks Events",
+          "basedOn": {
+            "key": "parks"
+          },
+          "documentStyles": {
+            "fontFamily": {
+              "key": "event-sans"
+            }
+          },
+          "spacingUnit": 6.5
+        },
+        "house-style": {
+          "type": "theme",
+          "key": "house-style",
+          "name": "House Style",
+          "basedOn": {
+            "key": "house-style",
+            "catalogKey": "brand"
+          }
+        },
+        "shorthand": {
+          "type": "theme",
+          "key": "shorthand",
+          "name": "Shorthand",
+          "basedOn": {
+            "key": "house-style",
+            "catalogKey": "brand"
+          },
+          "defaultBlockStyles": {
+            "margin": "3sp"
+          },
+          "blockStylePresets": {
+            "heading": {
+              "label": "Heading",
+              "styles": {
+                "margin": "0"
+              },
+              "applicableTo": []
+            },
+            "callout": {
+              "label": "Callout",
+              "styles": {
+                "paddingTop": "1sp"
+              }
+            }
+          }
+        },
+        "paper": {
+          "type": "theme",
+          "key": "paper",
+          "name": "Paper",
+          "basedOn": {
+            "key": "house-style",
+            "catalogKey": "brand"
+          },
+          "pageSettings": {
+            "margins": {
+              "top": 5
+            }
+          }
+        },
+        "null-style": {
+          "type": "theme",
+          "key": "null-style",
+          "name": "Null Style",
+          "basedOn": {
+            "key": "house-style",
+            "catalogKey": "brand"
+          },
+          "documentStyles": {
+            "color": null
+          }
+        },
+        "missing-base": {
+          "type": "theme",
+          "key": "missing-base",
+          "name": "Missing Base",
+          "basedOn": {
+            "key": "gone"
+          }
+        },
+        "undeclared": {
+          "type": "theme",
+          "key": "undeclared",
+          "name": "Undeclared",
+          "basedOn": {
+            "key": "house-style",
+            "catalogKey": "nowhere"
+          }
+        },
+        "own-key": {
+          "type": "theme",
+          "key": "own-key",
+          "name": "Own Key",
+          "basedOn": {
+            "key": "plain",
+            "catalogKey": "parks"
+          }
+        },
+        "remote": {
+          "type": "theme",
+          "key": "remote",
+          "name": "Remote",
+          "basedOn": {
+            "key": "any-theme",
+            "catalogKey": "remote"
+          }
+        },
+        "remote-deeper": {
+          "type": "theme",
+          "key": "remote-deeper",
+          "name": "Remote Deeper",
+          "basedOn": {
+            "key": "remote-based",
+            "catalogKey": "brand"
+          }
+        },
+        "self": {
+          "type": "theme",
+          "key": "self",
+          "name": "Self",
+          "basedOn": {
+            "key": "self"
+          }
+        },
+        "loop-a": {
+          "type": "theme",
+          "key": "loop-a",
+          "name": "Loop A",
+          "basedOn": {
+            "key": "loop-b"
+          }
+        },
+        "loop-b": {
+          "type": "theme",
+          "key": "loop-b",
+          "name": "Loop B",
+          "basedOn": {
+            "key": "loop-a"
+          }
+        },
+        "into-loop": {
+          "type": "theme",
+          "key": "into-loop",
+          "name": "Into Loop",
+          "basedOn": {
+            "key": "loop-a"
+          }
+        },
+        "deep-1": {
+          "type": "theme",
+          "key": "deep-1",
+          "name": "Deep 1",
+          "basedOn": {
+            "key": "deep-2"
+          },
+          "documentStyles": {
+            "fontSize": "1pt"
+          }
+        },
+        "deep-2": {
+          "type": "theme",
+          "key": "deep-2",
+          "name": "Deep 2",
+          "basedOn": {
+            "key": "deep-3"
+          },
+          "documentStyles": {
+            "fontSize": "2pt"
+          }
+        },
+        "deep-3": {
+          "type": "theme",
+          "key": "deep-3",
+          "name": "Deep 3",
+          "basedOn": {
+            "key": "deep-4"
+          },
+          "documentStyles": {
+            "fontSize": "3pt"
+          }
+        },
+        "deep-4": {
+          "type": "theme",
+          "key": "deep-4",
+          "name": "Deep 4",
+          "basedOn": {
+            "key": "deep-5"
+          },
+          "documentStyles": {
+            "fontSize": "4pt"
+          }
+        },
+        "deep-5": {
+          "type": "theme",
+          "key": "deep-5",
+          "name": "Deep 5",
+          "basedOn": {
+            "key": "deep-6"
+          },
+          "documentStyles": {
+            "fontSize": "5pt"
+          }
+        },
+        "deep-6": {
+          "type": "theme",
+          "key": "deep-6",
+          "name": "Deep 6",
+          "documentStyles": {
+            "fontSize": "6pt"
+          }
+        }
+      }
+    }
+  }
+}
