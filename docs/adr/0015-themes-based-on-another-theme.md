@@ -1,6 +1,6 @@
 # ADR 0015: A theme can be based on another theme
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-25
 - **Scope:** portable catalog contract (`contracts/catalog`: theme resource, validation, wire v9) and
   API contract (`contracts/api`), contract 2.2 (additive)
@@ -106,6 +106,7 @@ The chain is resolved from its last base up. At each step:
 Because `format` and `orientation` read as A4 portrait when left out, a theme that only wants another
 margin must also state the paper it wants, and no longer follows its base's paper. An editor fills in
 the base's values when an author starts overriding page settings.
+This is accepted: the alternative changes the type of `pageSettings` in every client.
 
 ### 3. References mean what they mean where they are written
 
@@ -191,8 +192,3 @@ answer is to move from the release candidate to 2.2.0. After 2.2.0, v9 is fixed.
 - **Choosing a theme per generation request or per installation.** With this ADR a brand can be a small
   theme on a shared base, but how a render picks it is a separate decision.
 - **Telling a catalog that a newer release of its base exists**, which ADR 0007 calls a suite feature.
-
-## Open question
-
-**Paper size.** Is it acceptable that a theme that overrides a margin also fixes its paper (part 2)?
-Proposed: yes, since the alternative changes a type in every client.
