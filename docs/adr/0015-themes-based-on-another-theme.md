@@ -2,8 +2,8 @@
 
 - **Status:** Proposed
 - **Date:** 2026-12-25
-- **Scope:** portable catalog contract (`contracts/catalog`: theme resource, validation, a new wire
-  version) and API contract (`contracts/api`), contract 2.x (additive)
+- **Scope:** portable catalog contract (`contracts/catalog`: theme resource, validation, wire v9) and
+  API contract (`contracts/api`), contract 2.2 (additive)
 - **Related:** [ADR 0002](0002-intermediate-releases.md) (what a change does to the release number),
   [ADR 0003](0003-catalog-identity-and-distribution.md) (dependencies, aliases, pins),
   [ADR 0007](0007-themes-per-catalog.md) (themes and presets per catalog),
@@ -159,14 +159,16 @@ theme does not style is not reported when a base styles it.
 - An older server ignores `basedOn` and stores a theme without its base, so `theme-inheritance` is added
   to `ServerFeature` (ADR 0014).
 
-### 7. A new wire version
+### 7. Part of wire v9
 
-A v9 consumer that ignored `basedOn` would render the department's theme without the house style, and
-its schema refuses the member anyway. So `basedOn` needs a new wire version, the next after the one in
-the contract release it ships in: **v10, in contract 2.3**, since v9 is already in 2.2's release
-candidates. The migration from v9 changes nothing, and themes without `basedOn` keep their fingerprint.
+`basedOn` joins wire v9 before contract 2.2.0 is final, rather than waiting for a version of its own in
+2.3. Installations then upgrade once for data types and theme bases together, and the feature is
+optional: a theme without `basedOn` is written, and fingerprinted, as before.
 
-As with v9, an installation that receives releases must be upgraded before the one that sends them.
+The cost is that the release candidates of 2.2 write and read v9 without it. Their archives stay valid.
+A consumer built on one refuses an archive whose theme has a base, because the v9 schema closes
+`ThemeResource` to members it does not know; it does not render the theme without its house style. The
+answer is to move from the release candidate to 2.2.0. After 2.2.0, v9 is fixed.
 
 ## Consequences
 
@@ -190,10 +192,7 @@ As with v9, an installation that receives releases must be upgraded before the o
   theme on a shared base, but how a render picks it is a separate decision.
 - **Telling a catalog that a newer release of its base exists**, which ADR 0007 calls a suite feature.
 
-## Open questions
+## Open question
 
-1. **2.3 or 2.2?** Adding `basedOn` to v9 before 2.2.0 is final would save a wire version, and an
-   upgrade order for installations. It would delay 2.2, and v9 archives written by its release
-   candidates would share a version with a format they do not know. Proposed: 2.3.
-2. **Paper size.** Is it acceptable that a theme that overrides a margin also fixes its paper (part 2)?
-   Proposed: yes, since the alternative changes a type in every client.
+**Paper size.** Is it acceptable that a theme that overrides a margin also fixes its paper (part 2)?
+Proposed: yes, since the alternative changes a type in every client.
