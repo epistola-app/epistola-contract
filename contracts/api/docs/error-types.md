@@ -235,6 +235,8 @@ generated into every client as `KnownValidationCodes`.
 | `catalog-data-type-example-key-invalid` | domain | a data type's example has a key that breaks the resource key rule |
 | `catalog-data-type-example-key-duplicate` | domain | two examples of a data type have the same key |
 | `catalog-data-type-example-name-duplicate` | domain | two examples of a data type have the same name |
+| `catalog-theme-base-cycle` | domain | A theme is based on itself, directly or through other themes. |
+| `catalog-theme-base-too-deep` | domain | A theme is in a chain of more than five themes based on each other. |
 | `catalog-data-example-reference-invalid` | domain | an object in a data example holds `$epistolaExample` but is not an example reference: it has other members, its value is not a string, or that string is not `epistola:dataType/[{alias}/]{key}#{exampleKey}` |
 | `catalog-data-example-missing` | domain | an example reference names an example the data type does not have |
 | `catalog-data-example-cycle` | domain | an example takes its value from itself, directly or through other examples |

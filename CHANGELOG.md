@@ -26,9 +26,15 @@ libraries.
 
 ### Added
 
-- **Proposed: a theme can be based on another theme** (contract ADR 0015, epistola-suite#1550). The ADR
-  describes one base per theme, also from another catalog, and how each part of a theme is
-  overridden. Nothing in the API or the catalog format changes yet.
+- **A theme can be based on another theme** (contract ADR 0015, epistola-suite#1550). `basedOn` names a
+  theme of the same catalog, or of a declared dependency by its alias; the theme then holds only what
+  differs, at most five themes deep. Catalog wire v9 gains `ThemeResource.basedOn`, the findings
+  `CATALOG_THEME_BASE_CYCLE` and `CATALOG_THEME_BASE_TOO_DEEP`, and one resolver for Kotlin
+  (`ThemeBases`) and npm (`resolveThemeBases`) that also says which theme each value came from. The API
+  gains `basedOn` on the theme DTO and requests, `clearBasedOn`, `clearPageSettings` and
+  `clearSpacingUnit` on `updateTheme`, `getResolvedTheme`, and the server feature `theme-inheritance`.
+  Themes without a base are written and fingerprinted as before. The release candidates of 2.2 refuse an
+  archive with such a theme. Epistola Suite may not support it yet.
 - **`dataHandling` in a preview** (alpha, `x-experimental`, contract ADR 0013): `previewDocument`
   takes an optional `dataHandling`, saying what to do with data that is `missing`, `invalid` or
   `used`. `missing: mark` renders a preview although required data is missing, and `invalid: mark`

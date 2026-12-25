@@ -1,0 +1,63 @@
+# SPDX-FileCopyrightText: Epistola Nederland B.V.
+#
+# SPDX-License-Identifier: EUPL-1.2
+
+id: create-theme-based-on
+title: Creating a theme based on another sends the base and only what differs
+why: >
+  A theme based on another holds only what differs (contract ADR 0015), so a client may not fill in what
+  its caller left out: page settings sent as A4 portrait, or a spacing unit sent as its default, would
+  override the base's. The base is named by key, and by the alias the draft declares for its catalog.
+
+action:
+  name: create-theme
+  config:
+    nodeId: conformance-node-1
+    tenantKey: acme-corp
+    registry: "~"
+    namespace: acme-corp
+    catalogKey: letters
+    release: h3v9p6db
+    themeKey: parks
+    name: Parks department
+    color: "#1f5130"
+    basedOnKey: house-style
+    basedOnCatalogKey: brand
+
+script:
+  - status: 201
+    contentType: application/vnd.epistola.v2+json
+    body:
+      key: parks
+      tenantKey: acme-corp
+      name: Parks department
+      documentStyles:
+        color: "#1f5130"
+      basedOn:
+        key: house-style
+        catalogKey: brand
+      createdAt: "2026-12-25T11:00:00Z"
+      lastModified: "2026-12-25T11:00:00Z"
+
+expect:
+  requestCount: 1
+  requests:
+    - method: POST
+      path: /api/tenants/acme-corp/catalogs/~/acme-corp/letters/releases/h3v9p6db/themes
+      headers:
+        Content-Type:
+          matches: '^application/vnd\.epistola\.v2\+json(;.*)?$'
+      body:
+        json:
+          key: parks
+          name: Parks department
+          documentStyles:
+            color: "#1f5130"
+          basedOn:
+            key: house-style
+            catalogKey: brand
+        jsonAbsent: [pageSettings, spacingUnit, blockStylePresets, defaultBlockStyles]
+  report:
+    key: parks
+    basedOnKey: house-style
+    basedOnCatalogKey: brand

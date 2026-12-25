@@ -168,8 +168,8 @@ themes-id:
     summary: Delete a theme
     description: |
       Delete the theme from the draft. Refused with 409 outside a draft, and while anything
-      in the draft still uses it: a template or variant that names it, or the draft's default
-      theme (`defaultTheme`). A render never falls back to other styles because a theme
+      in the draft still uses it: a template or variant that names it, a theme based on it, or the
+      draft's default theme (`defaultTheme`). A render never falls back to other styles because a theme
       it names is missing; change those references first.
     tags:
       - Themes
@@ -187,3 +187,55 @@ themes-id:
         $ref: '../components/responses/problem-responses.yaml#/NotFoundError'
       '409':
         $ref: '../components/responses/problem-responses.yaml#/CatalogReadOnlyError'
+
+themes-id-resolved:
+  parameters:
+    - name: tenantKey
+      in: path
+      required: true
+      description: Unique key of the tenant (e.g., "acme-corp")
+      schema:
+        $ref: '../components/schemas/identifiers.yaml#/TenantKey'
+    - $ref: '../components/parameters/catalog.yaml#/Registry'
+    - $ref: '../components/parameters/catalog.yaml#/Namespace'
+    - $ref: '../components/parameters/catalog.yaml#/CatalogKey'
+    - $ref: '../components/parameters/catalog.yaml#/Release'
+    - name: themeKey
+      in: path
+      required: true
+      description: Key of the theme
+      schema:
+        $ref: '../components/schemas/identifiers.yaml#/ResourceKey'
+
+  get:
+    operationId: getResolvedTheme
+    summary: Get a theme with everything it inherits
+    description: |
+      The theme as a render uses it (contract ADR 0015): what it sets itself, over what it inherits from
+      the theme it is based on and that theme's own base, with the theme each value came from. A theme
+      without a base resolves to itself. A base in another catalog is read in the release this release
+      pins. It is computed for each request and read-only: `getTheme` returns the theme as stored, and is
+      what an editor writes back.
+
+      Refused with 409 `conflict` when a base cannot be resolved, which only a draft can hold: releasing
+      refuses it. Epistola Suite may not implement this operation yet.
+    tags:
+      - Themes
+    x-required-permissions: [THEME_VIEW]
+    responses:
+      '200':
+        description: The resolved theme
+        content:
+          application/vnd.epistola.v2+json:
+            schema:
+              $ref: '../components/schemas/themes.yaml#/ResolvedThemeDto'
+      '400':
+        $ref: '../components/responses/problem-responses.yaml#/ValidationFailedError'
+      '401':
+        $ref: '../components/responses/auth-errors.yaml#/UnauthorizedError'
+      '403':
+        $ref: '../components/responses/auth-errors.yaml#/ForbiddenError'
+      '404':
+        $ref: '../components/responses/problem-responses.yaml#/NotFoundError'
+      '409':
+        $ref: '../components/responses/problem-responses.yaml#/ConflictError'

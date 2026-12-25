@@ -34,6 +34,7 @@ from epistola_client import (
     CreateEnvironmentRequest,
     CreateTemplateRequest,
     CreateDataTypeRequest,
+    CreateThemeRequest,
     DataExampleDto,
     DataTypeExampleDto,
     DataTypesApi,
@@ -61,6 +62,7 @@ from epistola_client import (
     TemplateSchemaValidator,
     TemplatesApi,
     TenantsApi,
+    ThemesApi,
     UpdateAttributeRequest,
     CodeListBindingRef,
     UpdateCatalogDependenciesRequest,
@@ -73,6 +75,7 @@ from epistola_client import (
     UpdateStencilContentRequest,
     UpdateTemplateRequest,
     UpdateTenantRequest,
+    UpdateThemeRequest,
     UpdateVariantContentRequest,
     VariantSelectionAttribute,
     VariantsApi,
@@ -119,6 +122,9 @@ def main() -> int:
         "get-template": _get_template,
         "update-catalog-release": _update_catalog_release,
         "set-catalog-release-theme-settings": _set_catalog_release_theme_settings,
+        "create-theme": _create_theme,
+        "update-theme-base": _update_theme_base,
+        "get-resolved-theme": _get_resolved_theme,
         "preview-catalog-draft-release": _preview_catalog_draft_release,
         "delete-catalog-release": _delete_catalog_release,
         "release-catalog-draft": _release_catalog_draft,
@@ -1021,6 +1027,62 @@ def _set_catalog_release_theme_settings(base_url: str, config: dict) -> None:
             "presetKeys": ",".join(p.key for p in parsed),
             "presetNames": "|".join(p.name for p in parsed),
             "presetDescriptions": "|".join(_show(p.description) for p in parsed),
+        },
+    )
+
+
+def _report_theme(base_url: str, theme) -> None:
+    base = theme.based_on
+    _report(
+        base_url,
+        {
+            "key": _show(theme.key),
+            "basedOnKey": _show(base.key if base else None),
+            "basedOnCatalogKey": _show(base.catalog_key if base else None),
+        },
+    )
+
+
+def _create_theme(base_url: str, config: dict) -> None:
+    """Creates a theme based on another; only what the scenario sets goes out."""
+    theme = ThemesApi(_client(base_url, config)).create_theme(
+        *_release_address(config),
+        CreateThemeRequest(
+            key=config["themeKey"],
+            name=config["name"],
+            document_styles={"color": config["color"]},
+            based_on=CatalogThemeReference(key=config["basedOnKey"], catalog_key=config["basedOnCatalogKey"]),
+        ),
+    )
+    _report_theme(base_url, theme)
+
+
+def _update_theme_base(base_url: str, config: dict) -> None:
+    """Clears a theme's base and the settings that hide its base's; nothing else goes out."""
+    theme = ThemesApi(_client(base_url, config)).update_theme(
+        *_release_address(config),
+        config["themeKey"],
+        UpdateThemeRequest(
+            clear_based_on=config["clearBasedOn"],
+            clear_page_settings=config["clearPageSettings"],
+            clear_spacing_unit=config["clearSpacingUnit"],
+        ),
+    )
+    _report_theme(base_url, theme)
+
+
+def _get_resolved_theme(base_url: str, config: dict) -> None:
+    """Reads a theme with what it inherits, and which theme each value came from."""
+    resolved = ThemesApi(_client(base_url, config)).get_resolved_theme(*_release_address(config), config["themeKey"])
+    _report(
+        base_url,
+        {
+            "key": _show(resolved.theme.key),
+            "color": _show(resolved.theme.document_styles["color"]),
+            "chain": ",".join(
+                f"{t.registry}/{t.namespace}/{t.catalog_key}@{_show(t.version)}/{t.theme_key}" for t in resolved.chain
+            ),
+            "sources": ",".join(sorted(f"{pointer}={index}" for pointer, index in resolved.sources.items())),
         },
     )
 

@@ -36,6 +36,7 @@ const {
   TemplateSchemaValidator,
   TemplatesApi,
   TenantsApi,
+  ThemesApi,
   VariantsApi,
 } = await import(CLIENT)
 
@@ -70,6 +71,9 @@ const ACTIONS = {
   'get-template': getTemplate,
   'update-catalog-release': updateCatalogRelease,
   'set-catalog-release-theme-settings': setCatalogReleaseThemeSettings,
+  'create-theme': createTheme,
+  'update-theme-base': updateThemeBase,
+  'get-resolved-theme': getResolvedTheme,
   'preview-catalog-draft-release': previewCatalogDraftRelease,
   'delete-catalog-release': deleteCatalogRelease,
   'release-catalog-draft': releaseCatalogDraft,
@@ -860,6 +864,63 @@ async function setCatalogReleaseThemeSettings(baseUrl, config) {
     presetKeys: parsed.map((preset) => preset.key).join(','),
     presetNames: parsed.map((preset) => preset.name).join('|'),
     presetDescriptions: parsed.map((preset) => show(preset.description)).join('|'),
+  })
+}
+
+function themeAddress(config) {
+  return {
+    tenantKey: config.tenantKey,
+    registry: config.registry,
+    namespace: config.namespace,
+    catalogKey: config.catalogKey,
+    release: config.release,
+  }
+}
+
+async function reportTheme(baseUrl, theme) {
+  await report(baseUrl, {
+    key: show(theme.key),
+    basedOnKey: show(theme.basedOn?.key),
+    basedOnCatalogKey: show(theme.basedOn?.catalogKey),
+  })
+}
+
+/** Creates a theme based on another; only what the scenario sets goes out. */
+async function createTheme(baseUrl, config) {
+  const theme = await new ThemesApi(client(baseUrl, config)).createTheme({
+    ...themeAddress(config),
+    createThemeRequest: {
+      key: config.themeKey,
+      name: config.name,
+      documentStyles: { color: config.color },
+      basedOn: { key: config.basedOnKey, catalogKey: config.basedOnCatalogKey },
+    },
+  })
+  await reportTheme(baseUrl, theme)
+}
+
+/** Clears a theme's base and the settings that hide its base's; nothing else goes out. */
+async function updateThemeBase(baseUrl, config) {
+  const theme = await new ThemesApi(client(baseUrl, config)).updateTheme({
+    ...themeAddress(config),
+    themeKey: config.themeKey,
+    updateThemeRequest: {
+      clearBasedOn: config.clearBasedOn,
+      clearPageSettings: config.clearPageSettings,
+      clearSpacingUnit: config.clearSpacingUnit,
+    },
+  })
+  await reportTheme(baseUrl, theme)
+}
+
+/** Reads a theme with what it inherits, and which theme each value came from. */
+async function getResolvedTheme(baseUrl, config) {
+  const resolved = await new ThemesApi(client(baseUrl, config)).getResolvedTheme({ ...themeAddress(config), themeKey: config.themeKey })
+  await report(baseUrl, {
+    key: show(resolved.theme.key),
+    color: show(resolved.theme.documentStyles?.color),
+    chain: resolved.chain.map((t) => `${t.registry}/${t.namespace}/${t.catalogKey}@${show(t.version)}/${t.themeKey}`).join(','),
+    sources: Object.entries(resolved.sources).map(([pointer, index]) => `${pointer}=${index}`).sort().join(','),
   })
 }
 

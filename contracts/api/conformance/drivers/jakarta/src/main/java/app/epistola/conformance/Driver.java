@@ -15,6 +15,7 @@ import app.epistola.client.jakarta.api.StencilsApi;
 import app.epistola.client.jakarta.api.DataTypesApi;
 import app.epistola.client.jakarta.api.SystemApi;
 import app.epistola.client.jakarta.api.TemplatesApi;
+import app.epistola.client.jakarta.api.ThemesApi;
 import app.epistola.client.jakarta.api.VariantsApi;
 import app.epistola.client.jakarta.auth.JwtSigner;
 import app.epistola.client.jakarta.collect.GenerationCollectApi;
@@ -25,6 +26,8 @@ import app.epistola.client.jakarta.identity.ClientIdentity;
 import app.epistola.client.jakarta.api.CodeListsApi;
 import app.epistola.client.jakarta.api.TenantsApi;
 import app.epistola.client.jakarta.api.SearchApi;
+import app.epistola.client.jakarta.model.CreateThemeRequest;
+import app.epistola.client.jakarta.model.ResolvedThemeDto;
 import app.epistola.client.jakarta.model.SearchHit;
 import app.epistola.client.jakarta.model.SearchResults;
 import app.epistola.client.jakarta.model.DocumentGenerationItemDto;
@@ -103,6 +106,7 @@ import app.epistola.client.jakarta.model.DataTypeListResponse;
 import app.epistola.client.jakarta.model.DataTypeSummaryDto;
 import app.epistola.client.jakarta.model.DataTypeUsageDto;
 import app.epistola.client.jakarta.model.DataTypeUsageListResponse;
+import app.epistola.client.jakarta.model.ThemeDto;
 import app.epistola.client.jakarta.model.UpdateDataTypeRequest;
 import app.epistola.client.jakarta.model.StencilUsageListResponse;
 import app.epistola.client.jakarta.model.CatalogReleaseRefDto;
@@ -122,6 +126,7 @@ import app.epistola.client.jakarta.model.UpdateEnvironmentRequest;
 import app.epistola.client.jakarta.model.UpdateStencilContentRequest;
 import app.epistola.client.jakarta.model.UpdateTemplateRequest;
 import app.epistola.client.jakarta.model.UpdateTenantRequest;
+import app.epistola.client.jakarta.model.UpdateThemeRequest;
 import app.epistola.client.jakarta.model.UpdateVariantContentRequest;
 import app.epistola.client.jakarta.model.VariantContentDto;
 import app.epistola.client.jakarta.model.VariantSelectionAttribute;
@@ -202,6 +207,9 @@ public final class Driver {
                 case "get-template" -> getTemplate(baseUrl, config);
                 case "update-catalog-release" -> updateCatalogRelease(baseUrl, config);
                 case "set-catalog-release-theme-settings" -> setCatalogReleaseThemeSettings(baseUrl, config);
+                case "create-theme" -> createTheme(baseUrl, config);
+                case "update-theme-base" -> updateThemeBase(baseUrl, config);
+                case "get-resolved-theme" -> getResolvedTheme(baseUrl, config);
                 case "preview-catalog-draft-release" -> previewCatalogDraftRelease(baseUrl, config);
                 case "delete-catalog-release" -> deleteCatalogRelease(baseUrl, config);
                 case "release-catalog-draft" -> releaseCatalogDraft(baseUrl, config);
@@ -1346,6 +1354,81 @@ public final class Driver {
                         "presetKeys", parsed.stream().map(CatalogPresetDto::getKey).collect(Collectors.joining(",")),
                         "presetNames", parsed.stream().map(CatalogPresetDto::getName).collect(Collectors.joining("|")),
                         "presetDescriptions", parsed.stream().map(p -> String.valueOf(p.getDescription())).collect(Collectors.joining("|"))));
+    }
+
+    private static void reportTheme(String baseUrl, ThemeDto theme) {
+        CatalogThemeReference base = theme.getBasedOn();
+        report(
+                baseUrl,
+                Map.of(
+                        "key", String.valueOf(theme.getKey()),
+                        "basedOnKey", base == null ? "null" : String.valueOf(base.getKey()),
+                        "basedOnCatalogKey", base == null ? "null" : String.valueOf(base.getCatalogKey())));
+    }
+
+    /** Creates a theme based on another; only what the scenario sets goes out. */
+    private static void createTheme(String baseUrl, JsonObject config) {
+        ThemeDto theme = clients(baseUrl, config)
+                .api(ThemesApi.class)
+                .createTheme(
+                        config.getString("tenantKey"),
+                        config.getString("registry"),
+                        config.getString("namespace"),
+                        config.getString("catalogKey"),
+                        config.getString("release"),
+                        new CreateThemeRequest()
+                                .key(config.getString("themeKey"))
+                                .name(config.getString("name"))
+                                .documentStyles(Map.of("color", config.getString("color")))
+                                .basedOn(new CatalogThemeReference()
+                                        .key(config.getString("basedOnKey"))
+                                        .catalogKey(config.getString("basedOnCatalogKey"))));
+        reportTheme(baseUrl, theme);
+    }
+
+    /** Clears a theme's base and the settings that hide its base's; nothing else goes out. */
+    private static void updateThemeBase(String baseUrl, JsonObject config) {
+        ThemeDto theme = clients(baseUrl, config)
+                .api(ThemesApi.class)
+                .updateTheme(
+                        config.getString("tenantKey"),
+                        config.getString("registry"),
+                        config.getString("namespace"),
+                        config.getString("catalogKey"),
+                        config.getString("release"),
+                        config.getString("themeKey"),
+                        new UpdateThemeRequest()
+                                .clearBasedOn(optionalBoolean(config, "clearBasedOn"))
+                                .clearPageSettings(optionalBoolean(config, "clearPageSettings"))
+                                .clearSpacingUnit(optionalBoolean(config, "clearSpacingUnit")),
+                        null);
+        reportTheme(baseUrl, theme);
+    }
+
+    /** Reads a theme with what it inherits, and which theme each value came from. */
+    private static void getResolvedTheme(String baseUrl, JsonObject config) {
+        ResolvedThemeDto resolved = clients(baseUrl, config)
+                .api(ThemesApi.class)
+                .getResolvedTheme(
+                        config.getString("tenantKey"),
+                        config.getString("registry"),
+                        config.getString("namespace"),
+                        config.getString("catalogKey"),
+                        config.getString("release"),
+                        config.getString("themeKey"));
+        Object color = ((Map<?, ?>) resolved.getTheme().getDocumentStyles()).get("color");
+        report(
+                baseUrl,
+                Map.of(
+                        "key", String.valueOf(resolved.getTheme().getKey()),
+                        "color", String.valueOf(color),
+                        "chain", resolved.getChain().stream()
+                                .map(t -> t.getRegistry() + "/" + t.getNamespace() + "/" + t.getCatalogKey() + "@" + t.getVersion() + "/" + t.getThemeKey())
+                                .collect(Collectors.joining(",")),
+                        "sources", resolved.getSources().entrySet().stream()
+                                .map(source -> source.getKey() + "=" + source.getValue())
+                                .sorted()
+                                .collect(Collectors.joining(","))));
     }
 
     /** The version a draft would be released as, and every reason, in order. */

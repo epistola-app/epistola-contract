@@ -721,6 +721,19 @@ val dataTypes = (schema["\$defs"] as? Map<*, *>)?.keys   // address, …
 Data types themselves are managed through `DataTypesApi` (`listDataTypes`, `getDataType`,
 `createDataType`, `updateDataType`, `deleteDataType`, `markDataTypeReady`, `listDataTypeUsage`).
 
+## A theme based on another theme
+
+A theme can name the theme it is based on (`basedOn`, contract ADR 0015), in its own catalog or in one
+its release depends on, and then holds only what differs. `getTheme` returns it that way, which is what an
+editor writes back; `getResolvedTheme` returns it with everything it inherits, and which theme each value came
+from. Epistola Suite may not implement it yet, and a server that does not support it ignores `basedOn`,
+so check that `ping` lists the feature `theme-inheritance` first ("What the server supports"):
+
+```kotlin
+val resolved = ThemesApi(restClient).getResolvedTheme("acme-corp", "~", "acme-corp", "letters", "1.4.0", "parks")
+val setBy = resolved.sources["/documentStyles/fontFamily"]?.let(resolved.chain::get)   // the theme that set the font
+```
+
 ## Ping / Health Check
 
 ```kotlin

@@ -1,6 +1,8 @@
 ThemeDto:
   type: object
-  description: A theme defines reusable styling that can be applied across multiple templates
+  description: |
+    A theme defines reusable styling that can be applied across multiple templates. It may be based on
+    another theme (`basedOn`), and then holds only what differs from it.
   required:
     - key
     - tenantKey
@@ -69,8 +71,8 @@ ThemeDto:
       description: |
         Base spacing unit in points for the spacing scale system. All sp values
         are multiples of this value (e.g., with spacingUnit=4, 2sp resolves
-        to 8pt). Absent when the theme sets none; the rendering
-        default (4pt) then applies.
+        to 8pt). Absent when the theme sets none; that of the theme it is
+        based on then applies, or else the rendering default (4pt).
       example: 4
     createdAt:
       type: string
@@ -82,6 +84,13 @@ ThemeDto:
       format: date-time
       description: Timestamp when the theme was last modified
       example: "2026-01-18T14:30:00Z"
+    basedOn:
+      $ref: './catalogs.yaml#/CatalogThemeReference'
+      description: |
+        The theme this theme is based on (contract ADR 0015): a theme in the catalog itself, or in a
+        catalog the release declares as a dependency, named by the declaration's alias. The other
+        members then hold only what this theme sets itself; `getResolvedTheme` returns the theme with
+        what it inherits. Absent when the theme has no base. Epistola Suite may not support it yet.
   example:
     key: corporate
     tenantKey: acme-corp
@@ -168,6 +177,17 @@ CreateThemeRequest:
       maximum: 16
       description: Base spacing unit in points. Omitted, the theme sets none and the rendering default (4pt) applies.
       example: 4
+    basedOn:
+      $ref: './catalogs.yaml#/CatalogThemeReference'
+      description: |
+        The theme the new theme is based on (contract ADR 0015): a theme in the catalog itself, or in a
+        catalog the draft declares as a dependency, named by the declaration's alias. The other members
+        then need only what differs. When `pageSettings` is sent it decides the paper: `format` and
+        `orientation` left out mean A4 portrait, while margins and background left out are inherited.
+        Refused with 400 when the theme cannot be found (`catalog-reference-unresolved`), the alias is
+        not declared (`catalog-dependency-catalog-undeclared`), or the chain of bases would be longer
+        than five themes (`catalog-theme-base-too-deep`). A server that does not support it ignores it;
+        one that does lists `theme-inheritance` in the `features` of an authenticated `ping`.
 
 UpdateThemeRequest:
   type: object
@@ -220,9 +240,36 @@ UpdateThemeRequest:
       minimum: 0.5
       maximum: 16
       description: |
-        Base spacing unit in points. Omitted or null keeps it; send 4, the default, to go back to
-        it.
+        Base spacing unit in points. Omitted or null keeps it; `clearSpacingUnit` removes it.
       example: 4
+    basedOn:
+      oneOf:
+        - $ref: './catalogs.yaml#/CatalogThemeReference'
+        - type: 'null'
+      description: |
+        The theme this theme is based on from now on, as in `CreateThemeRequest`. Omitted or null keeps
+        the current one; `clearBasedOn` removes it. Refused with 400 as on creation, and when the theme
+        would be based on itself, directly or through others (`catalog-theme-base-cycle`).
+    clearBasedOn:
+      type: [boolean, 'null']
+      description: |
+        True removes the theme's base. The theme keeps what it sets itself and loses what it inherited.
+        Omitted, null or false keeps the base. True together with a `basedOn` is refused with 400.
+      example: true
+    clearPageSettings:
+      type: [boolean, 'null']
+      description: |
+        True removes the theme's own page settings, so that those of its base apply, or else the
+        rendering defaults. Omitted, null or false keeps them. True together with `pageSettings` is
+        refused with 400. A server before 2.2 ignores it.
+      example: true
+    clearSpacingUnit:
+      type: [boolean, 'null']
+      description: |
+        True removes the theme's own spacing unit, so that that of its base applies, or else the
+        rendering default (4pt). Omitted, null or false keeps it. True together with a `spacingUnit` is
+        refused with 400. A server before 2.2 ignores it.
+      example: true
 
 ThemeListResponse:
   description: List of themes
@@ -281,3 +328,82 @@ ThemeListResponse:
       size: 20
       total: 1
       totalPages: 1
+
+ResolvedThemeDto:
+  type: object
+  description: |
+    A theme with everything it inherits from the themes it is based on (contract ADR 0015), and where
+    each value came from. Read-only: a client that wrote `theme` back would turn the theme into a copy
+    of its bases.
+  required:
+    - theme
+    - chain
+    - sources
+  properties:
+    theme:
+      $ref: '#/ThemeDto'
+      description: |
+        The theme with what it inherits filled in, and no `basedOn`. Its key, name, description and
+        timestamps are its own. A member is absent when no theme in the chain sets it.
+    chain:
+      type: array
+      minItems: 1
+      maxItems: 5
+      description: |
+        The themes it was resolved from, the theme itself first, then its base, and so on
+      items:
+        $ref: '#/ThemeChainEntryDto'
+    sources:
+      type: object
+      additionalProperties:
+        type: integer
+        minimum: 0
+        maximum: 4
+      description: |
+        For each value in `theme`, the index in `chain` of the theme that set it. The key is the value's
+        JSON Pointer within `theme`: `/documentStyles/{style}`, `/defaultBlockStyles/{style}`,
+        `/spacingUnit`, `/pageSettings/{member}` (`/pageSettings/margins/{side}` for a margin), and of a
+        preset `/blockStylePresets/{preset}/label`, `…/applicableTo` and `…/styles/{style}`. A value is
+        listed whole, so a `fontFamily` reference has one entry; its alias is one that the release
+        holding the theme that set it declares.
+      example:
+        /documentStyles/color: 0
+        /documentStyles/fontFamily: 1
+
+ThemeChainEntryDto:
+  type: object
+  description: One theme of a chain of themes based on each other, by the release that holds it
+  required:
+    - registry
+    - namespace
+    - catalogKey
+    - version
+    - themeKey
+    - name
+  properties:
+    registry:
+      $ref: './identifiers.yaml#/Registry'
+      description: Registry of the catalog holding the theme, always written in full, never `~`
+      example: exchange.epistola.app
+    namespace:
+      $ref: './identifiers.yaml#/Namespace'
+      description: Namespace of the catalog holding the theme, within its registry
+      example: acme-corp
+    catalogKey:
+      $ref: './identifiers.yaml#/CatalogKey'
+      description: Key of the catalog holding the theme
+      example: brand
+    version:
+      oneOf:
+        - $ref: './identifiers.yaml#/ReleaseVersion'
+        - type: 'null'
+      description: Version of the release the theme was read in, or null when that is a draft
+      example: 1.4.0
+    themeKey:
+      $ref: './identifiers.yaml#/ResourceKey'
+      description: Key of the theme
+      example: house-style
+    name:
+      type: string
+      description: Name of the theme
+      example: House style

@@ -142,7 +142,9 @@ interface TemplateValidationContext {
 
     /**
      * Returns the available preset names for the effective theme, or null when
-     * the consumer cannot resolve them.
+     * the consumer cannot resolve them. A theme based on another also has the presets
+     * it inherits (contract ADR 0015): take them from the theme that
+     * [app.epistola.catalog.theme.ThemeBases] resolves, not from the stored one.
      */
     fun resolveStylePresets(document: TemplateDocument): Set<String>? = null
 

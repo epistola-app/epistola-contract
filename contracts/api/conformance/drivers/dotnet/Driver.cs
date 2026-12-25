@@ -74,6 +74,9 @@ public static class Driver
                 case "get-template": GetTemplate(baseUrl, config); break;
                 case "update-catalog-release": UpdateCatalogRelease(baseUrl, config); break;
                 case "set-catalog-release-theme-settings": SetCatalogReleaseThemeSettings(baseUrl, config); break;
+                case "create-theme": CreateTheme(baseUrl, config); break;
+                case "update-theme-base": UpdateThemeBase(baseUrl, config); break;
+                case "get-resolved-theme": GetResolvedTheme(baseUrl, config); break;
                 case "preview-catalog-draft-release": PreviewCatalogDraftRelease(baseUrl, config); break;
                 case "delete-catalog-release": DeleteCatalogRelease(baseUrl, config); break;
                 case "release-catalog-draft": ReleaseCatalogDraft(baseUrl, config); break;
@@ -1222,6 +1225,54 @@ public static class Driver
             ["presetKeys"] = string.Join(",", parsed.Select(p => Show(p.Key))),
             ["presetNames"] = string.Join("|", parsed.Select(p => Show(p.Name))),
             ["presetDescriptions"] = string.Join("|", parsed.Select(p => Show(p.Description))),
+        });
+    }
+
+    private static void ReportTheme(string baseUrl, ThemeDto theme) => Report(baseUrl, new Dictionary<string, object>
+    {
+        ["key"] = Show(theme.Key),
+        ["basedOnKey"] = Show(theme.BasedOn?.Key),
+        ["basedOnCatalogKey"] = Show(theme.BasedOn?.CatalogKey),
+    });
+
+    /// <summary>Creates a theme based on another; only what the scenario sets goes out.</summary>
+    private static void CreateTheme(string baseUrl, JsonElement config)
+    {
+        var (http, apiBase) = Client(baseUrl, config);
+        ReportTheme(baseUrl, new ThemesApi(http, apiBase).CreateTheme(
+            Str(config, "tenantKey"), Str(config, "registry"), Str(config, "namespace"), Str(config, "catalogKey"), Str(config, "release"),
+            new CreateThemeRequest(
+                key: Str(config, "themeKey"),
+                name: Str(config, "name"),
+                documentStyles: new Dictionary<string, object> { ["color"] = Str(config, "color") },
+                basedOn: new CatalogThemeReference(key: Str(config, "basedOnKey"), catalogKey: Str(config, "basedOnCatalogKey")))));
+    }
+
+    /// <summary>Clears a theme's base and the settings that hide its base's; nothing else goes out.</summary>
+    private static void UpdateThemeBase(string baseUrl, JsonElement config)
+    {
+        var (http, apiBase) = Client(baseUrl, config);
+        ReportTheme(baseUrl, new ThemesApi(http, apiBase).UpdateTheme(
+            Str(config, "tenantKey"), Str(config, "registry"), Str(config, "namespace"), Str(config, "catalogKey"), Str(config, "release"), Str(config, "themeKey"),
+            new UpdateThemeRequest(
+                clearBasedOn: OptBool(config, "clearBasedOn"),
+                clearPageSettings: OptBool(config, "clearPageSettings"),
+                clearSpacingUnit: OptBool(config, "clearSpacingUnit"))));
+    }
+
+    /// <summary>Reads a theme with what it inherits, and which theme each value came from.</summary>
+    private static void GetResolvedTheme(string baseUrl, JsonElement config)
+    {
+        var (http, apiBase) = Client(baseUrl, config);
+        var resolved = new ThemesApi(http, apiBase).GetResolvedTheme(
+            Str(config, "tenantKey"), Str(config, "registry"), Str(config, "namespace"), Str(config, "catalogKey"), Str(config, "release"), Str(config, "themeKey"));
+        var styles = Newtonsoft.Json.Linq.JObject.FromObject(resolved.Theme.DocumentStyles);
+        Report(baseUrl, new Dictionary<string, object>
+        {
+            ["key"] = Show(resolved.Theme.Key),
+            ["color"] = Show(styles["color"]),
+            ["chain"] = string.Join(",", resolved.Chain.Select(t => $"{t.Registry}/{t.Namespace}/{t.CatalogKey}@{Show(t.Version)}/{t.ThemeKey}")),
+            ["sources"] = string.Join(",", resolved.Sources.Select(s => $"{s.Key}={s.Value}").OrderBy(s => s, StringComparer.Ordinal)),
         });
     }
 

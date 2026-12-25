@@ -68,7 +68,7 @@ test('the validation codes are generated with their documented values', () => {
   const all = Object.values(KnownValidationCodes)
   assert.equal(KnownValidationCodes.CONTEXT_TOO_LARGE, 'context-too-large')
   assert.equal(KnownValidationCodes.INTERACTIVE_GENERATION_UNAVAILABLE, 'interactive-generation-unavailable')
-  assert.equal(all.length, 71)
+  assert.equal(all.length, 73)
   assert.equal(new Set(all).size, all.length)
 })
 

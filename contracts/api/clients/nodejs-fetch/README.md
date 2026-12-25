@@ -479,6 +479,21 @@ const dataTypes = Object.keys(schema.$defs ?? {})   // ['address', …]
 Data types themselves are managed through `DataTypesApi` (`listDataTypes`, `getDataType`,
 `createDataType`, `updateDataType`, `deleteDataType`, `markDataTypeReady`, `listDataTypeUsage`).
 
+## A theme based on another theme
+
+A theme can name the theme it is based on (`basedOn`, contract ADR 0015), in its own catalog or in one
+its release depends on, and then holds only what differs. `getTheme` returns it that way, which is what an
+editor writes back; `getResolvedTheme` returns it with everything it inherits, and which theme each value came
+from. Epistola Suite may not implement it yet, and a server that does not support it ignores `basedOn`,
+so check that `ping` lists the feature `theme-inheritance` first ("What the server supports"):
+
+```ts
+const resolved = await new ThemesApi(client).getResolvedTheme({
+  tenantKey: 'acme-corp', registry: '~', namespace: 'acme-corp', catalogKey: 'letters', release: '1.4.0', themeKey: 'parks',
+})
+const setBy = resolved.chain[resolved.sources['/documentStyles/fontFamily']]   // the theme that set the font
+```
+
 ## Development
 
 The client is generated from the bundled spec. From the repository root:
