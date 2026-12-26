@@ -26,6 +26,8 @@ libraries.
 
 ### Added
 
+- **The mock server image is signed**, with cosign and without a key, as the images of Epistola Suite
+  are. See the README for the command that checks it. Images released before this one are not signed.
 - **`dataHandling` in a preview** (alpha, `x-experimental`, contract ADR 0013): `previewDocument`
   takes an optional `dataHandling`, saying what to do with data that is `missing`, `invalid` or
   `used`. `missing: mark` renders a preview although required data is missing, and `invalid: mark`

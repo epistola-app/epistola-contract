@@ -547,6 +547,15 @@ docker run -p 4010:4010 ghcr.io/epistola-app/epistola-contract/mock-server:2.0.0
 
 Test with: `curl http://localhost:4010/api/tenants`
 
+From 2.2.0 on (and its pre-releases after rc.2), the image is signed with [cosign](https://docs.sigstore.dev/). Check one before using it:
+
+```bash
+VERSION=2.2.0
+cosign verify ghcr.io/epistola-app/epistola-contract/mock-server:${VERSION} \
+  --certificate-identity="https://github.com/epistola-app/epistola-contract/.github/workflows/mock-server.yml@refs/tags/v${VERSION}" \
+  --certificate-oidc-issuer="https://token.actions.githubusercontent.com"
+```
+
 ## Using in Your Project
 
 ### Kotlin Client (Gradle)
