@@ -103,6 +103,21 @@ this client knows, and an unknown enum value goes out as `unknown_default_open_a
 documents with a client at least as new as the server, and change a consumer's permissions by
 sending only the resources you change, never the object you read.
 
+## What the server supports
+
+A server may ignore a request member it does not support, so check before relying on one: an
+authenticated `ping` lists what the server supports in `details.features` (contract ADR 0014). No
+list means the server does not report any, so rely on none. It says what the server supports, not
+what your tenant may use.
+
+```csharp
+var details = new SystemApi(http, apiBase).Ping(new PingRequest()).Details;
+if (details?.Features?.Contains(ServerFeature.InteractiveGeneration) ?? false)
+{
+    // offer the form
+}
+```
+
 ## Error handling
 
 With `InstallProblemDetailHandler()`, `application/problem+json` error responses raise a typed
@@ -377,6 +392,31 @@ generation.GenerateDocument("acme-corp", new GenerateDocumentRequest(
 Free-form JSON is read and written as it arrived: a date-like string in `Data` stays the string it
 was, so an item's data goes back unchanged. Numbers are read as `double`, so a number beyond a
 double's precision comes back rounded.
+
+### Marking a preview
+
+**Alpha** (`x-experimental`).
+`dataHandling` says what a preview does with data (contract ADR 0013). By default, missing or
+invalid data is refused with `template-data-invalid`. `missing: mark` renders although required data
+is missing, and `invalid: mark` although supplied data is wrong, each marking the places in the PDF
+that need it. `used: mark` highlights where data is used, telling a value that is shown from one that
+only decides what is shown. Epistola Suite may not implement it yet, and a server that
+does not support it ignores it, so check that `ping` lists the feature `preview-data-handling` first
+("What the server supports"):
+
+```csharp
+var preview = generation.PreviewDocument("acme-corp", new PreviewDocumentRequest(
+    @namespace: "acme-corp",
+    catalogKey: "letters",
+    templateKey: "invoice",
+    data: JObject.Parse("""{"customerName": "Acme B.V."}"""),   // incomplete on purpose
+    dataHandling: new PreviewDataHandling(
+        missing: PreviewFaultHandling.Mark,      // or Refuse, the default
+        invalid: PreviewFaultHandling.Mark,
+        used: PreviewUsageHandling.Mark)));
+
+preview.Content.CopyTo(output);
+```
 
 ## Releases
 

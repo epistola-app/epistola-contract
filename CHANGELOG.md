@@ -29,6 +29,24 @@ libraries.
 
 ### Added
 
+- **`dataHandling` in a preview** (alpha, `x-experimental`, contract ADR 0013): `previewDocument`
+  takes an optional `dataHandling`, saying what to do with data that is `missing`, `invalid` or
+  `used`. `missing: mark` renders a preview although required data is missing, and `invalid: mark`
+  although supplied data breaks the data contract, each marking the places in the PDF that need it;
+  both are `refuse` by default, which is the refusal of today. A list with fewer items than its
+  `minItems` shows a placeholder item, a condition that cannot be decided shows its content, and an
+  invalid value shows as it was supplied. `used: mark` (`plain` by default) highlights where data is
+  used, telling data that is **presented** (shown, formatted or not) from data that is only
+  **evaluated** (a condition, the list a table repeats over). A server that supports it
+  lists `preview-data-handling` in the `features` of `ping`; Epistola Suite may not implement it yet.
+  Without `dataHandling` nothing changes. Two conformance scenarios (152 and 153) hold every client
+  to sending it.
+- **A server says which features it supports** (contract ADR 0014): an authenticated `ping` has an
+  optional `details.features`, a list of the new enum `ServerFeature`. It names the features a server
+  may lack without refusing a request that uses them, since it ignores a request member it does not
+  know; `interactive-generation` is the first. Absent or empty means: rely on none. Epistola Suite may
+  not report it yet. Two conformance scenarios (202 and 203) hold every client to reading it, next
+  to a name it does not know and when the list is absent.
 - **`context` on a generation request** (epistola-suite#1590): data of the caller's own that
   Epistola stores with the job and returns unchanged on the result line from
   `collectGenerationResults`, on every status, and on the job's items, so a caller that keeps no
@@ -111,6 +129,38 @@ libraries.
   as no theme. Conformance scenarios 396 and 397 read it in every client (a new driver action,
   `get-template`).
 
+- **`client-spring4-restclient`: the Kotlin client for Spring Boot 4 / Jackson 3** (also in
+  2.1.2). The same
+  client as `client-spring3-restclient`, generated from the same spec with the generator's
+  `useSpringBoot4` and `useJackson3` options, compiled against Spring Framework 7.0 and Jackson 3.1
+  (the lines Spring Boot 4.1 ships), and sharing every hand-written source that does not touch
+  Jackson. Same packages, classes and builders: switching is a change of artifact. It runs the
+  Spring 6 client's unit tests and all conformance scenarios (`--client kotlin-spring4`).
+
+  On Spring 7 the Spring 6 build does not behave as built: Spring's Jackson 3 converter comes
+  before the client's and writes unset properties as `null` (a `"registry": null` reads as a blank
+  name), and its generated serializer registers every Jackson module on the classpath (with
+  Operaton 2's Scala module, problem extension members arrive as Scala collections). The new build
+  makes its own converter the only JSON converter, on a builder a host brings as well (Spring 7
+  puts converters given as a list ahead of the JSON converter), and registers only the Kotlin
+  module.
+
+  Where Jackson 3 differs, it reads as the Spring 6 build does: a `null` member of a free-form
+  object is kept (jackson-module-kotlin 3 enables `StrictNullChecks`, which refuses the whole
+  response), and the result collector reads a member of an unexpected shape as `""` rather than
+  failing the poll. One difference remains, deliberately: `EpistolaJson` writes a `date-time` as
+  ISO-8601 text, the contract's format, where the Spring 6 build's mapper writes a number.
+
+  `client-spring3-restclient` is unchanged by it. Every change to a Kotlin client's hand-written
+  Jackson code (`EpistolaJson`, `ResultCollector`, `ProblemDetailErrorHandler`) is made in both.
+
+### Deprecated
+
+- **`client-spring3-restclient`** (Spring Boot 3, Jackson 2) is deprecated and will be removed in
+  the next major release (3.0). It keeps being released, unchanged, with every 2.x version. Move
+  to `client-spring4-restclient` together with Spring Boot 4: only the artifact and the Jackson
+  types (`EpistolaJson.objectMapper`, `ResultCollector.Builder.objectMapper`) change.
+
 ### Changed
 
 - A `$ref` that is not a data type, a built-in schema id or a local pointer is refused from wire v9
@@ -131,6 +181,16 @@ libraries.
   catalog, needs `CATALOG_MANAGE` only. A conformance scenario checks every client surfaces the
   missing permission on `installCatalogRelease`.
 
+- Dependencies are updated within their minor versions (also in 2.1.2): Jackson 2.21.10 in
+  `client-spring3-restclient`, Spring Boot 4.1.4 in the server stubs, JSONata 0.9.11 in the
+  catalog. The .NET client raises its package minimums (see its changelog). The Python and Node.js
+  clients are unchanged: the first declares only minimums, the second has no runtime dependencies.
+  Test libraries move within their majors (JUnit, MockK, RESTEasy, Nimbus JOSE, NJsonSchema, the
+  .NET test SDK). The code generator and the rest of the build tooling stay where they are, so
+  generated code is unchanged. json-schema-validator stays at 3.0.7 here: 3.0.9 stops enforcing
+  `minContains` and `maxContains` in a draft-07 schema, correctly, which changes what the catalog
+  accepts and what `SchemaDialectsMeasurementTest` measures, so it comes in a change of its own.
+
 ### Docs
 
 - ADR 0009 accepted. Revised before acceptance: shared schemas are now **data types** (`dataType`,
@@ -143,7 +203,6 @@ libraries.
   refer to a data type's examples inline (`$epistolaExample`), and stencil parameters may come from a
   data type, following the data contract rules since contract ADR 0012. At acceptance, `$schema`
   names 2020-12 over `http` as well as `https` wherever the catalog module reads it.
-
 ## [2.1.1] - 2026-11-20
 
 ### Changed

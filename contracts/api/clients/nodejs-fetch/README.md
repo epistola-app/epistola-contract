@@ -129,6 +129,20 @@ this client knows. That matters where a write replaces what was read: a template
 Edit template documents with a client at least as new as the server, and change a consumer's
 permissions by sending only the resources you change, never the object you read.
 
+## What the server supports
+
+A server may ignore a request member it does not support, so check before relying on one: an
+authenticated `ping` lists what the server supports in `details.features` (contract ADR 0014). No
+list means the server does not report any, so rely on none. It says what the server supports, not
+what your tenant may use.
+
+```ts
+const { details } = await new SystemApi(client).ping({ pingRequest: {} })
+if (details?.features?.includes('interactive-generation')) {
+  // offer the form
+}
+```
+
 ## Error handling
 
 Catch `ProblemDetailException` and switch on `typeSlug` against `KnownProblemSlugs`. The slug list is
@@ -364,6 +378,30 @@ if (item.data != null) {
     },
   })
 }
+```
+
+## Marking a preview
+
+**Alpha** (`x-experimental`).
+`dataHandling` says what a preview does with data (contract ADR 0013). By default, missing or
+invalid data is refused with `template-data-invalid`. `missing: mark` renders although required data
+is missing, and `invalid: mark` although supplied data is wrong, each marking the places in the PDF
+that need it. `used: mark` highlights where data is used, telling a value that is shown from one that
+only decides what is shown. Epistola Suite may not implement it yet, and a server that
+does not support it ignores it, so check that `ping` lists the feature `preview-data-handling` first
+("What the server supports"):
+
+```ts
+const pdf = await new GenerationApi(client).previewDocument({
+  tenantKey: 'acme-corp',
+  previewDocumentRequest: {
+    namespace: 'acme-corp',
+    catalogKey: 'letters',
+    templateKey: 'invoice',
+    data: { customerName: 'Acme B.V.' }, // incomplete on purpose
+    dataHandling: { missing: 'mark', invalid: 'mark', used: 'mark' }, // 'refuse' and 'plain' by default
+  },
+})
 ```
 
 ## Template data validation

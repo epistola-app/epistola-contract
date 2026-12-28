@@ -78,7 +78,11 @@ import app.epistola.client.jakarta.model.MergeIntoCatalogDraftResponse;
 import app.epistola.client.jakarta.model.Node;
 import app.epistola.client.jakarta.model.PartitionAssignment;
 import app.epistola.client.jakarta.model.PingRequest;
+import app.epistola.client.jakarta.model.PongResponse;
+import app.epistola.client.jakarta.model.PreviewDataHandling;
 import app.epistola.client.jakarta.model.PreviewDocumentRequest;
+import app.epistola.client.jakarta.model.PreviewFaultHandling;
+import app.epistola.client.jakarta.model.PreviewUsageHandling;
 import app.epistola.client.jakarta.model.PublishReleaseToRegistryRequest;
 import app.epistola.client.jakarta.model.RegistryReleaseDto;
 import app.epistola.client.jakarta.model.RegistryReleaseListResponse;
@@ -89,6 +93,7 @@ import app.epistola.client.jakarta.model.ReleaseCatalogDraftResponse;
 import app.epistola.client.jakarta.model.ReleaseDependencyDto;
 import app.epistola.client.jakarta.model.ReleasedChangeDto;
 import app.epistola.client.jakarta.model.ReleasedDependencyDto;
+import app.epistola.client.jakarta.model.ServerFeature;
 import app.epistola.client.jakarta.model.StencilContentDto;
 import app.epistola.client.jakarta.model.StencilUsageDto;
 import app.epistola.client.jakarta.model.CreateDataTypeRequest;
@@ -248,12 +253,18 @@ public final class Driver {
     // --- Actions ---
 
     private static void ping(String baseUrl, JsonObject config) {
-        clients(baseUrl, config)
+        PongResponse pong = clients(baseUrl, config)
                 .api(SystemApi.class)
                 .ping(new PingRequest()
                         .name("Conformance Driver")
                         .description("Drives the Jakarta client through one conformance scenario")
                         .contact("conformance@epistola.app"));
+
+        if (config.containsKey("feature")) {
+            List<ServerFeature> features = pong.getDetails() == null ? null : pong.getDetails().getFeatures();
+            boolean supported = features != null && features.contains(ServerFeature.fromValue(config.getString("feature")));
+            report(baseUrl, Map.of("supported", String.valueOf(supported)));
+        }
     }
 
     /** Reports what the client made of the last listing, {@code id} included while it is still served. */
@@ -715,8 +726,8 @@ public final class Driver {
     }
 
     /**
-     * Previews a document of the release {@code config.releaseId} and reports what arrived, byte for
-     * byte. Only the members the scenario sets are sent.
+     * Previews a document of the release {@code config.releaseId}, with {@code config.dataHandling} when
+     * present, and reports what arrived, byte for byte. Only the members the scenario sets are sent.
      */
     private static void previewDocument(String baseUrl, JsonObject config) throws Exception {
         PreviewDocumentRequest request = new PreviewDocumentRequest()
@@ -726,6 +737,20 @@ public final class Driver {
                 .templateKey(config.getString("templateKey"))
                 .releaseId(optional(config, "releaseId"))
                 .data(config.getJsonObject("data"));
+        JsonObject members = config.getJsonObject("dataHandling");
+        if (members != null) {
+            PreviewDataHandling handling = new PreviewDataHandling();
+            if (members.containsKey("missing")) {
+                handling.missing(PreviewFaultHandling.fromValue(members.getString("missing")));
+            }
+            if (members.containsKey("invalid")) {
+                handling.invalid(PreviewFaultHandling.fromValue(members.getString("invalid")));
+            }
+            if (members.containsKey("used")) {
+                handling.used(PreviewUsageHandling.fromValue(members.getString("used")));
+            }
+            request.dataHandling(handling);
+        }
         File file = clients(baseUrl, config)
                 .api(GenerationApi.class)
                 .previewDocument(config.getString("tenantKey"), request);

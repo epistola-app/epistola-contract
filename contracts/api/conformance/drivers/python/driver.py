@@ -48,10 +48,12 @@ from epistola_client import (
     JwtSigner,
     MergeIntoCatalogDraftRequest,
     PingRequest,
+    PreviewDataHandling,
     PreviewDocumentRequest,
     PublishReleaseToRegistryRequest,
     ProblemDetailException,
     ReleaseCatalogDraftRequest,
+    ServerFeature,
     ResultCollector,
     StencilsApi,
     SystemApi,
@@ -178,13 +180,17 @@ def main() -> int:
 
 
 def _ping(base_url: str, config: dict) -> None:
-    SystemApi(_client(base_url, config)).ping(
+    pong = SystemApi(_client(base_url, config)).ping(
         PingRequest(
             name="Conformance Driver",
             description="Drives the Python client through one conformance scenario",
             contact="conformance@epistola.app",
         )
     )
+
+    if "feature" in config:
+        features = (pong.details.features if pong.details else None) or []
+        _report(base_url, {"supported": "true" if ServerFeature(config["feature"]) in features else "false"})
 
 
 def _list_templates(base_url: str, config: dict) -> None:
@@ -486,9 +492,12 @@ def _download_document(base_url: str, config: dict) -> None:
 
 
 def _preview_document(base_url: str, config: dict) -> None:
-    """Previews a document of the release ``config.releaseId`` and reports what arrived, byte for
-    byte. Only the members the scenario sets are sent."""
+    """Previews a document of the release ``config.releaseId``, with ``config.dataHandling`` when present,
+    and reports what arrived, byte for byte. Only the members the scenario sets are
+    sent."""
     optional = {name: config[name] for name in ("registry", "releaseId") if name in config}
+    if "dataHandling" in config:
+        optional["dataHandling"] = PreviewDataHandling(**config["dataHandling"])
     content = GenerationApi(_client(base_url, config)).preview_document(
         config["tenantKey"],
         PreviewDocumentRequest(

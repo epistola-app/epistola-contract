@@ -48,9 +48,13 @@ import app.epistola.client.model.InteractiveGenerationTrigger
 import app.epistola.client.model.MergeIntoCatalogDraftRequest
 import app.epistola.client.model.Node
 import app.epistola.client.model.PingRequest
+import app.epistola.client.model.PreviewDataHandling
 import app.epistola.client.model.PreviewDocumentRequest
+import app.epistola.client.model.PreviewFaultHandling
+import app.epistola.client.model.PreviewUsageHandling
 import app.epistola.client.model.PublishReleaseToRegistryRequest
 import app.epistola.client.model.ReleaseCatalogDraftRequest
+import app.epistola.client.model.ServerFeature
 import app.epistola.client.model.TemplateDocument
 import app.epistola.client.model.CreateDataTypeRequest
 import app.epistola.client.model.DataTypeDto
@@ -196,13 +200,18 @@ object Driver {
     // --- Actions ---
 
     private fun ping(baseUrl: String, config: ObjectNode) {
-        SystemApi(restClient(baseUrl, config)).ping(
+        val pong = SystemApi(restClient(baseUrl, config)).ping(
             PingRequest(
                 name = "Conformance Driver",
                 description = "Drives the Kotlin client through one conformance scenario",
                 contact = "conformance@epistola.app",
             ),
         )
+
+        config.optionalText("feature")?.let { name ->
+            val feature = ServerFeature.entries.single { it.value == name }
+            report(baseUrl, mapOf("supported" to (feature in pong.details?.features.orEmpty()).toString()))
+        }
     }
 
     /** Reports what the client made of the last listing, `id` included while it is still served. */
@@ -479,7 +488,9 @@ object Driver {
                 description = config.optionalText("description"),
                 clearExpiresAt = config.optionalBoolean("clearExpiresAt"),
                 grantedPermissions = config.get("grantedPermissions")?.takeUnless { it.isNull }
-                    ?.let { EpistolaJson.objectMapper.convertValue(it, ConsumerPermissions::class.java) },
+                    // Through JSON text rather than convertValue: the driver's own tree is Jackson 2,
+                    // and kotlin-spring4's client reads with Jackson 3, which cannot take that tree.
+                    ?.let { EpistolaJson.objectMapper.readValue(it.toString(), ConsumerPermissions::class.java) },
             ),
             ifMatch = config.optionalText("ifMatch"),
         )
@@ -675,8 +686,8 @@ object Driver {
     }
 
     /**
-     * Previews a document of the release `config.releaseId` and reports what arrived, byte for byte.
-     * Only the members the scenario sets are sent.
+     * Previews a document of the release `config.releaseId`, with `config.dataHandling` when present, and
+     * reports what arrived, byte for byte. Only the members the scenario sets are sent.
      */
     private fun previewDocument(baseUrl: String, config: ObjectNode) {
         val resource = GenerationApi(restClient(baseUrl, config)).previewDocument(
@@ -688,6 +699,13 @@ object Driver {
                 registry = config.optionalText("registry"),
                 releaseId = config.optionalText("releaseId"),
                 data = mapper.convertValue(config["data"], Map::class.java),
+                dataHandling = config["dataHandling"]?.let { handling ->
+                    PreviewDataHandling(
+                        missing = handling["missing"]?.asText()?.let { wire -> PreviewFaultHandling.entries.single { it.value == wire } },
+                        invalid = handling["invalid"]?.asText()?.let { wire -> PreviewFaultHandling.entries.single { it.value == wire } },
+                        used = handling["used"]?.asText()?.let { wire -> PreviewUsageHandling.entries.single { it.value == wire } },
+                    )
+                },
             ),
         )
         reportBytes(baseUrl, resource.inputStream.use { it.readBytes() })
