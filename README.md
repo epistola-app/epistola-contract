@@ -30,11 +30,11 @@ https://epistola-app.github.io/epistola-contract/
 
 ### Automatic Deployment
 
-Documentation is automatically deployed after every successful release. The workflow:
-1. Triggers when the "Release to Maven Central" workflow completes successfully
+Documentation is automatically deployed with every release and pre-release. The workflow:
+1. Is called by the release workflow once the Maven artifacts are on GitHub Packages
 2. Bundles the OpenAPI spec into a single file
 3. Deploys to the `gh-pages` branch with the release version (e.g., `v1.0.1/`)
-4. Updates the `latest/` copy and version manifest; a pre-release (e.g., `v2.0.0-alpha.1/`) is
+4. Updates the version manifest, and the `latest/` copy for the highest release; a pre-release (e.g., `v2.0.0-alpha.1/`) is
    listed with status `prerelease` and never becomes `latest`
 
 ### Manual Deployment
@@ -380,12 +380,20 @@ The workflow will:
 3. **Build and test** - Run the full build with that version
 4. **Preflight artifacts** - Generate Kotlin API documentation and build, pack,
    and inspect the exact npm tarball before publishing anything
-5. **Publish** - Sign and publish to Maven Central, npm, NuGet, and PyPI, and to
-   Forgejo when it is configured; publication errors fail the workflow
+5. **Publish** - Sign and publish the Maven artifacts to GitHub Packages, and the other packages
+   to npm, NuGet, and PyPI, and everything to Forgejo when it is configured; publication errors fail
+   the workflow. A release also goes to Maven Central, in a job nothing else waits for
 6. **Verify** - Resolve the catalog from Maven Central and npm using clean
    consumers and inspect the published registries and API documentation
 7. **Finalize** - Attach the bundled `openapi.yaml` (single-file spec with all refs resolved) and
    the .NET SBOM to the GitHub release
+
+**Finishing a release that stopped halfway:** run the **Release** workflow by hand from `main`
+(**Actions** > **Release** > **Run workflow**, or
+`gh workflow run release.yml --ref main -f tag=v2.1.2`) with the tag of the GitHub release. It
+builds that tag again and publishes only what is missing, so it can be repeated, at any time. This is
+also how to get a release onto Maven Central after Central refused it. "Re-run failed jobs" only works
+for a day, as long as the run keeps its bundled spec. It works for v2.1.2 and later.
 
 ### Branch Strategy
 

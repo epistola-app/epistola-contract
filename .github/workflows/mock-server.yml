@@ -7,6 +7,11 @@ on:
         description: 'Version tag (e.g., 1.0.0 or 1.0-SNAPSHOT)'
         required: true
         type: string
+      ref:
+        description: 'What to build the image from; the commit the workflow runs for when left out'
+        required: false
+        default: ''
+        type: string
       tag-latest:
         description: 'Also tag the image `latest` (false for a pre-release)'
         required: false
@@ -41,6 +46,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.ref }}
 
       - name: Prepare platform pair
         run: |
@@ -132,6 +139,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.ref }}
 
       - name: Determine version
         id: version
