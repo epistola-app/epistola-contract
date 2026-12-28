@@ -56,7 +56,9 @@ jobs:
           unzip -Z1 catalog.jar | grep -Fx 'app/epistola/catalog/validation/CatalogValidator.class'
           unzip -Z1 catalog-javadoc.jar | grep -Fx 'index.html'
 
+      # Also when the catalog is not on Maven Central: npm does not depend on it.
       - name: Install and import the catalog from npm
+        if: ${{ !cancelled() }}
         run: |
           for attempt in $(seq 1 30); do
             if [ "$(npm view "@epistola.app/epistola-catalog@$VERSION" version 2>/dev/null)" = "$VERSION" ]; then

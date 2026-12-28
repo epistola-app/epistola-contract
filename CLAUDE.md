@@ -462,10 +462,11 @@ This project uses a **trunk-based** development model with releases from `main`:
   publishes under the `next` dist-tag, and neither the mock-server image nor the docs move `latest`.
   Its Maven artifacts go to **GitHub Packages, never Maven Central**: Central counts every release
   against the organization's monthly limit (the `epistola` org: about 7) and refuses releases once
-  it has been over it for a month, which is what blocked 2.1.2. Keep it that way. When Central
-  refuses a release, `publish-github-packages.yml` (manual, `tag` input, run from main) publishes
-  that tag's Maven artifacts to GitHub Packages for downstream builds. Re-run the release
-  workflow's failed jobs once Central accepts uploads again.
+  it has been over it for a month, which is what blocked 2.1.2. Keep it that way.
+- **Maven Central is never a dependency of a release**: every release and pre-release goes to GitHub
+  Packages, and no job waits for `publish-central`. To finish a release that stopped halfway, or that
+  Central refused, run `release.yml` by hand from `main` with its `tag`: it publishes only what is
+  missing. Keep every publish step safe to repeat.
 
 ### Creating a Release
 
