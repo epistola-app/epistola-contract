@@ -4,6 +4,13 @@ name: Release
 # main or a release branch never releases. A tag with a pre-release suffix (v2.0.0-alpha.1) is a
 # pre-release: it may also come from a feature branch, and is never published as the latest version.
 #
+# A pre-release stays on GitHub: its Maven artifacts go to GitHub Packages, its mock-server image to
+# ghcr.io, and every package is attached to the GitHub Release. Only a release goes to npm, NuGet,
+# PyPI and Maven Central, where nothing can be withdrawn.
+#
+# packages.epistola.app fetches the packages from the GitHub Release (attach-packages), of releases and
+# pre-releases alike, and publishes them when they are signed with our key.
+#
 # A release is complete without Maven Central: its Maven artifacts always go to GitHub Packages, and
 # nothing waits for the Maven Central job. To finish a release that stopped halfway, or that Central
 # refused, run this workflow by hand from main with the release's tag. It builds that tag again and
@@ -108,9 +115,8 @@ jobs:
           if [ "$TAG_NAME" = "$HIGHEST" ]; then LATEST=true; else LATEST=false; fi
 
           # npm gives every publish the `latest` tag unless told otherwise, and `npm install`
-          # installs `latest`: a pre-release goes to `next`, an older line to `release-X.Y`.
-          if [ "$PRERELEASE" = true ]; then NPM_TAG=next
-          elif [ "$LATEST" = true ]; then NPM_TAG=latest
+          # installs `latest`: an older line goes to `release-X.Y`. (No pre-release goes to npm.)
+          if [ "$LATEST" = true ]; then NPM_TAG=latest
           else NPM_TAG="release-${TAG_API_VERSION}"; fi
 
           echo "version=${VERSION}" >> $GITHUB_OUTPUT
@@ -465,6 +471,65 @@ jobs:
           ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.GPG_PASSPHRASE }}
         run: ./gradlew publishAllPublicationsToGitHubPackagesRepository -Pversion="$VERSION"
 
+  # Sign every package and attach it to the GitHub Release, where packages.epistola.app gets it. Each
+  # file has its signature next to it (<file>.asc), made with the key that signs the Maven artifacts.
+  # Those are taken from GitHub Packages with the signatures they have, so both places hold the same.
+  attach-packages:
+    name: Attach the signed packages to the GitHub Release
+    needs: [validate-and-bundle, publish]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      packages: read
+    env:
+      VERSION: ${{ needs.validate-and-bundle.outputs.release_version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Download the tested npm, NuGet and Python packages
+        uses: actions/download-artifact@v7
+        with:
+          pattern: '{npm,nuget,python}-epistola-*'
+          path: packages
+          merge-multiple: true
+
+      - name: Sign them
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+        run: |
+          gpg --batch --quiet --import <<< "$GPG_PRIVATE_KEY"
+          for file in packages/*; do
+            gpg --batch --pinentry-mode loopback --passphrase-fd 3 --armor --detach-sign "$file" 3<<< "$GPG_PASSPHRASE"
+          done
+
+      - name: Download the Maven artifacts from GitHub Packages
+        run: |
+          for artifact in client-spring3-restclient client-spring4-restclient client-jakarta server-kotlin-springboot4 epistola-catalog; do
+            for file in .pom .module .jar -sources.jar -javadoc.jar; do
+              for name in "$artifact-$VERSION$file" "$artifact-$VERSION$file.asc"; do
+                # Also when it is not there yet: this comes right after publishing.
+                curl --fail --silent --show-error --location --retry 5 --retry-delay 10 --retry-all-errors \
+                  --user "x:$GH_TOKEN" --output "packages/$name" \
+                  "https://maven.pkg.github.com/$GITHUB_REPOSITORY/app/epistola/contract/$artifact/$VERSION/$name"
+              done
+            done
+          done
+
+      - name: Verify the signatures and attach what is missing
+        run: |
+          ATTACHED=$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')
+          for signature in packages/*.asc; do
+            file="${signature%.asc}"
+            gpg --batch --verify "$signature" "$file"
+            # What was attached stays as it is: packages.epistola.app may have it already. A file
+            # without its signature was never used, so the two are attached again together.
+            if grep -Fxq "${file##*/}" <<< "$ATTACHED" && grep -Fxq "${signature##*/}" <<< "$ATTACHED"; then
+              echo "${file##*/} is already attached"
+            else
+              gh release upload "$RELEASE_TAG" "$file" "$signature" --clobber --repo "$GITHUB_REPOSITORY"
+            fi
+          done
+
   # Publish a release to Maven Central. Nothing waits for this job: Central counts every release
   # against the organization's monthly publishing limit and refuses the ones over it, and the rest of
   # the release must not depend on that. Pre-releases do not go there at all, to save that limit. A
@@ -545,6 +610,7 @@ jobs:
   # Publish the .NET client release to NuGet.org (parallels the gradle publish job)
   publish-dotnet:
     needs: [validate-and-bundle, build, build-dotnet, build-python, build-node]
+    if: needs.validate-and-bundle.outputs.prerelease != 'true'
     runs-on: ubuntu-latest
     # OIDC trusted publishing to NuGet.org — no stored API key (mirrors the npm OIDC publish).
     permissions:
@@ -581,6 +647,7 @@ jobs:
   # Publish the Python client release to PyPI (parallels the gradle/nuget publish jobs)
   publish-python:
     needs: [validate-and-bundle, build, build-dotnet, build-python, build-node]
+    if: needs.validate-and-bundle.outputs.prerelease != 'true'
     runs-on: ubuntu-latest
     # OIDC trusted publishing to PyPI — no stored token (mirrors the npm/NuGet OIDC publishes).
     permissions:
@@ -605,6 +672,7 @@ jobs:
   publish-npm:
     name: Publish ${{ matrix.package }} to npm
     needs: [validate-and-bundle, build, build-dotnet, build-python, build-node]
+    if: needs.validate-and-bundle.outputs.prerelease != 'true'
     runs-on: ubuntu-latest
     permissions:
       id-token: write
@@ -652,7 +720,9 @@ jobs:
   finalize-release:
     # It does not wait for Maven Central (publish-central); the verify-published-release workflow
     # checks separately that the artifacts appear there.
-    needs: [validate-and-bundle, publish, publish-dotnet, publish-python, publish-npm]
+    needs: [validate-and-bundle, publish, attach-packages, publish-dotnet, publish-python, publish-npm]
+    # Without this it would be skipped for a pre-release, like the publish jobs it needs.
+    if: ${{ !failure() && !cancelled() }}
     runs-on: ubuntu-latest
     permissions:
       contents: write

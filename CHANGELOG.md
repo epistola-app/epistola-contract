@@ -11,11 +11,15 @@ libraries.
 
 ### Changed
 
+- **Pre-releases are no longer published to npm, NuGet and PyPI.** The npm, .NET and Python packages of
+  a pre-release (`-alpha`, `-beta`, `-rc`) are files on its GitHub release. Versions on those
+  registries cannot be withdrawn. Releases still go there.
+- **Every package of a release is attached to its GitHub release, signed** (`<file>.asc`) with the key
+  that signs the Maven artifacts, for our own registry `packages.epistola.app`.
 - **Pre-releases are no longer published to Maven Central.** The Maven artifacts of a pre-release
   (`-alpha`, `-beta`, `-rc`) go to GitHub Packages, `https://maven.pkg.github.com/epistola-app/epistola-contract`,
   which is read with a GitHub token, as feature snapshots are. Maven Central limits how many releases
-  an organization publishes a month, and pre-releases were most of ours. npm, NuGet and PyPI still
-  receive pre-releases as before, and releases still go to Maven Central.
+  an organization publishes a month, and pre-releases were most of ours. Releases still go there.
 - **The Maven artifacts of every release go to GitHub Packages as well**, and a release no longer
   depends on Maven Central: when Central refuses it, the npm catalog, the mock server, the
   documentation and the files on the GitHub release are published all the same.
