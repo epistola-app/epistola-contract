@@ -9,7 +9,7 @@ import app.epistola.template.model.BlockStylePreset
 import app.epistola.template.model.Margins
 import app.epistola.template.model.PageSettings
 
-/** A problem with a theme's chain of bases: with the reference of [theme], the theme that makes it. */
+/** A problem with the themes a theme inherits from: with a reference that [theme] makes. */
 data class ThemeBaseFinding(
     val code: String,
     val theme: ThemeIdentity,
@@ -24,19 +24,20 @@ object ThemeBaseFindingCodes {
     /** A base whose alias no declaration gives; the same code as for every other reference. */
     const val ALIAS_UNDECLARED = "CATALOG_DEPENDENCY_CATALOG_UNDECLARED"
 
-    /** A theme that is based on itself, directly or through others. */
+    /** A theme that inherits from itself, directly or through others. */
     const val BASE_CYCLE = "CATALOG_THEME_BASE_CYCLE"
 
-    /** A chain of more than [ThemeBases.MAX_CHAIN_LENGTH] themes. */
-    const val BASE_TOO_DEEP = "CATALOG_THEME_BASE_TOO_DEEP"
+    /** More than [ThemeBases.MAX_THEMES] themes, the theme itself included. */
+    const val TOO_MANY_BASES = "CATALOG_THEME_BASES_TOO_MANY"
 }
 
 /**
  * A theme resolved with its bases (contract ADR 0015 part 2).
  *
- * @property theme the theme with everything it inherits filled in, and no `basedOn`. Its own key, name,
+ * @property theme the theme with everything it inherits filled in, and no `inheritsFrom`. Its own key, name,
  *   description, tags and metadata: those are never inherited.
- * @property chain the themes it was resolved from: the theme itself, its base, and so on.
+ * @property chain the themes it was resolved from, the strongest first: the theme itself, then its bases.
+ *   What a theme sets wins over the themes after it.
  * @property sources for each value of [theme], by its JSON Pointer (`/documentStyles/color`,
  *   `/blockStylePresets/heading/styles/color`, `/pageSettings/margins/top`), the index in [chain] of
  *   the theme that set it. A `fontFamily` reference is read in that theme's scope, not in [theme]'s.
@@ -51,8 +52,8 @@ data class ResolvedThemeBases(
 }
 
 /**
- * What resolving gave: [resolved], or null when the chain cannot be followed to its end, with either
- * the [findings] that say why, or [unavailable] when a base's catalog is not at hand.
+ * What resolving gave: [resolved], or null when a base cannot be resolved, with every one of the
+ * [findings] that say why, and [unavailable] when the catalog of a base is not at hand.
  */
 data class ThemeBaseResolution(
     val resolved: ResolvedThemeBases?,
@@ -61,13 +62,13 @@ data class ThemeBaseResolution(
 )
 
 /**
- * Resolving a theme that is based on another theme (contract ADR 0015). One implementation, so that
+ * Resolving a theme that inherits from other themes (contract ADR 0015). One implementation, so that
  * every producer and consumer resolves a theme alike; the TypeScript package mirrors it, and the
  * fixtures under `fixtures/v1/theme-bases/` hold both to the same results.
  */
 object ThemeBases {
-    /** The most themes one chain may have, the theme itself included. */
-    const val MAX_CHAIN_LENGTH = 5
+    /** The most themes one theme may be resolved from, itself included. */
+    const val MAX_THEMES = 10
 
     private val SIDES = listOf("Top", "Right", "Bottom", "Left")
 
@@ -76,30 +77,49 @@ object ThemeBases {
 
     /** [theme] with everything it inherits from its bases, or why it cannot be resolved. */
     fun resolve(theme: ScopedTheme): ThemeBaseResolution {
-        val chain = mutableListOf(theme)
-        while (true) {
-            val current = chain.last()
-            val base = current.resource.basedOn ?: break
-            fun refused(
-                code: String,
-                message: String,
-            ) = ThemeBaseResolution(null, listOf(ThemeBaseFinding(code, current.identity, message)), false)
-            val label = listOfNotNull(base.catalogKey, base.key).joinToString("/")
-            val found = when (val lookup = current.scope.find(base.catalogKey, base.key)) {
-                is ThemeLookup.Found -> lookup.theme
-                ThemeLookup.Missing -> return refused(ThemeBaseFindingCodes.BASE_MISSING, "base theme '$label' does not exist")
-                ThemeLookup.UndeclaredAlias -> return refused(ThemeBaseFindingCodes.ALIAS_UNDECLARED, "catalog alias '${base.catalogKey}' is not declared")
-                ThemeLookup.Unavailable -> return ThemeBaseResolution(null, emptyList(), true)
+        // Weakest first: a theme comes after all its bases, and those in the order it names them.
+        val order = mutableListOf<ScopedTheme>()
+        val path = mutableSetOf<ThemeIdentity>()
+        val done = mutableSetOf<ThemeIdentity>()
+        val findings = mutableListOf<ThemeBaseFinding>()
+        var unavailable = false
+
+        /** False when there are too many themes, so that the search stops. */
+        fun visit(current: ScopedTheme): Boolean {
+            path += current.identity
+            current.resource.inheritsFrom.orEmpty().forEach { base ->
+                fun refused(
+                    code: String,
+                    message: String,
+                ) {
+                    findings += ThemeBaseFinding(code, current.identity, message)
+                }
+                val label = listOfNotNull(base.catalogKey, base.key).joinToString("/")
+                when (val lookup = current.scope.find(base.catalogKey, base.key)) {
+                    ThemeLookup.Missing -> refused(ThemeBaseFindingCodes.BASE_MISSING, "base theme '$label' does not exist")
+                    ThemeLookup.UndeclaredAlias -> refused(ThemeBaseFindingCodes.ALIAS_UNDECLARED, "catalog alias '${base.catalogKey}' is not declared")
+                    ThemeLookup.Unavailable -> unavailable = true
+                    is ThemeLookup.Found -> when {
+                        lookup.theme.identity in path ->
+                            refused(ThemeBaseFindingCodes.BASE_CYCLE, "theme '${current.resource.key}' inherits from itself through '$label'")
+                        // A base reached twice counts once, below every theme that inherits from it.
+                        lookup.theme.identity in done -> Unit
+                        path.size + done.size == MAX_THEMES -> {
+                            refused(ThemeBaseFindingCodes.TOO_MANY_BASES, "theme '${theme.resource.key}' and the themes it inherits from are more than $MAX_THEMES themes")
+                            return false
+                        }
+                        else -> if (!visit(lookup.theme)) return false
+                    }
+                }
             }
-            if (chain.any { it.identity == found.identity }) {
-                return refused(ThemeBaseFindingCodes.BASE_CYCLE, "theme '${theme.resource.key}' is based on itself through '$label'")
-            }
-            if (chain.size == MAX_CHAIN_LENGTH) {
-                return refused(ThemeBaseFindingCodes.BASE_TOO_DEEP, "theme '${theme.resource.key}' is in a chain of more than $MAX_CHAIN_LENGTH themes")
-            }
-            chain += found
+            path -= current.identity
+            done += current.identity
+            order += current
+            return true
         }
-        return ThemeBaseResolution(merge(chain), emptyList(), false)
+        visit(theme)
+        val resolved = if (findings.isEmpty() && !unavailable) merge(order.reversed()) else null
+        return ThemeBaseResolution(resolved, findings, unavailable)
     }
 
     private fun merge(chain: List<ScopedTheme>): ResolvedThemeBases {
@@ -109,7 +129,7 @@ object ThemeBases {
         val presets = LinkedHashMap<String, BlockStylePreset>()
         var pageSettings: PageSettings? = null
         var spacingUnit: Float? = null
-        // From the last base up, so that what a theme sets replaces what it inherits.
+        // From the weakest base up, so that what a theme sets replaces what it inherits.
         chain.indices.reversed().forEach { index ->
             val theme = chain[index].resource
             overlay(documentStyles, theme.documentStyles, "/documentStyles", index, sources)
@@ -138,9 +158,9 @@ object ThemeBases {
                 blockStylePresets = presets.takeIf { it.isNotEmpty() },
                 spacingUnit = spacingUnit,
                 defaultBlockStyles = defaultBlockStyles.takeIf { it.isNotEmpty() },
-                basedOn = null,
+                inheritsFrom = null,
             ),
-            chain.toList(),
+            chain,
             sources,
         )
     }

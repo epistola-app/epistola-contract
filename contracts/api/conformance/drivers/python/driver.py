@@ -123,7 +123,7 @@ def main() -> int:
         "update-catalog-release": _update_catalog_release,
         "set-catalog-release-theme-settings": _set_catalog_release_theme_settings,
         "create-theme": _create_theme,
-        "update-theme-base": _update_theme_base,
+        "update-theme-inheritance": _update_theme_inheritance,
         "get-resolved-theme": _get_resolved_theme,
         "preview-catalog-draft-release": _preview_catalog_draft_release,
         "delete-catalog-release": _delete_catalog_release,
@@ -1032,38 +1032,48 @@ def _set_catalog_release_theme_settings(base_url: str, config: dict) -> None:
 
 
 def _report_theme(base_url: str, theme) -> None:
-    base = theme.based_on
     _report(
         base_url,
         {
             "key": _show(theme.key),
-            "basedOnKey": _show(base.key if base else None),
-            "basedOnCatalogKey": _show(base.catalog_key if base else None),
+            "inheritsFrom": ",".join(
+                f"{base.catalog_key}/{base.key}" if base.catalog_key else base.key for base in theme.inherits_from or []
+            ),
         },
     )
 
 
+def _inherits_from(config: dict) -> list:
+    return [
+        CatalogThemeReference(
+            key=entry["key"],
+            **({"catalog_key": entry["catalogKey"]} if entry.get("catalogKey") is not None else {}),
+        )
+        for entry in config["inheritsFrom"]
+    ]
+
+
 def _create_theme(base_url: str, config: dict) -> None:
-    """Creates a theme based on another; only what the scenario sets goes out."""
+    """Creates a theme that inherits from others; only what the scenario sets goes out."""
     theme = ThemesApi(_client(base_url, config)).create_theme(
         *_release_address(config),
         CreateThemeRequest(
             key=config["themeKey"],
             name=config["name"],
             document_styles={"color": config["color"]},
-            based_on=CatalogThemeReference(key=config["basedOnKey"], catalog_key=config["basedOnCatalogKey"]),
+            inherits_from=_inherits_from(config),
         ),
     )
     _report_theme(base_url, theme)
 
 
-def _update_theme_base(base_url: str, config: dict) -> None:
-    """Clears a theme's base and the settings that hide its base's; nothing else goes out."""
+def _update_theme_inheritance(base_url: str, config: dict) -> None:
+    """Replaces what a theme inherits from and clears its own settings; an empty list goes out as is."""
     theme = ThemesApi(_client(base_url, config)).update_theme(
         *_release_address(config),
         config["themeKey"],
         UpdateThemeRequest(
-            clear_based_on=config["clearBasedOn"],
+            inherits_from=_inherits_from(config),
             clear_page_settings=config["clearPageSettings"],
             clear_spacing_unit=config["clearSpacingUnit"],
         ),

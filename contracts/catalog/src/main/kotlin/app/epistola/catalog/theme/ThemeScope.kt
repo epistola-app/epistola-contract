@@ -97,7 +97,7 @@ sealed interface ThemeLookup {
     data object Unavailable : ThemeLookup
 }
 
-/** A theme with the scope its own references resolve in, its base and its fonts alike: its own catalog's. */
+/** A theme with the scope its own references resolve in, its bases and its fonts alike: its own catalog's. */
 data class ScopedTheme(
     val resource: ThemeResource,
     val scope: ThemeScope,

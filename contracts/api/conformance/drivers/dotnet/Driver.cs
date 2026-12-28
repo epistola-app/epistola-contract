@@ -75,7 +75,7 @@ public static class Driver
                 case "update-catalog-release": UpdateCatalogRelease(baseUrl, config); break;
                 case "set-catalog-release-theme-settings": SetCatalogReleaseThemeSettings(baseUrl, config); break;
                 case "create-theme": CreateTheme(baseUrl, config); break;
-                case "update-theme-base": UpdateThemeBase(baseUrl, config); break;
+                case "update-theme-inheritance": UpdateThemeInheritance(baseUrl, config); break;
                 case "get-resolved-theme": GetResolvedTheme(baseUrl, config); break;
                 case "preview-catalog-draft-release": PreviewCatalogDraftRelease(baseUrl, config); break;
                 case "delete-catalog-release": DeleteCatalogRelease(baseUrl, config); break;
@@ -1231,11 +1231,14 @@ public static class Driver
     private static void ReportTheme(string baseUrl, ThemeDto theme) => Report(baseUrl, new Dictionary<string, object>
     {
         ["key"] = Show(theme.Key),
-        ["basedOnKey"] = Show(theme.BasedOn?.Key),
-        ["basedOnCatalogKey"] = Show(theme.BasedOn?.CatalogKey),
+        ["inheritsFrom"] = string.Join(",", (theme.InheritsFrom ?? new List<CatalogThemeReference>()).Select(b => b.CatalogKey == null ? b.Key : $"{b.CatalogKey}/{b.Key}")),
     });
 
-    /// <summary>Creates a theme based on another; only what the scenario sets goes out.</summary>
+    private static List<CatalogThemeReference> InheritsFrom(JsonElement config) => config.GetProperty("inheritsFrom").EnumerateArray()
+        .Select(b => new CatalogThemeReference(key: Str(b, "key"), catalogKey: OptStr(b, "catalogKey")!))
+        .ToList();
+
+    /// <summary>Creates a theme that inherits from others; only what the scenario sets goes out.</summary>
     private static void CreateTheme(string baseUrl, JsonElement config)
     {
         var (http, apiBase) = Client(baseUrl, config);
@@ -1245,17 +1248,17 @@ public static class Driver
                 key: Str(config, "themeKey"),
                 name: Str(config, "name"),
                 documentStyles: new Dictionary<string, object> { ["color"] = Str(config, "color") },
-                basedOn: new CatalogThemeReference(key: Str(config, "basedOnKey"), catalogKey: Str(config, "basedOnCatalogKey")))));
+                inheritsFrom: InheritsFrom(config))));
     }
 
-    /// <summary>Clears a theme's base and the settings that hide its base's; nothing else goes out.</summary>
-    private static void UpdateThemeBase(string baseUrl, JsonElement config)
+    /// <summary>Replaces what a theme inherits from and clears its own settings; an empty list goes out as is.</summary>
+    private static void UpdateThemeInheritance(string baseUrl, JsonElement config)
     {
         var (http, apiBase) = Client(baseUrl, config);
         ReportTheme(baseUrl, new ThemesApi(http, apiBase).UpdateTheme(
             Str(config, "tenantKey"), Str(config, "registry"), Str(config, "namespace"), Str(config, "catalogKey"), Str(config, "release"), Str(config, "themeKey"),
             new UpdateThemeRequest(
-                clearBasedOn: OptBool(config, "clearBasedOn"),
+                inheritsFrom: InheritsFrom(config),
                 clearPageSettings: OptBool(config, "clearPageSettings"),
                 clearSpacingUnit: OptBool(config, "clearSpacingUnit"))));
     }

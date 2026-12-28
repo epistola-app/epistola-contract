@@ -20,7 +20,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** A theme's base (wire v9, contract ADR 0015), as the resource validator judges it. */
+/** The themes a theme inherits from (wire v9, contract ADR 0015), as the resource validator judges it. */
 class ThemeBaseValidationTest {
     private val brand = CatalogDependency(registry = "acme.com", namespace = "acme", catalogKey = "house", alias = "brand")
 
@@ -28,7 +28,7 @@ class ThemeBaseValidationTest {
         key: String,
         base: String? = null,
         alias: String? = null,
-    ) = ThemeResource(key, key, basedOn = base?.let { CatalogThemeRef(it, alias) })
+    ) = ThemeResource(key, key, inheritsFrom = base?.let { listOf(CatalogThemeRef(it, alias)) })
 
     private fun findings(
         theme: ThemeResource,
@@ -56,32 +56,44 @@ class ThemeBaseValidationTest {
 
     @Test
     fun `a base that is not there is reported once, where it is named`() {
-        val missing = listOf(CatalogValidationCodes.RESOURCE_REFERENCE_MISSING to "t.resource.basedOn.key")
+        val missing = listOf(CatalogValidationCodes.RESOURCE_REFERENCE_MISSING to "t.resource.inheritsFrom[0].key")
         assertEquals(missing, findings(theme("parks", "gone")))
         assertEquals(missing, findings(theme("parks", "gone", "brand"), resolver = CatalogDependencyResolver { ResourceResolution.MISSING }))
     }
 
     @Test
+    fun `each base is judged at its own place in the list`() {
+        val parks = ThemeResource("parks", "parks", inheritsFrom = listOf(CatalogThemeRef("house-style"), CatalogThemeRef("gone"), CatalogThemeRef("forms", "other")))
+        assertEquals(
+            listOf(
+                CatalogValidationCodes.RESOURCE_REFERENCE_MISSING to "t.resource.inheritsFrom[1].key",
+                CatalogValidationCodes.DEPENDENCY_CATALOG_UNDECLARED to "t.resource.inheritsFrom[2].catalogKey",
+            ),
+            findings(parks, theme("house-style")),
+        )
+    }
+
+    @Test
     fun `an alias that is not declared is reported, the catalog's own key included`() {
-        val undeclared = listOf(CatalogValidationCodes.DEPENDENCY_CATALOG_UNDECLARED to "t.resource.basedOn.catalogKey")
+        val undeclared = listOf(CatalogValidationCodes.DEPENDENCY_CATALOG_UNDECLARED to "t.resource.inheritsFrom[0].catalogKey")
         assertEquals(undeclared, findings(theme("parks", "house-style", "other")))
         assertEquals(undeclared, findings(theme("parks", "house-style", "letters"), theme("house-style")))
     }
 
     @Test
     fun `a malformed key or alias is refused`() {
-        assertEquals(listOf(CatalogValidationCodes.RESOURCE_KEY_INVALID to "t.resource.basedOn.key"), findings(theme("parks", "House")))
-        assertTrue(CatalogValidationCodes.RESOURCE_KEY_INVALID to "t.resource.basedOn.catalogKey" in findings(theme("parks", "house-style", "Brand")))
+        assertEquals(listOf(CatalogValidationCodes.RESOURCE_KEY_INVALID to "t.resource.inheritsFrom[0].key"), findings(theme("parks", "House")))
+        assertTrue(CatalogValidationCodes.RESOURCE_KEY_INVALID to "t.resource.inheritsFrom[0].catalogKey" in findings(theme("parks", "house-style", "Brand")))
     }
 
     @Test
-    fun `a cycle and a chain that is too long are refused`() {
+    fun `a cycle and too many themes are refused`() {
         assertEquals(
-            listOf(CatalogValidationCodes.THEME_BASE_CYCLE to "t.resource.basedOn"),
+            listOf(CatalogValidationCodes.THEME_BASE_CYCLE to "t.resource.inheritsFrom"),
             findings(theme("parks", "house-style"), theme("house-style", "parks")),
         )
-        val chain = (2..6).map { theme("theme-$it", if (it < 6) "theme-${it + 1}" else null) }.toTypedArray()
-        assertEquals(listOf(CatalogValidationCodes.THEME_BASE_TOO_DEEP to "t.resource.basedOn"), findings(theme("theme-1", "theme-2"), *chain))
+        val chain = (2..11).map { theme("theme-$it", if (it < 11) "theme-${it + 1}" else null) }.toTypedArray()
+        assertEquals(listOf(CatalogValidationCodes.THEME_BASES_TOO_MANY to "t.resource.inheritsFrom"), findings(theme("theme-1", "theme-2"), *chain))
         assertEquals(emptyList(), findings(theme("theme-2", "theme-3"), *chain.drop(1).toTypedArray()))
     }
 
@@ -92,13 +104,14 @@ class ThemeBaseValidationTest {
         val parks = theme("parks", "house-style", "brand")
         letters = ThemeScope.of(ThemeCatalog("acme.com", "acme", "letters"), mapOf("parks" to parks)) { ThemeDependency.Declared(house) }
 
-        assertEquals(listOf(CatalogValidationCodes.THEME_BASE_CYCLE to "t.resource.basedOn"), findings(parks, scope = letters))
+        assertEquals(listOf(CatalogValidationCodes.THEME_BASE_CYCLE to "t.resource.inheritsFrom"), findings(parks, scope = letters))
     }
 
     @Test
     fun `a theme without a base is written without the member`() {
         val mapper = jsonMapper { addModule(kotlinModule()) }
-        assertFalse(mapper.valueToTree<tools.jackson.databind.JsonNode>(theme("parks")).has("basedOn"))
-        assertEquals("""{"key":"house-style"}""", mapper.valueToTree<tools.jackson.databind.JsonNode>(theme("parks", "house-style"))["basedOn"].toString())
+        assertFalse(mapper.valueToTree<tools.jackson.databind.JsonNode>(theme("parks")).has("inheritsFrom"))
+        assertFalse(mapper.valueToTree<tools.jackson.databind.JsonNode>(theme("parks").copy(inheritsFrom = emptyList())).has("inheritsFrom"))
+        assertEquals("""[{"key":"house-style"}]""", mapper.valueToTree<tools.jackson.databind.JsonNode>(theme("parks", "house-style"))["inheritsFrom"].toString())
     }
 }

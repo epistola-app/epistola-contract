@@ -357,11 +357,11 @@ object CatalogValidationCodes {
     const val SCHEMA_REFERENCE_FRAGMENT = SchemaFindingCodes.REFERENCE_FRAGMENT
     const val SCHEMA_REFERENCE_INVALID = SchemaFindingCodes.REFERENCE_INVALID
 
-    /** A theme based on itself, directly or through others (wire v9, contract ADR 0015). */
+    /** A theme that inherits from itself, directly or through others (wire v9, contract ADR 0015). */
     const val THEME_BASE_CYCLE = ThemeBaseFindingCodes.BASE_CYCLE
 
-    /** A theme in a chain of more than [ThemeBases.MAX_CHAIN_LENGTH] themes (wire v9, contract ADR 0015). */
-    const val THEME_BASE_TOO_DEEP = ThemeBaseFindingCodes.BASE_TOO_DEEP
+    /** A theme resolved from more than [ThemeBases.MAX_THEMES] themes, itself included (wire v9, contract ADR 0015). */
+    const val THEME_BASES_TOO_MANY = ThemeBaseFindingCodes.TOO_MANY_BASES
     const val DATA_TYPE_MISSING = SchemaFindingCodes.DATA_TYPE_MISSING
     const val DATA_TYPE_CYCLE = SchemaFindingCodes.DATA_TYPE_CYCLE
     const val DATA_TYPE_ID_PRESENT = SchemaFindingCodes.DATA_TYPE_ID_PRESENT
@@ -835,12 +835,13 @@ object ResourceValidator {
         path: String,
         findings: MutableList<CatalogValidationFinding>,
     ) {
-        resource.basedOn?.let { base ->
-            validateThemeReference(base, context, "$path.basedOn", findings)
-            // A base that is missing is reported where it is named, once; here only what the chain shows.
+        val bases = resource.inheritsFrom.orEmpty()
+        bases.forEachIndexed { index, base -> validateThemeReference(base, context, "$path.inheritsFrom[$index]", findings) }
+        if (bases.isNotEmpty()) {
+            // A base that is missing is reported where it is named, once; here only what following them shows.
             ThemeBases.resolve(ScopedTheme(resource, context.themeScope())).findings
-                .filter { it.code == ThemeBaseFindingCodes.BASE_CYCLE || it.code == ThemeBaseFindingCodes.BASE_TOO_DEEP }
-                .forEach { findings.error(it.code, "$path.basedOn", it.message) }
+                .filter { it.code == ThemeBaseFindingCodes.BASE_CYCLE || it.code == ThemeBaseFindingCodes.TOO_MANY_BASES }
+                .forEach { findings.error(it.code, "$path.inheritsFrom", it.message) }
         }
         validateFontRefs(resource.documentStyles, context, "$path.documentStyles", findings)
         resource.blockStylePresets.orEmpty().forEach { (name, value) ->

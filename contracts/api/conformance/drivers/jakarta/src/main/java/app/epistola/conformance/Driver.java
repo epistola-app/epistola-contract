@@ -208,7 +208,7 @@ public final class Driver {
                 case "update-catalog-release" -> updateCatalogRelease(baseUrl, config);
                 case "set-catalog-release-theme-settings" -> setCatalogReleaseThemeSettings(baseUrl, config);
                 case "create-theme" -> createTheme(baseUrl, config);
-                case "update-theme-base" -> updateThemeBase(baseUrl, config);
+                case "update-theme-inheritance" -> updateThemeInheritance(baseUrl, config);
                 case "get-resolved-theme" -> getResolvedTheme(baseUrl, config);
                 case "preview-catalog-draft-release" -> previewCatalogDraftRelease(baseUrl, config);
                 case "delete-catalog-release" -> deleteCatalogRelease(baseUrl, config);
@@ -1357,16 +1357,26 @@ public final class Driver {
     }
 
     private static void reportTheme(String baseUrl, ThemeDto theme) {
-        CatalogThemeReference base = theme.getBasedOn();
+        List<CatalogThemeReference> bases = theme.getInheritsFrom() == null ? List.of() : theme.getInheritsFrom();
         report(
                 baseUrl,
                 Map.of(
                         "key", String.valueOf(theme.getKey()),
-                        "basedOnKey", base == null ? "null" : String.valueOf(base.getKey()),
-                        "basedOnCatalogKey", base == null ? "null" : String.valueOf(base.getCatalogKey())));
+                        "inheritsFrom", bases.stream()
+                                .map(base -> base.getCatalogKey() == null ? base.getKey() : base.getCatalogKey() + "/" + base.getKey())
+                                .collect(Collectors.joining(","))));
     }
 
-    /** Creates a theme based on another; only what the scenario sets goes out. */
+    private static List<CatalogThemeReference> inheritsFrom(JsonObject config) {
+        return config.getJsonArray("inheritsFrom").stream()
+                .map(JsonValue::asJsonObject)
+                .map(base -> new CatalogThemeReference()
+                        .key(base.getString("key"))
+                        .catalogKey(optional(base, "catalogKey")))
+                .collect(Collectors.toList());
+    }
+
+    /** Creates a theme that inherits from others; only what the scenario sets goes out. */
     private static void createTheme(String baseUrl, JsonObject config) {
         ThemeDto theme = clients(baseUrl, config)
                 .api(ThemesApi.class)
@@ -1380,14 +1390,12 @@ public final class Driver {
                                 .key(config.getString("themeKey"))
                                 .name(config.getString("name"))
                                 .documentStyles(Map.of("color", config.getString("color")))
-                                .basedOn(new CatalogThemeReference()
-                                        .key(config.getString("basedOnKey"))
-                                        .catalogKey(config.getString("basedOnCatalogKey"))));
+                                .inheritsFrom(inheritsFrom(config)));
         reportTheme(baseUrl, theme);
     }
 
-    /** Clears a theme's base and the settings that hide its base's; nothing else goes out. */
-    private static void updateThemeBase(String baseUrl, JsonObject config) {
+    /** Replaces what a theme inherits from and clears its own settings; an empty list goes out as is. */
+    private static void updateThemeInheritance(String baseUrl, JsonObject config) {
         ThemeDto theme = clients(baseUrl, config)
                 .api(ThemesApi.class)
                 .updateTheme(
@@ -1398,7 +1406,7 @@ public final class Driver {
                         config.getString("release"),
                         config.getString("themeKey"),
                         new UpdateThemeRequest()
-                                .clearBasedOn(optionalBoolean(config, "clearBasedOn"))
+                                .inheritsFrom(inheritsFrom(config))
                                 .clearPageSettings(optionalBoolean(config, "clearPageSettings"))
                                 .clearSpacingUnit(optionalBoolean(config, "clearSpacingUnit")),
                         null);

@@ -3,7 +3,7 @@
 //
 // SPDX-License-Identifier: EUPL-1.2
 
-// Runs the shared theme base cases (fixtures/v1/theme-bases/) against the built package, as the Kotlin
+// Runs the shared theme inheritance cases (fixtures/v1/theme-bases/) against the built package, as the Kotlin
 // module's ThemeBasesCasesTest runs them, and holds every theme in them to the published schema.
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
@@ -39,9 +39,9 @@ for (const { themes } of Object.values(definitions)) {
   }
 }
 const based = definitions.parks.themes.parks;
-assert.equal(validateV8({ schemaVersion: 8, resource: based }), false, 'wire v8 has no basedOn');
-for (const basedOn of [null, {}, { key: 'Brand' }, { key: 'brand', catalogKey: 'Shared' }, { key: 'brand', namespace: 'acme' }]) {
-  assert.equal(validate({ schemaVersion: 9, resource: { ...based, basedOn } }), false, `v9 accepted basedOn ${JSON.stringify(basedOn)}`);
+assert.equal(validateV8({ schemaVersion: 8, resource: based }), false, 'wire v8 has no inheritsFrom');
+for (const inheritsFrom of [null, { key: 'brand' }, ['brand'], [{}], [{ key: 'Brand' }], [{ key: 'brand', catalogKey: 'Shared' }], [{ key: 'brand', namespace: 'acme' }]]) {
+  assert.equal(validate({ schemaVersion: 9, resource: { ...based, inheritsFrom } }), false, `v9 accepted inheritsFrom ${JSON.stringify(inheritsFrom)}`);
 }
 
 for (const testCase of cases) {
@@ -60,4 +60,4 @@ for (const testCase of cases) {
   assert.deepStrictEqual(actual, testCase.expected, testCase.name);
   assert.equal(JSON.stringify(definitions), before, `${testCase.name}: resolving changed its input`);
 }
-console.log(`theme base cases: ${cases.length} passed`);
+console.log(`theme inheritance cases: ${cases.length} passed`);

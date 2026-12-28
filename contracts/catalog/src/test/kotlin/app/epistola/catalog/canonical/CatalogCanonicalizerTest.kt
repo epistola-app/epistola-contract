@@ -310,15 +310,19 @@ class CatalogCanonicalizerTest {
     }
 
     @Test
-    fun `a theme's base is content, and a theme without one keeps its fingerprint`() {
+    fun `a theme's bases and their order are content, and a theme without them keeps its fingerprint`() {
         val original = wireV8Archive()
         val theme = original.resourceDetails.getValue("theme/default").resource as ThemeResource
-        val based = inMemory(original, theme.copy(basedOn = CatalogThemeRef("house-style")))
-        val elsewhere = inMemory(original, theme.copy(basedOn = CatalogThemeRef("house-style", "brand")))
+        val based = inMemory(original, theme.copy(inheritsFrom = listOf(CatalogThemeRef("house-style"))))
+        val elsewhere = inMemory(original, theme.copy(inheritsFrom = listOf(CatalogThemeRef("house-style", "brand"))))
+        val two = listOf(CatalogThemeRef("house-style"), CatalogThemeRef("forms"))
+        val both = inMemory(original, theme.copy(inheritsFrom = two))
+        val reversed = inMemory(original, theme.copy(inheritsFrom = two.reversed()))
 
-        val fingerprints = listOf(original, based, elsewhere).map { CatalogCanonicalizer.fingerprint(it, CatalogFingerprintVersion.V6) }
-        assertEquals(3, fingerprints.toSet().size)
+        val fingerprints = listOf(original, based, elsewhere, both, reversed).map { CatalogCanonicalizer.fingerprint(it, CatalogFingerprintVersion.V6) }
+        assertEquals(5, fingerprints.toSet().size)
         assertEquals(CatalogCanonicalizer.fingerprint(original, CatalogFingerprintVersion.V6), CatalogCanonicalizer.fingerprint(inMemory(original, theme), CatalogFingerprintVersion.V6))
+        assertEquals(CatalogCanonicalizer.fingerprint(original, CatalogFingerprintVersion.V6), CatalogCanonicalizer.fingerprint(inMemory(original, theme.copy(inheritsFrom = emptyList())), CatalogFingerprintVersion.V6))
     }
 
     private fun wireV8Archive(): CatalogArchive {

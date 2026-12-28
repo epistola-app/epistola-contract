@@ -2,16 +2,16 @@
 #
 # SPDX-License-Identifier: EUPL-1.2
 
-id: clear-theme-base
-title: Removing a theme's base, page settings and spacing unit sends flags, never a null
+id: clear-theme-inheritance
+title: Removing what a theme inherits from sends an empty list, and flags for its own settings
 why: >
-  An omitted or null member of `updateTheme` keeps its value, so null cannot mean "remove". The base is
-  removed with `clearBasedOn`, and the theme's own page settings and spacing unit, which would hide a
-  base's, with `clearPageSettings` and `clearSpacingUnit` (contract ADR 0015). A client sends the flags
-  without the members they clear, and reads a theme without a base.
+  An omitted or null member of `updateTheme` keeps its value, so null cannot mean "remove". An empty
+  `inheritsFrom` removes the themes it inherits from, so a client may not drop it as if it were unset; the
+  theme's own page settings and spacing unit, which would hide inherited ones, go with
+  `clearPageSettings` and `clearSpacingUnit` (contract ADR 0015).
 
 action:
-  name: update-theme-base
+  name: update-theme-inheritance
   config:
     nodeId: conformance-node-1
     tenantKey: acme-corp
@@ -20,7 +20,7 @@ action:
     catalogKey: letters
     release: h3v9p6db
     themeKey: parks
-    clearBasedOn: true
+    inheritsFrom: []
     clearPageSettings: true
     clearSpacingUnit: true
 
@@ -46,11 +46,10 @@ expect:
           matches: '^application/vnd\.epistola\.v2\+json(;.*)?$'
       body:
         json:
-          clearBasedOn: true
+          inheritsFrom: []
           clearPageSettings: true
           clearSpacingUnit: true
-        jsonAbsent: [name, basedOn, pageSettings, spacingUnit, documentStyles, blockStylePresets]
+        jsonAbsent: [name, pageSettings, spacingUnit, documentStyles, blockStylePresets]
   report:
     key: parks
-    basedOnKey: 'null'
-    basedOnCatalogKey: 'null'
+    inheritsFrom: ''

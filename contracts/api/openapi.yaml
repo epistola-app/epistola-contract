@@ -1279,11 +1279,11 @@ x-validation-codes:
     - code: catalog-theme-base-cycle
       kind: domain
       description: >-
-        A theme is based on itself, directly or through other themes.
-    - code: catalog-theme-base-too-deep
+        A theme inherits from itself, directly or through other themes.
+    - code: catalog-theme-bases-too-many
       kind: domain
       description: >-
-        A theme is in a chain of more than five themes based on each other.
+        A theme and the themes it inherits from are more than ten themes.
     - code: catalog-data-example-reference-invalid
       kind: domain
       description: >-

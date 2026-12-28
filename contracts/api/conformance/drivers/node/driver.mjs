@@ -72,7 +72,7 @@ const ACTIONS = {
   'update-catalog-release': updateCatalogRelease,
   'set-catalog-release-theme-settings': setCatalogReleaseThemeSettings,
   'create-theme': createTheme,
-  'update-theme-base': updateThemeBase,
+  'update-theme-inheritance': updateThemeInheritance,
   'get-resolved-theme': getResolvedTheme,
   'preview-catalog-draft-release': previewCatalogDraftRelease,
   'delete-catalog-release': deleteCatalogRelease,
@@ -880,12 +880,11 @@ function themeAddress(config) {
 async function reportTheme(baseUrl, theme) {
   await report(baseUrl, {
     key: show(theme.key),
-    basedOnKey: show(theme.basedOn?.key),
-    basedOnCatalogKey: show(theme.basedOn?.catalogKey),
+    inheritsFrom: (theme.inheritsFrom ?? []).map((base) => (base.catalogKey == null ? base.key : `${base.catalogKey}/${base.key}`)).join(','),
   })
 }
 
-/** Creates a theme based on another; only what the scenario sets goes out. */
+/** Creates a theme that inherits from others; only what the scenario sets goes out. */
 async function createTheme(baseUrl, config) {
   const theme = await new ThemesApi(client(baseUrl, config)).createTheme({
     ...themeAddress(config),
@@ -893,19 +892,19 @@ async function createTheme(baseUrl, config) {
       key: config.themeKey,
       name: config.name,
       documentStyles: { color: config.color },
-      basedOn: { key: config.basedOnKey, catalogKey: config.basedOnCatalogKey },
+      inheritsFrom: config.inheritsFrom,
     },
   })
   await reportTheme(baseUrl, theme)
 }
 
-/** Clears a theme's base and the settings that hide its base's; nothing else goes out. */
-async function updateThemeBase(baseUrl, config) {
+/** Replaces what a theme inherits from and clears its own settings; an empty list goes out as is. */
+async function updateThemeInheritance(baseUrl, config) {
   const theme = await new ThemesApi(client(baseUrl, config)).updateTheme({
     ...themeAddress(config),
     themeKey: config.themeKey,
     updateThemeRequest: {
-      clearBasedOn: config.clearBasedOn,
+      inheritsFrom: config.inheritsFrom,
       clearPageSettings: config.clearPageSettings,
       clearSpacingUnit: config.clearSpacingUnit,
     },

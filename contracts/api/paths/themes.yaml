@@ -168,7 +168,7 @@ themes-id:
     summary: Delete a theme
     description: |
       Delete the theme from the draft. Refused with 409 outside a draft, and while anything
-      in the draft still uses it: a template or variant that names it, a theme based on it, or the
+      in the draft still uses it: a template or variant that names it, a theme that inherits from it, or the
       draft's default theme (`defaultTheme`). A render never falls back to other styles because a theme
       it names is missing; change those references first.
     tags:
@@ -212,7 +212,7 @@ themes-id-resolved:
     summary: Get a theme with everything it inherits
     description: |
       The theme as a render uses it (contract ADR 0015): what it sets itself, over what it inherits from
-      the theme it is based on and that theme's own base, with the theme each value came from. A theme
+      the themes it inherits from and their own bases, with the theme each value came from. A theme
       without a base resolves to itself. A base in another catalog is read in the release this release
       pins. It is computed for each request and read-only: `getTheme` returns the theme as stored, and is
       what an editor writes back.

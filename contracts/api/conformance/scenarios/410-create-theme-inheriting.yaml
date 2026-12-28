@@ -2,12 +2,13 @@
 #
 # SPDX-License-Identifier: EUPL-1.2
 
-id: create-theme-based-on
-title: Creating a theme based on another sends the base and only what differs
+id: create-theme-inheriting
+title: Creating a theme that inherits sends its bases in order and only what differs
 why: >
-  A theme based on another holds only what differs (contract ADR 0015), so a client may not fill in what
+  A theme that inherits from others holds only what differs (contract ADR 0015), so a client may not fill in what
   its caller left out: page settings sent as A4 portrait, or a spacing unit sent as its default, would
-  override the base's. The base is named by key, and by the alias the draft declares for its catalog.
+  override the inherited one. The order of the bases decides which one wins, so it may not change. A base
+  is named by key, and by the alias the draft declares for its catalog, which stays off the wire when unset.
 
 action:
   name: create-theme
@@ -21,8 +22,10 @@ action:
     themeKey: parks
     name: Parks department
     color: "#1f5130"
-    basedOnKey: house-style
-    basedOnCatalogKey: brand
+    inheritsFrom:
+      - key: house-style
+        catalogKey: brand
+      - key: form-styles
 
 script:
   - status: 201
@@ -33,9 +36,10 @@ script:
       name: Parks department
       documentStyles:
         color: "#1f5130"
-      basedOn:
-        key: house-style
-        catalogKey: brand
+      inheritsFrom:
+        - key: house-style
+          catalogKey: brand
+        - key: form-styles
       createdAt: "2026-12-25T11:00:00Z"
       lastModified: "2026-12-25T11:00:00Z"
 
@@ -53,11 +57,11 @@ expect:
           name: Parks department
           documentStyles:
             color: "#1f5130"
-          basedOn:
-            key: house-style
-            catalogKey: brand
+          inheritsFrom:
+            - key: house-style
+              catalogKey: brand
+            - key: form-styles
         jsonAbsent: [pageSettings, spacingUnit, blockStylePresets, defaultBlockStyles]
   report:
     key: parks
-    basedOnKey: house-style
-    basedOnCatalogKey: brand
+    inheritsFrom: brand/house-style,form-styles

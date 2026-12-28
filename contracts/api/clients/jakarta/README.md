@@ -559,12 +559,13 @@ Map<?, ?> dataTypes = (Map<?, ?>) schema.get("$defs");   // address, …
 Data types themselves are managed through `DataTypesApi` (`listDataTypes`, `getDataType`,
 `createDataType`, `updateDataType`, `deleteDataType`, `markDataTypeReady`, `listDataTypeUsage`).
 
-## A theme based on another theme
+## A theme that inherits from other themes
 
-A theme can name the theme it is based on (`basedOn`, contract ADR 0015), in its own catalog or in one
-its release depends on, and then holds only what differs. `getTheme` returns it that way, which is what an
+A theme can name the themes it inherits from (`inheritsFrom`, contract ADR 0015), in its own catalog or in
+those its release depends on, and then holds only what differs. A later theme in the list wins over an
+earlier one, and the theme itself over all of them. `getTheme` returns it that way, which is what an
 editor writes back; `getResolvedTheme` returns it with everything it inherits, and which theme each value came
-from. Epistola Suite may not implement it yet, and a server that does not support it ignores `basedOn`,
+from. Epistola Suite may not implement it yet, and a server that does not support it ignores `inheritsFrom`,
 so check that `ping` lists the feature `theme-inheritance` first ("What the server supports"):
 
 ```java

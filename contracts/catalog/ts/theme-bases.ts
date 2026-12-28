@@ -2,14 +2,14 @@
 //
 // SPDX-License-Identifier: EUPL-1.2
 
-// Resolving a theme that is based on another theme (contract ADR 0015), as the Kotlin `ThemeBases` and
+// Resolving a theme that inherits from other themes (contract ADR 0015), as the Kotlin `ThemeBases` and
 // `ThemeScope` have it. The fixtures under `fixtures/v1/theme-bases/` hold both to the same results.
 
 import type { ThemeResource } from '../generated/resource-detail.js'
 import type { BlockStylePreset } from '../generated/theme.js'
 
-/** The most themes one chain may have, the theme itself included. */
-export const MAX_THEME_CHAIN_LENGTH = 5
+/** The most themes one theme may be resolved from, itself included. */
+export const MAX_THEMES = 10
 
 /** The catalog version that holds a theme: what tells two themes with the same key apart. */
 export interface ThemeCatalog {
@@ -19,7 +19,7 @@ export interface ThemeCatalog {
   version?: string | null
 }
 
-/** A theme with the scope its own references resolve in, its base and its fonts alike: its own catalog's. */
+/** A theme with the scope its own references resolve in, its bases and its fonts alike: its own catalog's. */
 export interface ScopedTheme {
   resource: ThemeResource
   scope: ThemeScope
@@ -69,10 +69,10 @@ export const THEME_BASE_FINDING_CODES = {
   BASE_MISSING: 'CATALOG_RESOURCE_REFERENCE_MISSING',
   ALIAS_UNDECLARED: 'CATALOG_DEPENDENCY_CATALOG_UNDECLARED',
   BASE_CYCLE: 'CATALOG_THEME_BASE_CYCLE',
-  BASE_TOO_DEEP: 'CATALOG_THEME_BASE_TOO_DEEP',
+  TOO_MANY_BASES: 'CATALOG_THEME_BASES_TOO_MANY',
 } as const
 
-/** A problem with a theme's chain of bases: with the reference that `theme` of `catalog` makes. */
+/** A problem with the themes a theme inherits from: with a reference that `theme` of `catalog` makes. */
 export interface ThemeBaseFinding {
   code: string
   catalog: ThemeCatalog
@@ -82,9 +82,9 @@ export interface ThemeBaseFinding {
 
 /** A theme resolved with its bases (part 2). */
 export interface ResolvedThemeBases {
-  /** The theme with everything it inherits filled in, and no `basedOn`. */
+  /** The theme with everything it inherits filled in, and no `inheritsFrom`. */
   theme: ThemeResource
-  /** The themes it was resolved from: the theme itself, its base, and so on. */
+  /** The themes it was resolved from, the strongest first: the theme itself, then its bases. */
   chain: ScopedTheme[]
   /**
    * For each value of `theme`, by its JSON Pointer (`/documentStyles/color`,
@@ -94,7 +94,7 @@ export interface ResolvedThemeBases {
   sources: Record<string, number>
 }
 
-/** `resolved`, or null with either the findings that say why, or `unavailable` when a base's catalog is not at hand. */
+/** `resolved`, or null with every finding that says why, and `unavailable` when the catalog of a base is not at hand. */
 export interface ThemeBaseResolution {
   resolved: ResolvedThemeBases | null
   findings: ThemeBaseFinding[]
@@ -120,32 +120,52 @@ const SHORTHANDS = new Map(['margin', 'padding', 'border'].map((name) => [name, 
 
 /** `theme` with everything it inherits from its bases, or why it cannot be resolved. */
 export function resolveThemeBases(theme: ScopedTheme): ThemeBaseResolution {
-  const chain = [theme]
-  for (;;) {
-    const current = chain[chain.length - 1]!
-    const base = current.resource.basedOn
-    if (!base) break
-    const refused = (code: string, message: string): ThemeBaseResolution => ({
-      resolved: null,
-      findings: [{ code, catalog: current.scope.catalog, theme: current.resource.key, message }],
-      unavailable: false,
-    })
-    const alias = base.catalogKey ?? null
-    const label = alias === null ? base.key : `${alias}/${base.key}`
-    const lookup = current.scope.find(alias, base.key)
-    if (lookup.kind === 'missing') return refused(THEME_BASE_FINDING_CODES.BASE_MISSING, `base theme '${label}' does not exist`)
-    if (lookup.kind === 'undeclaredAlias') return refused(THEME_BASE_FINDING_CODES.ALIAS_UNDECLARED, `catalog alias '${alias}' is not declared`)
-    if (lookup.kind === 'unavailable') return { resolved: null, findings: [], unavailable: true }
-    const identity = identityOf(lookup.theme)
-    if (chain.some((earlier) => identityOf(earlier) === identity)) {
-      return refused(THEME_BASE_FINDING_CODES.BASE_CYCLE, `theme '${theme.resource.key}' is based on itself through '${label}'`)
+  // Weakest first: a theme comes after all its bases, and those in the order it names them.
+  const order: ScopedTheme[] = []
+  const path = new Set<string>()
+  const done = new Set<string>()
+  const findings: ThemeBaseFinding[] = []
+  let unavailable = false
+
+  /** False when there are too many themes, so that the search stops. */
+  const visit = (current: ScopedTheme): boolean => {
+    const own = identityOf(current)
+    path.add(own)
+    for (const base of current.resource.inheritsFrom ?? []) {
+      const refused = (code: string, message: string) =>
+        findings.push({ code, catalog: current.scope.catalog, theme: current.resource.key, message })
+      const alias = base.catalogKey ?? null
+      const label = alias === null ? base.key : `${alias}/${base.key}`
+      const lookup = current.scope.find(alias, base.key)
+      if (lookup.kind === 'missing') refused(THEME_BASE_FINDING_CODES.BASE_MISSING, `base theme '${label}' does not exist`)
+      else if (lookup.kind === 'undeclaredAlias') refused(THEME_BASE_FINDING_CODES.ALIAS_UNDECLARED, `catalog alias '${alias}' is not declared`)
+      else if (lookup.kind === 'unavailable') unavailable = true
+      else {
+        const identity = identityOf(lookup.theme)
+        if (path.has(identity)) {
+          refused(THEME_BASE_FINDING_CODES.BASE_CYCLE, `theme '${current.resource.key}' inherits from itself through '${label}'`)
+          continue
+        }
+        // A base reached twice counts once, below every theme that inherits from it.
+        if (done.has(identity)) continue
+        if (path.size + done.size === MAX_THEMES) {
+          refused(
+            THEME_BASE_FINDING_CODES.TOO_MANY_BASES,
+            `theme '${theme.resource.key}' and the themes it inherits from are more than ${MAX_THEMES} themes`,
+          )
+          return false
+        }
+        if (!visit(lookup.theme)) return false
+      }
     }
-    if (chain.length === MAX_THEME_CHAIN_LENGTH) {
-      return refused(THEME_BASE_FINDING_CODES.BASE_TOO_DEEP, `theme '${theme.resource.key}' is in a chain of more than ${MAX_THEME_CHAIN_LENGTH} themes`)
-    }
-    chain.push(lookup.theme)
+    path.delete(own)
+    done.add(own)
+    order.push(current)
+    return true
   }
-  return { resolved: merge(chain), findings: [], unavailable: false }
+  visit(theme)
+  const resolved = findings.length === 0 && !unavailable ? merge(order.reverse()) : null
+  return { resolved, findings, unavailable }
 }
 
 function merge(chain: ScopedTheme[]): ResolvedThemeBases {
@@ -155,7 +175,7 @@ function merge(chain: ScopedTheme[]): ResolvedThemeBases {
   const presets: Presets = {}
   let pageSettings: PageSettings | undefined
   let spacingUnit: number | undefined
-  // From the last base up, so that what a theme sets replaces what it inherits.
+  // From the weakest base up, so that what a theme sets replaces what it inherits.
   for (let index = chain.length - 1; index >= 0; index--) {
     const theme = chain[index]!.resource
     overlayStyles(documentStyles, theme.documentStyles, '/documentStyles', index, sources)
@@ -177,7 +197,7 @@ function merge(chain: ScopedTheme[]): ResolvedThemeBases {
       sources['/spacingUnit'] = index
     }
   }
-  const { basedOn: _, documentStyles: _d, defaultBlockStyles: _b, blockStylePresets: _p, pageSettings: _s, spacingUnit: _u, ...own } = chain[0]!.resource
+  const { inheritsFrom: _, documentStyles: _d, defaultBlockStyles: _b, blockStylePresets: _p, pageSettings: _s, spacingUnit: _u, ...own } = chain[0]!.resource
   const inheritable = {
     documentStyles: orUndefined(documentStyles),
     pageSettings,

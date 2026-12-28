@@ -113,6 +113,6 @@ ServerFeature:
     - `interactive-generation`: `interactive` on `generateDocument` (alpha, contract ADR 0011).
     - `preview-data-handling`: `dataHandling` on `previewDocument`, all of its members (alpha,
       contract ADR 0013).
-    - `theme-inheritance`: `basedOn` on `createTheme` and `updateTheme`, and rendering with it (contract
+    - `theme-inheritance`: `inheritsFrom` on `createTheme` and `updateTheme`, and rendering with it (contract
       ADR 0015).
   enum: [interactive-generation, preview-data-handling, theme-inheritance]

@@ -1,5 +1,5 @@
 {
-  "description": "What resolving a theme with its bases gives (contract ADR 0015 parts 2, 3 and 5), run by the Kotlin and TypeScript packages alike. A finding names the theme whose reference is wrong.",
+  "description": "What resolving a theme with the themes it inherits from gives (contract ADR 0015 parts 2, 3 and 5), run by the Kotlin and TypeScript packages alike. A finding names the theme whose reference is wrong.",
   "cases": [
     {
       "name": "a theme without a base is itself, null styles dropped",
@@ -132,7 +132,7 @@
       }
     },
     {
-      "name": "a chain of three across catalogs; a font reference is replaced whole and an inherited one keeps its source",
+      "name": "three themes across catalogs, each inheriting from the next; a font reference is replaced whole and an inherited one keeps its source",
       "scope": "parks",
       "theme": "parks-events",
       "expected": {
@@ -596,7 +596,7 @@
       }
     },
     {
-      "name": "five themes are allowed",
+      "name": "ten themes are allowed",
       "scope": "parks",
       "theme": "deep-2",
       "expected": {
@@ -629,6 +629,26 @@
             {
               "catalog": "parks",
               "key": "deep-6"
+            },
+            {
+              "catalog": "parks",
+              "key": "deep-7"
+            },
+            {
+              "catalog": "parks",
+              "key": "deep-8"
+            },
+            {
+              "catalog": "parks",
+              "key": "deep-9"
+            },
+            {
+              "catalog": "parks",
+              "key": "deep-10"
+            },
+            {
+              "catalog": "parks",
+              "key": "deep-11"
             }
           ],
           "sources": {
@@ -640,16 +660,16 @@
       }
     },
     {
-      "name": "six themes are not",
+      "name": "eleven themes are not",
       "scope": "parks",
       "theme": "deep-1",
       "expected": {
         "resolved": null,
         "findings": [
           {
-            "code": "CATALOG_THEME_BASE_TOO_DEEP",
+            "code": "CATALOG_THEME_BASES_TOO_MANY",
             "catalog": "parks",
-            "key": "deep-5"
+            "key": "deep-10"
           }
         ],
         "unavailable": false
@@ -704,7 +724,7 @@
       }
     },
     {
-      "name": "a theme based on itself",
+      "name": "a theme that inherits from itself",
       "scope": "parks",
       "theme": "self",
       "expected": {
@@ -720,7 +740,7 @@
       }
     },
     {
-      "name": "two themes based on each other",
+      "name": "two themes that inherit from each other",
       "scope": "parks",
       "theme": "loop-a",
       "expected": {
@@ -769,6 +789,565 @@
         "resolved": null,
         "findings": [],
         "unavailable": true
+      }
+    },
+    {
+      "name": "an empty list is no base",
+      "scope": "parks",
+      "theme": "empty-list",
+      "expected": {
+        "resolved": {
+          "theme": {
+            "type": "theme",
+            "key": "empty-list",
+            "name": "Empty List",
+            "documentStyles": {
+              "color": "#222222"
+            }
+          },
+          "chain": [
+            {
+              "catalog": "parks",
+              "key": "empty-list"
+            }
+          ],
+          "sources": {
+            "/documentStyles/color": 0
+          }
+        },
+        "findings": [],
+        "unavailable": false
+      }
+    },
+    {
+      "name": "of two bases the later wins, and a base they share counts once, below both",
+      "scope": "parks",
+      "theme": "two-bases",
+      "expected": {
+        "resolved": {
+          "theme": {
+            "type": "theme",
+            "key": "two-bases",
+            "name": "Two Bases",
+            "documentStyles": {
+              "color": "#1f5130",
+              "fontSize": "9pt",
+              "lineHeight": 1.2
+            },
+            "pageSettings": {
+              "format": "Letter",
+              "orientation": "portrait",
+              "margins": {
+                "top": 30,
+                "left": 15
+              }
+            },
+            "blockStylePresets": {
+              "table": {
+                "label": "Form table",
+                "styles": {
+                  "color": "#1f5130",
+                  "margin": "2sp"
+                },
+                "applicableTo": [
+                  "datatable"
+                ]
+              },
+              "field": {
+                "label": "Field",
+                "styles": {
+                  "padding": "1sp"
+                }
+              }
+            },
+            "spacingUnit": 5.5,
+            "defaultBlockStyles": {
+              "marginBottom": "1sp"
+            }
+          },
+          "chain": [
+            {
+              "catalog": "parks",
+              "key": "two-bases"
+            },
+            {
+              "catalog": "parks",
+              "key": "forms"
+            },
+            {
+              "catalog": "parks",
+              "key": "green"
+            },
+            {
+              "catalog": "parks",
+              "key": "basic"
+            }
+          ],
+          "sources": {
+            "/documentStyles/color": 2,
+            "/documentStyles/fontSize": 1,
+            "/documentStyles/lineHeight": 0,
+            "/defaultBlockStyles/marginBottom": 1,
+            "/spacingUnit": 3,
+            "/pageSettings/format": 2,
+            "/pageSettings/orientation": 2,
+            "/pageSettings/margins/top": 2,
+            "/pageSettings/margins/left": 3,
+            "/blockStylePresets/table/label": 1,
+            "/blockStylePresets/table/applicableTo": 3,
+            "/blockStylePresets/table/styles/color": 2,
+            "/blockStylePresets/table/styles/margin": 1,
+            "/blockStylePresets/field/label": 1,
+            "/blockStylePresets/field/styles/padding": 1
+          }
+        },
+        "findings": [],
+        "unavailable": false
+      }
+    },
+    {
+      "name": "the order of the bases decides",
+      "scope": "parks",
+      "theme": "two-bases-reversed",
+      "expected": {
+        "resolved": {
+          "theme": {
+            "type": "theme",
+            "key": "two-bases-reversed",
+            "name": "Two Bases Reversed",
+            "documentStyles": {
+              "color": "#1f5130",
+              "fontSize": "9pt",
+              "lineHeight": 1.4
+            },
+            "pageSettings": {
+              "format": "Letter",
+              "orientation": "portrait",
+              "margins": {
+                "top": 30,
+                "left": 15
+              }
+            },
+            "blockStylePresets": {
+              "table": {
+                "label": "Green table",
+                "styles": {
+                  "color": "#1f5130",
+                  "margin": "2sp"
+                },
+                "applicableTo": [
+                  "datatable"
+                ]
+              },
+              "field": {
+                "label": "Field",
+                "styles": {
+                  "padding": "1sp"
+                }
+              }
+            },
+            "spacingUnit": 5.5,
+            "defaultBlockStyles": {
+              "marginBottom": "1sp"
+            }
+          },
+          "chain": [
+            {
+              "catalog": "parks",
+              "key": "two-bases-reversed"
+            },
+            {
+              "catalog": "parks",
+              "key": "green"
+            },
+            {
+              "catalog": "parks",
+              "key": "forms"
+            },
+            {
+              "catalog": "parks",
+              "key": "basic"
+            }
+          ],
+          "sources": {
+            "/documentStyles/color": 1,
+            "/documentStyles/fontSize": 2,
+            "/documentStyles/lineHeight": 3,
+            "/defaultBlockStyles/marginBottom": 2,
+            "/spacingUnit": 3,
+            "/pageSettings/format": 1,
+            "/pageSettings/orientation": 1,
+            "/pageSettings/margins/top": 1,
+            "/pageSettings/margins/left": 3,
+            "/blockStylePresets/table/label": 1,
+            "/blockStylePresets/table/applicableTo": 3,
+            "/blockStylePresets/table/styles/color": 1,
+            "/blockStylePresets/table/styles/margin": 2,
+            "/blockStylePresets/field/label": 2,
+            "/blockStylePresets/field/styles/padding": 2
+          }
+        },
+        "findings": [],
+        "unavailable": false
+      }
+    },
+    {
+      "name": "bases from two catalogs; a font keeps the catalog that wrote it",
+      "scope": "parks",
+      "theme": "two-catalogs",
+      "expected": {
+        "resolved": {
+          "theme": {
+            "type": "theme",
+            "key": "two-catalogs",
+            "name": "Two Catalogs",
+            "documentStyles": {
+              "fontFamily": {
+                "catalogKey": "fonts",
+                "key": "source-sans"
+              },
+              "color": "#000000",
+              "fontSize": "9pt",
+              "lineHeight": 1.4
+            },
+            "pageSettings": {
+              "format": "A4",
+              "orientation": "landscape",
+              "margins": {
+                "top": 20,
+                "right": 25,
+                "bottom": 20,
+                "left": 15
+              },
+              "backgroundColor": "#fafafa"
+            },
+            "blockStylePresets": {
+              "heading": {
+                "label": "House heading",
+                "styles": {
+                  "color": "#000080",
+                  "fontSize": "18pt",
+                  "marginTop": "4sp"
+                },
+                "applicableTo": [
+                  "text"
+                ]
+              },
+              "callout": {
+                "label": "Callout",
+                "styles": {
+                  "padding": "2sp"
+                }
+              },
+              "table": {
+                "label": "Form table",
+                "styles": {
+                  "color": "#000000",
+                  "margin": "2sp"
+                },
+                "applicableTo": [
+                  "datatable"
+                ]
+              },
+              "field": {
+                "label": "Field",
+                "styles": {
+                  "padding": "1sp"
+                }
+              }
+            },
+            "spacingUnit": 5.5,
+            "defaultBlockStyles": {
+              "marginBottom": "1sp",
+              "marginTop": "1sp"
+            }
+          },
+          "chain": [
+            {
+              "catalog": "parks",
+              "key": "two-catalogs"
+            },
+            {
+              "catalog": "parks",
+              "key": "forms"
+            },
+            {
+              "catalog": "parks",
+              "key": "basic"
+            },
+            {
+              "catalog": "brand",
+              "key": "house-style"
+            }
+          ],
+          "sources": {
+            "/documentStyles/fontFamily": 3,
+            "/documentStyles/color": 2,
+            "/documentStyles/fontSize": 1,
+            "/documentStyles/lineHeight": 2,
+            "/defaultBlockStyles/marginBottom": 1,
+            "/defaultBlockStyles/marginTop": 3,
+            "/spacingUnit": 2,
+            "/pageSettings/format": 2,
+            "/pageSettings/orientation": 2,
+            "/pageSettings/backgroundColor": 3,
+            "/pageSettings/margins/top": 3,
+            "/pageSettings/margins/right": 3,
+            "/pageSettings/margins/bottom": 3,
+            "/pageSettings/margins/left": 2,
+            "/blockStylePresets/heading/label": 3,
+            "/blockStylePresets/heading/applicableTo": 3,
+            "/blockStylePresets/heading/styles/color": 3,
+            "/blockStylePresets/heading/styles/fontSize": 3,
+            "/blockStylePresets/heading/styles/marginTop": 3,
+            "/blockStylePresets/callout/label": 3,
+            "/blockStylePresets/callout/styles/padding": 3,
+            "/blockStylePresets/table/label": 1,
+            "/blockStylePresets/table/applicableTo": 2,
+            "/blockStylePresets/table/styles/color": 2,
+            "/blockStylePresets/table/styles/margin": 1,
+            "/blockStylePresets/field/label": 1,
+            "/blockStylePresets/field/styles/padding": 1
+          }
+        },
+        "findings": [],
+        "unavailable": false
+      }
+    },
+    {
+      "name": "a theme wins over its own base, also when that base is named after it",
+      "scope": "parks",
+      "theme": "base-named-too",
+      "expected": {
+        "resolved": {
+          "theme": {
+            "type": "theme",
+            "key": "base-named-too",
+            "name": "Base Named Too",
+            "documentStyles": {
+              "color": "#1f5130",
+              "fontSize": "10pt",
+              "lineHeight": 1.4
+            },
+            "pageSettings": {
+              "format": "Letter",
+              "orientation": "portrait",
+              "margins": {
+                "top": 30,
+                "left": 15
+              }
+            },
+            "spacingUnit": 5.5,
+            "blockStylePresets": {
+              "table": {
+                "label": "Green table",
+                "styles": {
+                  "color": "#1f5130",
+                  "marginTop": "1sp"
+                },
+                "applicableTo": [
+                  "datatable"
+                ]
+              }
+            }
+          },
+          "chain": [
+            {
+              "catalog": "parks",
+              "key": "base-named-too"
+            },
+            {
+              "catalog": "parks",
+              "key": "green"
+            },
+            {
+              "catalog": "parks",
+              "key": "basic"
+            }
+          ],
+          "sources": {
+            "/documentStyles/color": 1,
+            "/documentStyles/fontSize": 2,
+            "/documentStyles/lineHeight": 2,
+            "/spacingUnit": 2,
+            "/pageSettings/format": 1,
+            "/pageSettings/orientation": 1,
+            "/pageSettings/margins/top": 1,
+            "/pageSettings/margins/left": 2,
+            "/blockStylePresets/table/label": 1,
+            "/blockStylePresets/table/applicableTo": 2,
+            "/blockStylePresets/table/styles/color": 1,
+            "/blockStylePresets/table/styles/marginTop": 2
+          }
+        },
+        "findings": [],
+        "unavailable": false
+      }
+    },
+    {
+      "name": "a base named twice counts once",
+      "scope": "parks",
+      "theme": "same-base-twice",
+      "expected": {
+        "resolved": {
+          "theme": {
+            "type": "theme",
+            "key": "same-base-twice",
+            "name": "Same Base Twice",
+            "documentStyles": {
+              "color": "#1f5130",
+              "fontSize": "10pt",
+              "lineHeight": 1.4
+            },
+            "pageSettings": {
+              "format": "Letter",
+              "orientation": "portrait",
+              "margins": {
+                "top": 30,
+                "left": 15
+              }
+            },
+            "spacingUnit": 5.5,
+            "blockStylePresets": {
+              "table": {
+                "label": "Green table",
+                "styles": {
+                  "color": "#1f5130",
+                  "marginTop": "1sp"
+                },
+                "applicableTo": [
+                  "datatable"
+                ]
+              }
+            }
+          },
+          "chain": [
+            {
+              "catalog": "parks",
+              "key": "same-base-twice"
+            },
+            {
+              "catalog": "parks",
+              "key": "green"
+            },
+            {
+              "catalog": "parks",
+              "key": "basic"
+            }
+          ],
+          "sources": {
+            "/documentStyles/color": 1,
+            "/documentStyles/fontSize": 2,
+            "/documentStyles/lineHeight": 2,
+            "/spacingUnit": 2,
+            "/pageSettings/format": 1,
+            "/pageSettings/orientation": 1,
+            "/pageSettings/margins/top": 1,
+            "/pageSettings/margins/left": 2,
+            "/blockStylePresets/table/label": 1,
+            "/blockStylePresets/table/applicableTo": 2,
+            "/blockStylePresets/table/styles/color": 1,
+            "/blockStylePresets/table/styles/marginTop": 2
+          }
+        },
+        "findings": [],
+        "unavailable": false
+      }
+    },
+    {
+      "name": "every base that cannot be resolved is reported",
+      "scope": "parks",
+      "theme": "two-problems",
+      "expected": {
+        "resolved": null,
+        "findings": [
+          {
+            "code": "CATALOG_RESOURCE_REFERENCE_MISSING",
+            "catalog": "parks",
+            "key": "two-problems"
+          },
+          {
+            "code": "CATALOG_DEPENDENCY_CATALOG_UNDECLARED",
+            "catalog": "parks",
+            "key": "two-problems"
+          }
+        ],
+        "unavailable": true
+      }
+    },
+    {
+      "name": "ten themes side by side are allowed",
+      "scope": "parks",
+      "theme": "wide-allowed",
+      "expected": {
+        "resolved": {
+          "theme": {
+            "type": "theme",
+            "key": "wide-allowed",
+            "name": "Wide Allowed"
+          },
+          "chain": [
+            {
+              "catalog": "parks",
+              "key": "wide-allowed"
+            },
+            {
+              "catalog": "parks",
+              "key": "wide-9"
+            },
+            {
+              "catalog": "parks",
+              "key": "wide-8"
+            },
+            {
+              "catalog": "parks",
+              "key": "wide-7"
+            },
+            {
+              "catalog": "parks",
+              "key": "wide-6"
+            },
+            {
+              "catalog": "parks",
+              "key": "wide-5"
+            },
+            {
+              "catalog": "parks",
+              "key": "wide-4"
+            },
+            {
+              "catalog": "parks",
+              "key": "wide-3"
+            },
+            {
+              "catalog": "parks",
+              "key": "wide-2"
+            },
+            {
+              "catalog": "parks",
+              "key": "wide-1"
+            }
+          ],
+          "sources": {}
+        },
+        "findings": [],
+        "unavailable": false
+      }
+    },
+    {
+      "name": "eleven themes side by side are not",
+      "scope": "parks",
+      "theme": "wide",
+      "expected": {
+        "resolved": null,
+        "findings": [
+          {
+            "code": "CATALOG_THEME_BASES_TOO_MANY",
+            "catalog": "parks",
+            "key": "wide"
+          }
+        ],
+        "unavailable": false
       }
     }
   ]

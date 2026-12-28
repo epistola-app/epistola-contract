@@ -169,7 +169,7 @@
       "additionalProperties": false
     },
     "ThemeBaseRef": {
-      "description": "A reference to the theme another theme is based on: the shape of the manifest's CatalogThemeRef.",
+      "description": "A reference to a theme another theme inherits from: the shape of the manifest's CatalogThemeRef.",
       "type": "object",
       "properties": {
         "key": {
@@ -255,9 +255,12 @@
         "defaultBlockStyles": {
           "$ref": "theme-v8.schema.json#/$defs/DefaultBlockStyles"
         },
-        "basedOn": {
-          "description": "The theme this theme is based on (contract ADR 0015): this theme holds only what differs, and inherits the rest. In this catalog, or in another catalog this catalog depends on. A chain has at most five themes and never returns to one already in it. Left out when the theme has no base.",
-          "$ref": "#/$defs/ThemeBaseRef"
+        "inheritsFrom": {
+          "description": "The themes this theme inherits from (contract ADR 0015): this theme holds only what differs, and inherits the rest. A later theme wins over an earlier one, and this theme over all of them. Each is a theme in this catalog, or in another catalog this catalog depends on. A theme never inherits from itself, and has at most ten themes in all, itself and everything it inherits from included. Left out when the theme inherits from none.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ThemeBaseRef"
+          }
         },
         "tags": {
           "type": "array",

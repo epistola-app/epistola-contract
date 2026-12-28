@@ -150,9 +150,10 @@ data class TemplateResource(
  * structural defaults; margins are never inherited, so it is not a document style. Absent, the
  * renderer supplies its own fallback, which the contract does not fix.
  *
- * `basedOn` (wire v9, contract ADR 0015) names the theme this one is based on: this theme then holds only
- * what differs, and [app.epistola.catalog.theme.ThemeBases] fills in the rest. Omitted when null, so a
- * theme without a base keeps its JSON and its fingerprint.
+ * `inheritsFrom` (wire v9, contract ADR 0015) names the themes this one inherits from, a later one winning
+ * over an earlier: this theme then holds only what differs, and [app.epistola.catalog.theme.ThemeBases]
+ * fills in the rest. Omitted when null or empty, so a theme without a base keeps its JSON and its
+ * fingerprint.
  */
 data class ThemeResource(
     @JsonAlias("slug")
@@ -169,8 +170,8 @@ data class ThemeResource(
     override val metadata: Map<String, Map<String, Any?>>? = null,
     @get:JsonInclude(JsonInclude.Include.NON_EMPTY)
     val defaultBlockStyles: Map<String, Any?>? = null,
-    @get:JsonInclude(JsonInclude.Include.NON_NULL)
-    val basedOn: CatalogThemeRef? = null,
+    @get:JsonInclude(JsonInclude.Include.NON_EMPTY)
+    val inheritsFrom: List<CatalogThemeRef>? = null,
 ) : CatalogResource {
     override val type: String get() = "theme"
 }

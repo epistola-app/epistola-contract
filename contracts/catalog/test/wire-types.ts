@@ -275,9 +275,9 @@ const dataTypeDetail: ResourceDetail = { schemaVersion: 9, resource: address }
 void currency
 void dataTypeDetail
 
-// A theme based on another (wire v9, contract ADR 0015): in its own catalog, or by alias in another.
-const parksTheme: ThemeResource = { type: 'theme', key: 'parks', name: 'Parks', basedOn: { key: 'house-style', catalogKey: 'brand' } }
+// A theme that inherits from others (wire v9, contract ADR 0015): in its own catalog, or by alias in another.
+const parksTheme: ThemeResource = { type: 'theme', key: 'parks', name: 'Parks', inheritsFrom: [{ key: 'house-style', catalogKey: 'brand' }, { key: 'form-styles' }] }
 // @ts-expect-error a base names its theme by key
-const keylessBase: ThemeResource = { type: 'theme', key: 'parks', name: 'Parks', basedOn: { catalogKey: 'brand' } }
+const keylessBase: ThemeResource = { type: 'theme', key: 'parks', name: 'Parks', inheritsFrom: [{ catalogKey: 'brand' }] }
 void parksTheme
 void keylessBase

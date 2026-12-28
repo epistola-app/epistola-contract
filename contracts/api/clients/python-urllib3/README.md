@@ -409,12 +409,13 @@ Data types themselves are managed through `DataTypesApi` (`list_data_types`, `ge
 `list_data_type_usage`). A data type's schema is `var_schema` in the models, as `schema` is
 reserved by pydantic.
 
-## A theme based on another theme
+## A theme that inherits from other themes
 
-A theme can name the theme it is based on (`basedOn`, contract ADR 0015), in its own catalog or in one
-its release depends on, and then holds only what differs. `get_theme` returns it that way, which is what an
+A theme can name the themes it inherits from (`inheritsFrom`, contract ADR 0015), in its own catalog or in
+those its release depends on, and then holds only what differs. A later theme in the list wins over an
+earlier one, and the theme itself over all of them. `get_theme` returns it that way, which is what an
 editor writes back; `get_resolved_theme` returns it with everything it inherits, and which theme each value came
-from. Epistola Suite may not implement it yet, and a server that does not support it ignores `basedOn`,
+from. Epistola Suite may not implement it yet, and a server that does not support it ignores `inheritsFrom`,
 so check that `ping` lists the feature `theme-inheritance` first ("What the server supports"):
 
 ```python

@@ -154,7 +154,7 @@ object Driver {
                 "update-catalog-release" -> updateCatalogRelease(baseUrl, config)
                 "set-catalog-release-theme-settings" -> setCatalogReleaseThemeSettings(baseUrl, config)
                 "create-theme" -> createTheme(baseUrl, config)
-                "update-theme-base" -> updateThemeBase(baseUrl, config)
+                "update-theme-inheritance" -> updateThemeInheritance(baseUrl, config)
                 "get-resolved-theme" -> getResolvedTheme(baseUrl, config)
                 "preview-catalog-draft-release" -> previewCatalogDraftRelease(baseUrl, config)
                 "delete-catalog-release" -> deleteCatalogRelease(baseUrl, config)
@@ -1225,12 +1225,13 @@ object Driver {
         baseUrl,
         mapOf(
             "key" to theme.key,
-            "basedOnKey" to (theme.basedOn?.key ?: "null"),
-            "basedOnCatalogKey" to (theme.basedOn?.catalogKey ?: "null"),
+            "inheritsFrom" to theme.inheritsFrom.orEmpty().joinToString(",") { listOfNotNull(it.catalogKey, it.key).joinToString("/") },
         ),
     )
 
-    /** Creates a theme based on another; only what the scenario sets goes out. */
+    private fun inheritsFrom(config: ObjectNode) = config["inheritsFrom"].map { CatalogThemeReference(key = it["key"].asText(), catalogKey = it.optionalText("catalogKey")) }
+
+    /** Creates a theme that inherits from others; only what the scenario sets goes out. */
     private fun createTheme(baseUrl: String, config: ObjectNode) {
         val theme = ThemesApi(restClient(baseUrl, config)).createTheme(
             config["tenantKey"].asText(),
@@ -1242,14 +1243,14 @@ object Driver {
                 key = config["themeKey"].asText(),
                 name = config["name"].asText(),
                 documentStyles = mapOf("color" to config["color"].asText()),
-                basedOn = CatalogThemeReference(key = config["basedOnKey"].asText(), catalogKey = config["basedOnCatalogKey"].asText()),
+                inheritsFrom = inheritsFrom(config),
             ),
         )
         reportTheme(baseUrl, theme)
     }
 
-    /** Clears a theme's base and the settings that hide its base's; nothing else goes out. */
-    private fun updateThemeBase(baseUrl: String, config: ObjectNode) {
+    /** Replaces what a theme inherits from and clears its own settings; an empty list goes out as is. */
+    private fun updateThemeInheritance(baseUrl: String, config: ObjectNode) {
         val theme = ThemesApi(restClient(baseUrl, config)).updateTheme(
             config["tenantKey"].asText(),
             config["registry"].asText(),
@@ -1258,7 +1259,7 @@ object Driver {
             config["release"].asText(),
             config["themeKey"].asText(),
             UpdateThemeRequest(
-                clearBasedOn = config.optionalBoolean("clearBasedOn"),
+                inheritsFrom = inheritsFrom(config),
                 clearPageSettings = config.optionalBoolean("clearPageSettings"),
                 clearSpacingUnit = config.optionalBoolean("clearSpacingUnit"),
             ),
