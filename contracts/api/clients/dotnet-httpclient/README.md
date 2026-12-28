@@ -582,6 +582,21 @@ var dataTypes = (JObject?)schema["$defs"];   // address, …
 Data types themselves are managed through `DataTypesApi` (`ListDataTypes`, `GetDataType`,
 `CreateDataType`, `UpdateDataType`, `DeleteDataType`, `MarkDataTypeReady`, `ListDataTypeUsage`).
 
+## A theme that inherits from other themes
+
+A theme can name the themes it inherits from (`inheritsFrom`, contract ADR 0015), in its own catalog or in
+those its release depends on, and then holds only what differs. A later theme in the list wins over an
+earlier one, and the theme itself over all of them. `GetTheme` returns it that way, which is what an
+editor writes back; `GetResolvedTheme` returns it with everything it inherits, and which theme each value came
+from. Epistola Suite may not implement it yet, and a server that does not support it ignores `inheritsFrom`,
+so check that `ping` lists the feature `theme-inheritance` first ("What the server supports"):
+
+```csharp
+var resolved = new ThemesApi(http, apiBase)
+    .GetResolvedTheme("acme-corp", "~", "acme-corp", "letters", "1.4.0", "parks");
+var setBy = resolved.Chain[resolved.Sources["/documentStyles/fontFamily"]];   // the theme that set the font
+```
+
 ## Building from source
 
 This module is generated from the bundled OpenAPI spec. From the repository root:

@@ -17,6 +17,7 @@ import app.epistola.client.api.StencilsApi
 import app.epistola.client.api.SystemApi
 import app.epistola.client.api.TemplatesApi
 import app.epistola.client.api.TenantsApi
+import app.epistola.client.api.ThemesApi
 import app.epistola.client.api.VariantsApi
 import app.epistola.client.auth.ApiKeyAuth
 import app.epistola.client.auth.JwtSigner
@@ -36,6 +37,7 @@ import app.epistola.client.model.CodeListBindingRef
 import app.epistola.client.model.CreateCatalogReleaseRequest
 import app.epistola.client.model.CreateEnvironmentRequest
 import app.epistola.client.model.CreateTemplateRequest
+import app.epistola.client.model.CreateThemeRequest
 import app.epistola.client.model.DataExampleDto
 import app.epistola.client.model.EnvironmentDto
 import app.epistola.client.model.GenerateDocumentRequest
@@ -59,6 +61,7 @@ import app.epistola.client.model.TemplateDocument
 import app.epistola.client.model.CreateDataTypeRequest
 import app.epistola.client.model.DataTypeDto
 import app.epistola.client.model.DataTypeExampleDto
+import app.epistola.client.model.ThemeDto
 import app.epistola.client.model.UpdateDataTypeRequest
 import app.epistola.client.api.DataTypesApi
 import app.epistola.client.model.TemplateDto
@@ -74,6 +77,7 @@ import app.epistola.client.model.UpdateEnvironmentRequest
 import app.epistola.client.model.UpdateStencilContentRequest
 import app.epistola.client.model.UpdateTemplateRequest
 import app.epistola.client.model.UpdateTenantRequest
+import app.epistola.client.model.UpdateThemeRequest
 import app.epistola.client.model.UpdateVariantContentRequest
 import app.epistola.client.model.VariantSelectionAttribute
 import app.epistola.client.validation.schema.TemplateDataValidationException
@@ -149,6 +153,9 @@ object Driver {
                 "get-template" -> getTemplate(baseUrl, config)
                 "update-catalog-release" -> updateCatalogRelease(baseUrl, config)
                 "set-catalog-release-theme-settings" -> setCatalogReleaseThemeSettings(baseUrl, config)
+                "create-theme" -> createTheme(baseUrl, config)
+                "update-theme-inheritance" -> updateThemeInheritance(baseUrl, config)
+                "get-resolved-theme" -> getResolvedTheme(baseUrl, config)
                 "preview-catalog-draft-release" -> previewCatalogDraftRelease(baseUrl, config)
                 "delete-catalog-release" -> deleteCatalogRelease(baseUrl, config)
                 "release-catalog-draft" -> releaseCatalogDraft(baseUrl, config)
@@ -1210,6 +1217,74 @@ object Driver {
                 "presetKeys" to presets.joinToString(",") { it.key },
                 "presetNames" to presets.joinToString("|") { it.name },
                 "presetDescriptions" to presets.joinToString("|") { it.description ?: "null" },
+            ),
+        )
+    }
+
+    private fun reportTheme(baseUrl: String, theme: ThemeDto) = report(
+        baseUrl,
+        mapOf(
+            "key" to theme.key,
+            "inheritsFrom" to theme.inheritsFrom.orEmpty().joinToString(",") { listOfNotNull(it.catalogKey, it.key).joinToString("/") },
+        ),
+    )
+
+    private fun inheritsFrom(config: ObjectNode) = config["inheritsFrom"].map { CatalogThemeReference(key = it["key"].asText(), catalogKey = it.optionalText("catalogKey")) }
+
+    /** Creates a theme that inherits from others; only what the scenario sets goes out. */
+    private fun createTheme(baseUrl: String, config: ObjectNode) {
+        val theme = ThemesApi(restClient(baseUrl, config)).createTheme(
+            config["tenantKey"].asText(),
+            config["registry"].asText(),
+            config["namespace"].asText(),
+            config["catalogKey"].asText(),
+            config["release"].asText(),
+            CreateThemeRequest(
+                key = config["themeKey"].asText(),
+                name = config["name"].asText(),
+                documentStyles = mapOf("color" to config["color"].asText()),
+                inheritsFrom = inheritsFrom(config),
+            ),
+        )
+        reportTheme(baseUrl, theme)
+    }
+
+    /** Replaces what a theme inherits from and clears its own settings; an empty list goes out as is. */
+    private fun updateThemeInheritance(baseUrl: String, config: ObjectNode) {
+        val theme = ThemesApi(restClient(baseUrl, config)).updateTheme(
+            config["tenantKey"].asText(),
+            config["registry"].asText(),
+            config["namespace"].asText(),
+            config["catalogKey"].asText(),
+            config["release"].asText(),
+            config["themeKey"].asText(),
+            UpdateThemeRequest(
+                inheritsFrom = inheritsFrom(config),
+                clearPageSettings = config.optionalBoolean("clearPageSettings"),
+                clearSpacingUnit = config.optionalBoolean("clearSpacingUnit"),
+            ),
+        )
+        reportTheme(baseUrl, theme)
+    }
+
+    /** Reads a theme with what it inherits, and which theme each value came from. */
+    private fun getResolvedTheme(baseUrl: String, config: ObjectNode) {
+        val resolved = ThemesApi(restClient(baseUrl, config)).getResolvedTheme(
+            config["tenantKey"].asText(),
+            config["registry"].asText(),
+            config["namespace"].asText(),
+            config["catalogKey"].asText(),
+            config["release"].asText(),
+            config["themeKey"].asText(),
+        )
+        val styles: Any? = resolved.theme.documentStyles
+        report(
+            baseUrl,
+            mapOf(
+                "key" to resolved.theme.key,
+                "color" to ((styles as? Map<*, *>)?.get("color")?.toString() ?: "null"),
+                "chain" to resolved.chain.joinToString(",") { "${it.registry}/${it.namespace}/${it.catalogKey}@${it.version}/${it.themeKey}" },
+                "sources" to resolved.sources.map { (pointer, index) -> "$pointer=$index" }.sorted().joinToString(","),
             ),
         )
     }

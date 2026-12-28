@@ -168,6 +168,30 @@
       ],
       "additionalProperties": false
     },
+    "ThemeBaseRef": {
+      "description": "A reference to a theme another theme inherits from: the shape of the manifest's CatalogThemeRef.",
+      "type": "object",
+      "properties": {
+        "key": {
+          "description": "Key of the theme resource.",
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+          "minLength": 3,
+          "maxLength": 50
+        },
+        "catalogKey": {
+          "description": "The alias of the catalog holding the theme, as catalogDependencies declares it. Omitted means this catalog; a catalog never names itself by its own key.",
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$",
+          "minLength": 3,
+          "maxLength": 50
+        }
+      },
+      "required": [
+        "key"
+      ],
+      "additionalProperties": false
+    },
     "ThemeResource": {
       "type": "object",
       "properties": {
@@ -230,6 +254,13 @@
         },
         "defaultBlockStyles": {
           "$ref": "theme-v8.schema.json#/$defs/DefaultBlockStyles"
+        },
+        "inheritsFrom": {
+          "description": "The themes this theme inherits from (contract ADR 0015): this theme holds only what differs, and inherits the rest. A later theme wins over an earlier one, and this theme over all of them. Each is a theme in this catalog, or in another catalog this catalog depends on. A theme never inherits from itself, and has at most ten themes in all, itself and everything it inherits from included. Left out when the theme inherits from none.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ThemeBaseRef"
+          }
         },
         "tags": {
           "type": "array",

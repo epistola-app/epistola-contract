@@ -74,6 +74,9 @@ public static class Driver
                 case "get-template": GetTemplate(baseUrl, config); break;
                 case "update-catalog-release": UpdateCatalogRelease(baseUrl, config); break;
                 case "set-catalog-release-theme-settings": SetCatalogReleaseThemeSettings(baseUrl, config); break;
+                case "create-theme": CreateTheme(baseUrl, config); break;
+                case "update-theme-inheritance": UpdateThemeInheritance(baseUrl, config); break;
+                case "get-resolved-theme": GetResolvedTheme(baseUrl, config); break;
                 case "preview-catalog-draft-release": PreviewCatalogDraftRelease(baseUrl, config); break;
                 case "delete-catalog-release": DeleteCatalogRelease(baseUrl, config); break;
                 case "release-catalog-draft": ReleaseCatalogDraft(baseUrl, config); break;
@@ -1222,6 +1225,57 @@ public static class Driver
             ["presetKeys"] = string.Join(",", parsed.Select(p => Show(p.Key))),
             ["presetNames"] = string.Join("|", parsed.Select(p => Show(p.Name))),
             ["presetDescriptions"] = string.Join("|", parsed.Select(p => Show(p.Description))),
+        });
+    }
+
+    private static void ReportTheme(string baseUrl, ThemeDto theme) => Report(baseUrl, new Dictionary<string, object>
+    {
+        ["key"] = Show(theme.Key),
+        ["inheritsFrom"] = string.Join(",", (theme.InheritsFrom ?? new List<CatalogThemeReference>()).Select(b => b.CatalogKey == null ? b.Key : $"{b.CatalogKey}/{b.Key}")),
+    });
+
+    private static List<CatalogThemeReference> InheritsFrom(JsonElement config) => config.GetProperty("inheritsFrom").EnumerateArray()
+        .Select(b => new CatalogThemeReference(key: Str(b, "key"), catalogKey: OptStr(b, "catalogKey")!))
+        .ToList();
+
+    /// <summary>Creates a theme that inherits from others; only what the scenario sets goes out.</summary>
+    private static void CreateTheme(string baseUrl, JsonElement config)
+    {
+        var (http, apiBase) = Client(baseUrl, config);
+        ReportTheme(baseUrl, new ThemesApi(http, apiBase).CreateTheme(
+            Str(config, "tenantKey"), Str(config, "registry"), Str(config, "namespace"), Str(config, "catalogKey"), Str(config, "release"),
+            new CreateThemeRequest(
+                key: Str(config, "themeKey"),
+                name: Str(config, "name"),
+                documentStyles: new Dictionary<string, object> { ["color"] = Str(config, "color") },
+                inheritsFrom: InheritsFrom(config))));
+    }
+
+    /// <summary>Replaces what a theme inherits from and clears its own settings; an empty list goes out as is.</summary>
+    private static void UpdateThemeInheritance(string baseUrl, JsonElement config)
+    {
+        var (http, apiBase) = Client(baseUrl, config);
+        ReportTheme(baseUrl, new ThemesApi(http, apiBase).UpdateTheme(
+            Str(config, "tenantKey"), Str(config, "registry"), Str(config, "namespace"), Str(config, "catalogKey"), Str(config, "release"), Str(config, "themeKey"),
+            new UpdateThemeRequest(
+                inheritsFrom: InheritsFrom(config),
+                clearPageSettings: OptBool(config, "clearPageSettings"),
+                clearSpacingUnit: OptBool(config, "clearSpacingUnit"))));
+    }
+
+    /// <summary>Reads a theme with what it inherits, and which theme each value came from.</summary>
+    private static void GetResolvedTheme(string baseUrl, JsonElement config)
+    {
+        var (http, apiBase) = Client(baseUrl, config);
+        var resolved = new ThemesApi(http, apiBase).GetResolvedTheme(
+            Str(config, "tenantKey"), Str(config, "registry"), Str(config, "namespace"), Str(config, "catalogKey"), Str(config, "release"), Str(config, "themeKey"));
+        var styles = Newtonsoft.Json.Linq.JObject.FromObject(resolved.Theme.DocumentStyles);
+        Report(baseUrl, new Dictionary<string, object>
+        {
+            ["key"] = Show(resolved.Theme.Key),
+            ["color"] = Show(styles["color"]),
+            ["chain"] = string.Join(",", resolved.Chain.Select(t => $"{t.Registry}/{t.Namespace}/{t.CatalogKey}@{Show(t.Version)}/{t.ThemeKey}")),
+            ["sources"] = string.Join(",", resolved.Sources.Select(s => $"{s.Key}={s.Value}").OrderBy(s => s, StringComparer.Ordinal)),
         });
     }
 

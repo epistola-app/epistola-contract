@@ -31,6 +31,16 @@ libraries.
 
 ### Added
 
+- **A theme can inherit from other themes** (contract ADR 0015, epistola-suite#1550). `inheritsFrom` lists
+  themes of the same catalog, or of a declared dependency by its alias; the theme then holds only what
+  differs. A later theme in the list wins over an earlier one, and the theme over all of them, with at
+  most ten themes in all. It is optional: themes without it are written, fingerprinted and rendered as
+  before. Catalog wire v9 gains `ThemeResource.inheritsFrom`, the findings `CATALOG_THEME_BASE_CYCLE` and
+  `CATALOG_THEME_BASES_TOO_MANY`, and one resolver for Kotlin (`ThemeBases`) and npm
+  (`resolveThemeBases`) that also says which theme each value came from. The API gains `inheritsFrom` on
+  the theme DTO and requests, `clearPageSettings` and `clearSpacingUnit` on `updateTheme`,
+  `getResolvedTheme`, and the server feature `theme-inheritance`. The release candidates of 2.2 refuse an
+  archive with such a theme. Epistola Suite may not support it yet.
 - **The mock server image is signed**, with cosign and without a key, as the images of Epistola Suite
   are. See the README for the command that checks it. Images released before this one are not signed.
 - **`dataHandling` in a preview** (alpha, `x-experimental`, contract ADR 0013): `previewDocument`

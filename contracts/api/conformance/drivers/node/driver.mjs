@@ -36,6 +36,7 @@ const {
   TemplateSchemaValidator,
   TemplatesApi,
   TenantsApi,
+  ThemesApi,
   VariantsApi,
 } = await import(CLIENT)
 
@@ -70,6 +71,9 @@ const ACTIONS = {
   'get-template': getTemplate,
   'update-catalog-release': updateCatalogRelease,
   'set-catalog-release-theme-settings': setCatalogReleaseThemeSettings,
+  'create-theme': createTheme,
+  'update-theme-inheritance': updateThemeInheritance,
+  'get-resolved-theme': getResolvedTheme,
   'preview-catalog-draft-release': previewCatalogDraftRelease,
   'delete-catalog-release': deleteCatalogRelease,
   'release-catalog-draft': releaseCatalogDraft,
@@ -860,6 +864,62 @@ async function setCatalogReleaseThemeSettings(baseUrl, config) {
     presetKeys: parsed.map((preset) => preset.key).join(','),
     presetNames: parsed.map((preset) => preset.name).join('|'),
     presetDescriptions: parsed.map((preset) => show(preset.description)).join('|'),
+  })
+}
+
+function themeAddress(config) {
+  return {
+    tenantKey: config.tenantKey,
+    registry: config.registry,
+    namespace: config.namespace,
+    catalogKey: config.catalogKey,
+    release: config.release,
+  }
+}
+
+async function reportTheme(baseUrl, theme) {
+  await report(baseUrl, {
+    key: show(theme.key),
+    inheritsFrom: (theme.inheritsFrom ?? []).map((base) => (base.catalogKey == null ? base.key : `${base.catalogKey}/${base.key}`)).join(','),
+  })
+}
+
+/** Creates a theme that inherits from others; only what the scenario sets goes out. */
+async function createTheme(baseUrl, config) {
+  const theme = await new ThemesApi(client(baseUrl, config)).createTheme({
+    ...themeAddress(config),
+    createThemeRequest: {
+      key: config.themeKey,
+      name: config.name,
+      documentStyles: { color: config.color },
+      inheritsFrom: config.inheritsFrom,
+    },
+  })
+  await reportTheme(baseUrl, theme)
+}
+
+/** Replaces what a theme inherits from and clears its own settings; an empty list goes out as is. */
+async function updateThemeInheritance(baseUrl, config) {
+  const theme = await new ThemesApi(client(baseUrl, config)).updateTheme({
+    ...themeAddress(config),
+    themeKey: config.themeKey,
+    updateThemeRequest: {
+      inheritsFrom: config.inheritsFrom,
+      clearPageSettings: config.clearPageSettings,
+      clearSpacingUnit: config.clearSpacingUnit,
+    },
+  })
+  await reportTheme(baseUrl, theme)
+}
+
+/** Reads a theme with what it inherits, and which theme each value came from. */
+async function getResolvedTheme(baseUrl, config) {
+  const resolved = await new ThemesApi(client(baseUrl, config)).getResolvedTheme({ ...themeAddress(config), themeKey: config.themeKey })
+  await report(baseUrl, {
+    key: show(resolved.theme.key),
+    color: show(resolved.theme.documentStyles?.color),
+    chain: resolved.chain.map((t) => `${t.registry}/${t.namespace}/${t.catalogKey}@${show(t.version)}/${t.themeKey}`).join(','),
+    sources: Object.entries(resolved.sources).map(([pointer, index]) => `${pointer}=${index}`).sort().join(','),
   })
 }
 

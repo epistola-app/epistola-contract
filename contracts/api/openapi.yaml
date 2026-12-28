@@ -1276,6 +1276,14 @@ x-validation-codes:
       kind: domain
       description: >-
         Two examples of a data type have the same name.
+    - code: catalog-theme-base-cycle
+      kind: domain
+      description: >-
+        A theme inherits from itself, directly or through other themes.
+    - code: catalog-theme-bases-too-many
+      kind: domain
+      description: >-
+        A theme and the themes it inherits from are more than ten themes.
     - code: catalog-data-example-reference-invalid
       kind: domain
       description: >-
@@ -1467,6 +1475,8 @@ paths:
     $ref: './paths/themes.yaml#/themes'
   /tenants/{tenantKey}/catalogs/{registry}/{namespace}/{catalogKey}/releases/{release}/themes/{themeKey}:
     $ref: './paths/themes.yaml#/themes-id'
+  /tenants/{tenantKey}/catalogs/{registry}/{namespace}/{catalogKey}/releases/{release}/themes/{themeKey}/resolved:
+    $ref: './paths/themes.yaml#/themes-id-resolved'
 
   # Quality profiles (alpha)
   /tenants/{tenantKey}/catalogs/{registry}/{namespace}/{catalogKey}/releases/{release}/quality-profiles:
@@ -1738,6 +1748,10 @@ components:
       $ref: './components/schemas/themes.yaml#/UpdateThemeRequest'
     ThemeListResponse:
       $ref: './components/schemas/themes.yaml#/ThemeListResponse'
+    ResolvedThemeDto:
+      $ref: './components/schemas/themes.yaml#/ResolvedThemeDto'
+    ThemeChainEntryDto:
+      $ref: './components/schemas/themes.yaml#/ThemeChainEntryDto'
 
     # Quality profile schemas (alpha)
     QualityProfileDto:
