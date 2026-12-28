@@ -1,7 +1,7 @@
 name: Verify published release
 
 # Checks that a release's catalog can be fetched from Maven Central and npm the way a consumer
-# fetches it. It runs apart from the release workflow: Maven Central can take hours to serve a new
+# fetches it, or a pre-release's from its GitHub Release. It runs apart from the release workflow: Maven Central can take hours to serve a new
 # version, and nothing in the release depends on when it does. What the artifacts contain is
 # checked before anything is published (release.yml, check-release-artifacts.sh and the consumer
 # test on the packed tarball); this checks only that they arrived.
@@ -17,7 +17,7 @@ on:
 
 jobs:
   verify-catalog:
-    name: Catalog on Maven Central and npm
+    name: Published catalog
     runs-on: ubuntu-latest
     # Polling runs for up to five hours; leave room for the checks after it.
     timeout-minutes: 330
@@ -33,7 +33,9 @@ jobs:
       - name: Setup Node and Java
         uses: ./.github/actions/setup-build-tools
 
+      # A pre-release's Maven artifacts go to GitHub Packages, not Maven Central (release.yml).
       - name: Wait for the catalog on Maven Central
+        if: ${{ !contains(env.VERSION, '-') }}
         run: |
           BASE="https://repo1.maven.org/maven2/app/epistola/contract/epistola-catalog/$VERSION"
           # Every 5 minutes for 5 hours.
@@ -54,22 +56,33 @@ jobs:
           unzip -Z1 catalog.jar | grep -Fx 'app/epistola/catalog/validation/CatalogValidator.class'
           unzip -Z1 catalog-javadoc.jar | grep -Fx 'index.html'
 
-      - name: Install and import the catalog from npm
+      # A pre-release is on GitHub only: its catalog is attached to the GitHub Release.
+      - name: Wait for the npm catalog
+        if: ${{ !cancelled() }} # also when the catalog is not on Maven Central
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          for attempt in $(seq 1 30); do
-            if [ "$(npm view "@epistola.app/epistola-catalog@$VERSION" version 2>/dev/null)" = "$VERSION" ]; then
-              break
-            fi
-            if [ "$attempt" -eq 30 ]; then
-              echo "::error::@epistola.app/epistola-catalog $VERSION is not on npm after 30 minutes"
-              exit 1
-            fi
+          case "$VERSION" in
+            *-*) PLACE="the GitHub Release"; PACKAGE="$RUNNER_TEMP/epistola.app-epistola-catalog-$VERSION.tgz"
+                 arrived() { gh release download "v$VERSION" --repo "$GITHUB_REPOSITORY" --dir "$RUNNER_TEMP" --clobber --pattern "${PACKAGE##*/}"; } ;;
+            *)   PLACE=npm; PACKAGE="@epistola.app/epistola-catalog@$VERSION"
+                 arrived() { [ "$(npm view "$PACKAGE" version 2>/dev/null)" = "$VERSION" ]; } ;;
+          esac
+          echo "PACKAGE=$PACKAGE" >> "$GITHUB_ENV"
+          for _ in $(seq 1 30); do
+            if arrived; then exit 0; fi
             sleep 60
           done
+          echo "::error::@epistola.app/epistola-catalog $VERSION is not on $PLACE after 30 minutes"
+          exit 1
+
+      - name: Install and import the npm catalog
+        if: ${{ !cancelled() && env.PACKAGE != '' }}
+        run: |
           CONSUMER=$(mktemp -d)
           cd "$CONSUMER"
           npm init --yes > /dev/null
-          npm install --ignore-scripts --no-audit --no-fund "@epistola.app/epistola-catalog@$VERSION"
+          npm install --ignore-scripts --no-audit --no-fund "$PACKAGE"
           node --input-type=module <<'NODE'
           import { componentRegistry } from '@epistola.app/epistola-catalog/registry'
 

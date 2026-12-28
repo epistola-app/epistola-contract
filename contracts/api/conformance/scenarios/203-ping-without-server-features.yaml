@@ -1,0 +1,37 @@
+# SPDX-FileCopyrightText: Epistola Nederland B.V.
+#
+# SPDX-License-Identifier: EUPL-1.2
+
+id: ping-without-server-features
+title: A server that reports no features is read as supporting none
+why: >
+  A server from before `details.features` (contract ADR 0014) leaves the list out. A client must read
+  that as no support, not fail on the absent list or take it for support.
+
+action:
+  name: ping
+  config:
+    nodeId: conformance-node-1
+    auth: api-key
+    apiKey: epk_conformance_0123456789
+    feature: interactive-generation
+
+script:
+  - status: 200
+    contentType: application/vnd.epistola.v2+json
+    body:
+      status: up
+      timestamp: "2026-04-21T10:30:00Z"
+      details:
+        serverVersion: "2.2.0"
+        apiVersion: "2.2.0"
+
+expect:
+  requestCount: 1
+  requests:
+    - method: POST
+      path: /api/ping
+      headers:
+        Authorization: ApiKey epk_conformance_0123456789
+  report:
+    supported: "false"

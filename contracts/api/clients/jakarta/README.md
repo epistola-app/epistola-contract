@@ -186,6 +186,21 @@ this client knows, and an unknown enum value goes out as `unknown_default_open_a
 documents with a client at least as new as the server, and change a consumer's permissions by
 sending only the resources you change, never the object you read.
 
+## What the server supports
+
+A server may ignore a request member it does not support, so check before relying on one: an
+authenticated `ping` lists what the server supports in `details.features` (contract ADR 0014). No
+list means the server does not report any, so rely on none. It says what the server supports, not
+what your tenant may use.
+
+```java
+PongDetailsDto details = systemApi.ping(new PingRequest()).getDetails();
+if (details != null && details.getFeatures() != null
+        && details.getFeatures().contains(ServerFeature.INTERACTIVE_GENERATION)) {
+    // offer the form
+}
+```
+
 ## Error handling
 
 `application/problem+json` responses arrive as a typed `ProblemDetailException`, with no
@@ -471,6 +486,28 @@ generationApi.generateDocument(tenantKey, new GenerateDocumentRequest()
         .interactive(new InteractiveGenerationRequest().trigger(InteractiveGenerationTrigger.ALWAYS)));
 ```
 
+### Marking a preview (alpha)
+
+`dataHandling` says what a preview does with data (contract ADR 0013). By default, missing or
+invalid data is refused with `template-data-invalid`. `missing: mark` renders although required data
+is missing, and `invalid: mark` although supplied data is wrong, each marking the places in the PDF
+that need it. `used: mark` highlights where data is used, telling a value that is shown from one that
+only decides what is shown. Epistola Suite may not implement it yet, and a server that
+does not support it ignores it, so check that `ping` lists the feature `preview-data-handling` first
+("What the server supports"):
+
+```java
+File pdf = generationApi.previewDocument("acme-corp", new PreviewDocumentRequest()
+        .namespace("acme-corp")
+        .catalogKey("letters")
+        .templateKey("invoice")
+        .data(Map.of("customerName", "Acme B.V."))          // incomplete on purpose
+        .dataHandling(new PreviewDataHandling()
+                .missing(PreviewFaultHandling.MARK)          // or REFUSE, the default
+                .invalid(PreviewFaultHandling.MARK)
+                .used(PreviewUsageHandling.MARK)));
+```
+
 ## Client-side validation
 
 Two independent layers, both opt-in.
@@ -522,6 +559,20 @@ Map<?, ?> dataTypes = (Map<?, ?>) schema.get("$defs");   // address, …
 Data types themselves are managed through `DataTypesApi` (`listDataTypes`, `getDataType`,
 `createDataType`, `updateDataType`, `deleteDataType`, `markDataTypeReady`, `listDataTypeUsage`).
 
+## A theme that inherits from other themes
+
+A theme can name the themes it inherits from (`inheritsFrom`, contract ADR 0015), in its own catalog or in
+those its release depends on, and then holds only what differs. A later theme in the list wins over an
+earlier one, and the theme itself over all of them. `getTheme` returns it that way, which is what an
+editor writes back; `getResolvedTheme` returns it with everything it inherits, and which theme each value came
+from. Epistola Suite may not implement it yet, and a server that does not support it ignores `inheritsFrom`,
+so check that `ping` lists the feature `theme-inheritance` first ("What the server supports"):
+
+```java
+ResolvedThemeDto resolved = themes.getResolvedTheme("acme-corp", "~", "acme-corp", "letters", "1.4.0", "parks");
+ThemeChainEntryDto setBy = resolved.getChain().get(resolved.getSources().get("/documentStyles/fontFamily"));   // the theme that set the font
+```
+
 ## Building
 
 The client is generated from the bundled spec, so bundle it first:
@@ -550,7 +601,8 @@ It is excluded from `./gradlew build` and from CI because it pulls a WildFly ima
 
 | | Artifact | HTTP | JSON |
 | --- | --- | --- | --- |
-| Kotlin / Spring Boot 3 | `app.epistola.contract:client-spring3-restclient` | Spring `RestClient` | Jackson |
+| Kotlin / Spring Boot 3 (deprecated) | `app.epistola.contract:client-spring3-restclient` | Spring `RestClient` | Jackson 2 |
+| Kotlin / Spring Boot 4 | `app.epistola.contract:client-spring4-restclient` | Spring `RestClient` | Jackson 3 |
 | **Jakarta EE** | **`app.epistola.contract:client-jakarta`** | **MicroProfile Rest Client** | **JSON-B** |
 | .NET 8 | `Epistola.Contract.Client` | `HttpClient` | Newtonsoft.Json |
 | Python | `epistola-client` | `urllib3` | Pydantic |

@@ -60,6 +60,12 @@ import app.epistola.catalog.schema.SchemaFinding
 import app.epistola.catalog.schema.SchemaFindingCodes
 import app.epistola.catalog.schema.SchemaReference
 import app.epistola.catalog.schema.SchemaReferences
+import app.epistola.catalog.theme.ScopedTheme
+import app.epistola.catalog.theme.ThemeBaseFindingCodes
+import app.epistola.catalog.theme.ThemeBases
+import app.epistola.catalog.theme.ThemeCatalog
+import app.epistola.catalog.theme.ThemeDependency
+import app.epistola.catalog.theme.ThemeScope
 import app.epistola.template.model.Node
 import app.epistola.template.model.TemplateDocument
 import com.networknt.schema.InputFormat
@@ -390,6 +396,12 @@ object CatalogValidationCodes {
     const val SCHEMA_REFERENCE_EXTERNAL = SchemaFindingCodes.REFERENCE_EXTERNAL
     const val SCHEMA_REFERENCE_FRAGMENT = SchemaFindingCodes.REFERENCE_FRAGMENT
     const val SCHEMA_REFERENCE_INVALID = SchemaFindingCodes.REFERENCE_INVALID
+
+    /** A theme that inherits from itself, directly or through others (wire v9, contract ADR 0015). */
+    const val THEME_BASE_CYCLE = ThemeBaseFindingCodes.BASE_CYCLE
+
+    /** A theme resolved from more than [ThemeBases.MAX_THEMES] themes, itself included (wire v9, contract ADR 0015). */
+    const val THEME_BASES_TOO_MANY = ThemeBaseFindingCodes.TOO_MANY_BASES
     const val DATA_TYPE_MISSING = SchemaFindingCodes.DATA_TYPE_MISSING
     const val DATA_TYPE_CYCLE = SchemaFindingCodes.DATA_TYPE_CYCLE
     const val DATA_TYPE_ID_PRESENT = SchemaFindingCodes.DATA_TYPE_ID_PRESENT
@@ -455,6 +467,12 @@ data class ResourceValidationContext(
      * reference into another catalog unavailable, so it is not followed.
      */
     val dataTypeScope: DataTypeScope? = null,
+    /**
+     * Where the bases of themes resolve, when the caller can follow them further than the archive, as
+     * [dataTypeScope] is for data types (contract ADR 0015 part 3). Null: the archive's own themes, and
+     * a base in another catalog unavailable, so it is not followed.
+     */
+    val themeScope: ThemeScope? = null,
 )
 
 /**
@@ -991,6 +1009,14 @@ object ResourceValidator {
         path: String,
         findings: MutableList<CatalogValidationFinding>,
     ) {
+        val bases = resource.inheritsFrom.orEmpty()
+        bases.forEachIndexed { index, base -> validateThemeReference(base, context, "$path.inheritsFrom[$index]", findings) }
+        if (bases.isNotEmpty()) {
+            // A base that is missing is reported where it is named, once; here only what following them shows.
+            ThemeBases.resolve(ScopedTheme(resource, context.themeScope())).findings
+                .filter { it.code == ThemeBaseFindingCodes.BASE_CYCLE || it.code == ThemeBaseFindingCodes.TOO_MANY_BASES }
+                .forEach { findings.error(it.code, "$path.inheritsFrom", it.message) }
+        }
         validateFontRefs(resource.documentStyles, context, "$path.documentStyles", findings)
         resource.blockStylePresets.orEmpty().forEach { (name, value) ->
             validateFontRefs(value.styles, context, "$path.blockStylePresets.$name.styles", findings)
@@ -1258,11 +1284,18 @@ object ResourceValidator {
         }
     }
 
+    /** Where a theme's bases resolve, as [dataTypeScope] is for data types. */
+    private fun ResourceValidationContext.themeScope(): ThemeScope = themeScope ?: ThemeScope.of(
+        ThemeCatalog(registry = null, namespace = null, key = catalogKey),
+        resources.values.filterIsInstance<ThemeResource>().associateBy { it.key },
+    ) { alias -> if (catalogDependencies?.any { it.alias == alias } == false) ThemeDependency.Undeclared else ThemeDependency.Unavailable }
+
     /**
-     * The catalog's default theme (wire v8, ADR 0007): a theme reference like a template's, resolved
-     * in the catalog itself or, when it names another catalog's alias, through the resolver.
+     * The catalog's default theme (wire v8, ADR 0007) or a theme's base (wire v9, ADR 0015): a theme
+     * reference like a template's, resolved in the catalog itself or, when it names another catalog's
+     * alias, through the resolver.
      */
-    internal fun validateDefaultTheme(
+    internal fun validateThemeReference(
         theme: CatalogThemeRef,
         context: ResourceValidationContext,
         path: String,
@@ -1725,7 +1758,7 @@ object CatalogValidator {
         findings: MutableList<CatalogValidationFinding>,
     ) {
         val path = "catalog.json.catalog.defaultTheme"
-        ResourceValidator.validateDefaultTheme(theme, context, path, findings)
+        ResourceValidator.validateThemeReference(theme, context, path, findings)
         val alias = theme.catalogKey ?: return
         if (manifest.catalogDependencies.orEmpty().none { it.alias == alias }) {
             findings.error(

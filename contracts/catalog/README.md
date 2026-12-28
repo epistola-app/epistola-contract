@@ -20,7 +20,10 @@ template `modelVersion: 1`. Wire v9 is wire v8 plus data types (contract ADR 000
 resource that schemas include with `$ref: epistola:dataType/[{alias}/]{key}`, and example
 references (`$epistolaExample`). `app.epistola.catalog.schema.DataContracts` and the npm package's
 `checkSchemaReferences`, `bundleSchema`, `fieldView` and `resolveExample` read them, held to the
-same cases in [`fixtures/v1/data-types/`](fixtures/v1/data-types/). Published Maven and npm artifacts are released on the
+same cases in [`fixtures/v1/data-types/`](fixtures/v1/data-types/). Wire v9 also lets a theme name the
+themes it inherits from (`inheritsFrom`, contract ADR 0015); `app.epistola.catalog.theme.ThemeBases` and the npm
+package's `resolveThemeBases` fill in what it inherits and say which theme each value came from, held to
+the same cases in [`fixtures/v1/theme-bases/`](fixtures/v1/theme-bases/). Published Maven and npm artifacts are released on the
 repository's coordinated release train.
 
 The versioned v5 through v8 manifest and resource-detail schemas preserve each accepted wire shape.

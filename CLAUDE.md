@@ -29,7 +29,8 @@ epistola-contract/
 │   └── components/
 │       ├── schemas/               # Data models (DTOs, requests, responses)
 │       └── responses/             # Shared error responses
-│   ├── clients/kotlin-spring-restclient/  # Generated Kotlin client
+│   ├── clients/kotlin-spring-restclient/  # Generated Kotlin client (Spring Boot 3 / Jackson 2), deprecated
+│   ├── clients/kotlin-spring4-restclient/ # The same client for Spring Boot 4 / Jackson 3
 │   ├── clients/jakarta/                   # Generated Jakarta EE client
 │   ├── clients/dotnet-httpclient/         # Generated .NET client
 │   ├── clients/python-urllib3/            # Generated Python client
@@ -451,13 +452,26 @@ This project uses a **trunk-based** development model with releases from `main`:
 
 - **`main`** is the only long-lived branch. All development happens here.
 - **Snapshots** are published on every push to `main`; feature snapshots on every push to `feature/*`.
+  The Maven artifacts of both go to **GitHub Packages**; Maven Central receives releases only.
 - **Releases** are only ever started by hand, by publishing a GitHub Release (`make release`). No push
   releases anything, on any branch.
 - **Release branches** (`release/X.Y`) can be created for hotfixing older versions; they release the
   same way as `main`, with `make release` on the branch.
 - **Pre-releases** (`make release PRERELEASE=alpha.1` → `v<info.version>-alpha.1`) may also come from
-  a `feature/*` branch. The GitHub Release is marked pre-release (the workflow refuses a mismatch), npm
-  publishes under the `next` dist-tag, and neither the mock-server image nor the docs move `latest`.
+  a `feature/*` branch. The GitHub Release is marked pre-release (the workflow refuses a mismatch), and
+  neither the mock-server image nor the docs move `latest`. A pre-release **stays on GitHub** (GitHub
+  Packages, ghcr.io, files on the GitHub Release) and **never goes to npm, NuGet, PyPI or Maven
+  Central**: nothing can be withdrawn there, and Central counts every release against the
+  organization's monthly limit (the `epistola` org: about 7) and refuses releases once it has been over
+  it for a month, which is what blocked 2.1.2. Keep it that way.
+- **Every package is attached to the GitHub Release with a signature** (`<file>.asc`, our GPG key), by
+  `attach-packages`. `packages.epistola.app` fetches them there and publishes only what is signed, so
+  the file names and signatures are an interface: change them together with the registry's `fetch.py`
+  (epistola-nix-infra).
+- **Maven Central is never a dependency of a release**: every release and pre-release goes to GitHub
+  Packages, and no job waits for `publish-central`. To finish a release that stopped halfway, or that
+  Central refused, run `release.yml` by hand from `main` with its `tag`: it publishes only what is
+  missing. Keep every publish step safe to repeat.
 
 ### Creating a Release
 

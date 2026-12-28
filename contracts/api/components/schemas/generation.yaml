@@ -118,6 +118,76 @@ PreviewDocumentRequest:
             taxRate: 0
         notes: "Payment due within 30 days. Please reference invoice number on transfer."
         currency: EUR
+    dataHandling:
+      oneOf:
+        - $ref: '#/PreviewDataHandling'
+        - type: 'null'
+      x-experimental: true
+      description: |
+        What to do with data that is missing, invalid or used (alpha, `x-experimental`, contract
+        ADR 0013; see "Data handling in a preview" in the API description). Omitted or null: missing
+        or invalid data is refused and nothing is marked, as before.
+
+        A server that does not support it may ignore it. One that does lists `preview-data-handling`
+        in the `features` of an authenticated `ping`.
+      example: null
+
+PreviewDataHandling:
+  type: object
+  x-experimental: true
+  description: |
+    What a preview does with data that is missing, invalid or used (alpha, contract ADR 0013). The
+    three are independent and may be combined. With both `missing` and `invalid` set to `mark`, a
+    preview is never refused because its data breaks the template's data contract.
+  properties:
+    missing:
+      oneOf:
+        - $ref: '#/PreviewFaultHandling'
+        - type: 'null'
+      description: |
+        Required data that is missing: a value the data contract requires and the data leaves out,
+        or an empty one it refuses, which is a null, an empty text, or a list or object with fewer
+        entries than required (`minItems`, `minProperties`). Omitted or null: `refuse`.
+      example: mark
+    invalid:
+      oneOf:
+        - $ref: '#/PreviewFaultHandling'
+        - type: 'null'
+      description: |
+        Supplied data that breaks the data contract in any other way, such as a text where a number
+        is expected, a date in the wrong format, or a value outside an enumeration. Omitted or null:
+        `refuse`.
+      example: mark
+    used:
+      oneOf:
+        - $ref: '#/PreviewUsageHandling'
+        - type: 'null'
+      description: |
+        The places in the document that use the data. Omitted or null: `plain`.
+      example: mark
+  example:
+    missing: mark
+    invalid: mark
+    used: mark
+
+PreviewFaultHandling:
+  type: string
+  x-experimental: true
+  description: |
+    What a preview does with data that breaks the data contract (alpha): `refuse` answers 400
+    `template-data-invalid` and renders nothing, as generation does; `mark` renders the preview and
+    marks each place in the document that needs the data.
+  enum: [refuse, mark]
+
+PreviewUsageHandling:
+  type: string
+  x-experimental: true
+  description: |
+    How a preview shows the places that use data (alpha): `plain` as in the final document; `mark`
+    highlights each, telling apart data that is **presented** (its value is shown, as it is,
+    formatted or computed with) and data that is only **evaluated** (it decides what is shown, such
+    as in a condition, and is not shown itself).
+  enum: [plain, mark]
 
 VariantSelectionAttribute:
   type: object

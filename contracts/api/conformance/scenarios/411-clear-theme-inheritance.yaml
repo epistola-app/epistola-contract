@@ -1,0 +1,55 @@
+# SPDX-FileCopyrightText: Epistola Nederland B.V.
+#
+# SPDX-License-Identifier: EUPL-1.2
+
+id: clear-theme-inheritance
+title: Removing what a theme inherits from sends an empty list, and flags for its own settings
+why: >
+  An omitted or null member of `updateTheme` keeps its value, so null cannot mean "remove". An empty
+  `inheritsFrom` removes the themes it inherits from, so a client may not drop it as if it were unset; the
+  theme's own page settings and spacing unit, which would hide inherited ones, go with
+  `clearPageSettings` and `clearSpacingUnit` (contract ADR 0015).
+
+action:
+  name: update-theme-inheritance
+  config:
+    nodeId: conformance-node-1
+    tenantKey: acme-corp
+    registry: "~"
+    namespace: acme-corp
+    catalogKey: letters
+    release: h3v9p6db
+    themeKey: parks
+    inheritsFrom: []
+    clearPageSettings: true
+    clearSpacingUnit: true
+
+script:
+  - status: 200
+    contentType: application/vnd.epistola.v2+json
+    body:
+      key: parks
+      tenantKey: acme-corp
+      name: Parks department
+      documentStyles:
+        color: "#1f5130"
+      createdAt: "2026-12-25T11:00:00Z"
+      lastModified: "2026-12-25T11:00:00Z"
+
+expect:
+  requestCount: 1
+  requests:
+    - method: PATCH
+      path: /api/tenants/acme-corp/catalogs/~/acme-corp/letters/releases/h3v9p6db/themes/parks
+      headers:
+        Content-Type:
+          matches: '^application/vnd\.epistola\.v2\+json(;.*)?$'
+      body:
+        json:
+          inheritsFrom: []
+          clearPageSettings: true
+          clearSpacingUnit: true
+        jsonAbsent: [name, pageSettings, spacingUnit, documentStyles, blockStylePresets]
+  report:
+    key: parks
+    inheritsFrom: ''

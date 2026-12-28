@@ -1,0 +1,42 @@
+# SPDX-FileCopyrightText: Epistola Nederland B.V.
+#
+# SPDX-License-Identifier: EUPL-1.2
+
+id: ping-server-features
+title: A ping says which features the server supports, also next to one the client does not know
+why: >
+  A server may ignore a request member it does not know, so a caller checks `details.features`
+  (contract ADR 0014) before it relies on one. The list grows with the contract: a newer server
+  names a feature this client was not generated with, and the client must still find the one it asks
+  about rather than fail on the whole answer.
+
+newerServer: the server's 2.x adds a feature
+
+action:
+  name: ping
+  config:
+    nodeId: conformance-node-1
+    auth: api-key
+    apiKey: epk_conformance_0123456789
+    feature: interactive-generation
+
+script:
+  - status: 200
+    contentType: application/vnd.epistola.v2+json
+    body:
+      status: up
+      timestamp: "2026-04-21T10:30:00Z"
+      details:
+        serverVersion: "2.2.0"
+        apiVersion: "2.2.0"
+        features: [time-travel, interactive-generation]
+
+expect:
+  requestCount: 1
+  requests:
+    - method: POST
+      path: /api/ping
+      headers:
+        Authorization: ApiKey epk_conformance_0123456789
+  report:
+    supported: "true"

@@ -15,6 +15,7 @@ import app.epistola.client.jakarta.api.StencilsApi;
 import app.epistola.client.jakarta.api.DataTypesApi;
 import app.epistola.client.jakarta.api.SystemApi;
 import app.epistola.client.jakarta.api.TemplatesApi;
+import app.epistola.client.jakarta.api.ThemesApi;
 import app.epistola.client.jakarta.api.VariantsApi;
 import app.epistola.client.jakarta.auth.JwtSigner;
 import app.epistola.client.jakarta.collect.GenerationCollectApi;
@@ -25,6 +26,8 @@ import app.epistola.client.jakarta.identity.ClientIdentity;
 import app.epistola.client.jakarta.api.CodeListsApi;
 import app.epistola.client.jakarta.api.TenantsApi;
 import app.epistola.client.jakarta.api.SearchApi;
+import app.epistola.client.jakarta.model.CreateThemeRequest;
+import app.epistola.client.jakarta.model.ResolvedThemeDto;
 import app.epistola.client.jakarta.model.SearchHit;
 import app.epistola.client.jakarta.model.SearchResults;
 import app.epistola.client.jakarta.model.DocumentGenerationItemDto;
@@ -78,7 +81,11 @@ import app.epistola.client.jakarta.model.MergeIntoCatalogDraftResponse;
 import app.epistola.client.jakarta.model.Node;
 import app.epistola.client.jakarta.model.PartitionAssignment;
 import app.epistola.client.jakarta.model.PingRequest;
+import app.epistola.client.jakarta.model.PongResponse;
+import app.epistola.client.jakarta.model.PreviewDataHandling;
 import app.epistola.client.jakarta.model.PreviewDocumentRequest;
+import app.epistola.client.jakarta.model.PreviewFaultHandling;
+import app.epistola.client.jakarta.model.PreviewUsageHandling;
 import app.epistola.client.jakarta.model.PublishReleaseToRegistryRequest;
 import app.epistola.client.jakarta.model.RegistryReleaseDto;
 import app.epistola.client.jakarta.model.RegistryReleaseListResponse;
@@ -89,6 +96,7 @@ import app.epistola.client.jakarta.model.ReleaseCatalogDraftResponse;
 import app.epistola.client.jakarta.model.ReleaseDependencyDto;
 import app.epistola.client.jakarta.model.ReleasedChangeDto;
 import app.epistola.client.jakarta.model.ReleasedDependencyDto;
+import app.epistola.client.jakarta.model.ServerFeature;
 import app.epistola.client.jakarta.model.StencilContentDto;
 import app.epistola.client.jakarta.model.StencilUsageDto;
 import app.epistola.client.jakarta.model.CreateDataTypeRequest;
@@ -98,6 +106,7 @@ import app.epistola.client.jakarta.model.DataTypeListResponse;
 import app.epistola.client.jakarta.model.DataTypeSummaryDto;
 import app.epistola.client.jakarta.model.DataTypeUsageDto;
 import app.epistola.client.jakarta.model.DataTypeUsageListResponse;
+import app.epistola.client.jakarta.model.ThemeDto;
 import app.epistola.client.jakarta.model.UpdateDataTypeRequest;
 import app.epistola.client.jakarta.model.StencilUsageListResponse;
 import app.epistola.client.jakarta.model.CatalogReleaseRefDto;
@@ -117,6 +126,7 @@ import app.epistola.client.jakarta.model.UpdateEnvironmentRequest;
 import app.epistola.client.jakarta.model.UpdateStencilContentRequest;
 import app.epistola.client.jakarta.model.UpdateTemplateRequest;
 import app.epistola.client.jakarta.model.UpdateTenantRequest;
+import app.epistola.client.jakarta.model.UpdateThemeRequest;
 import app.epistola.client.jakarta.model.UpdateVariantContentRequest;
 import app.epistola.client.jakarta.model.VariantContentDto;
 import app.epistola.client.jakarta.model.VariantSelectionAttribute;
@@ -197,6 +207,9 @@ public final class Driver {
                 case "get-template" -> getTemplate(baseUrl, config);
                 case "update-catalog-release" -> updateCatalogRelease(baseUrl, config);
                 case "set-catalog-release-theme-settings" -> setCatalogReleaseThemeSettings(baseUrl, config);
+                case "create-theme" -> createTheme(baseUrl, config);
+                case "update-theme-inheritance" -> updateThemeInheritance(baseUrl, config);
+                case "get-resolved-theme" -> getResolvedTheme(baseUrl, config);
                 case "preview-catalog-draft-release" -> previewCatalogDraftRelease(baseUrl, config);
                 case "delete-catalog-release" -> deleteCatalogRelease(baseUrl, config);
                 case "release-catalog-draft" -> releaseCatalogDraft(baseUrl, config);
@@ -248,12 +261,18 @@ public final class Driver {
     // --- Actions ---
 
     private static void ping(String baseUrl, JsonObject config) {
-        clients(baseUrl, config)
+        PongResponse pong = clients(baseUrl, config)
                 .api(SystemApi.class)
                 .ping(new PingRequest()
                         .name("Conformance Driver")
                         .description("Drives the Jakarta client through one conformance scenario")
                         .contact("conformance@epistola.app"));
+
+        if (config.containsKey("feature")) {
+            List<ServerFeature> features = pong.getDetails() == null ? null : pong.getDetails().getFeatures();
+            boolean supported = features != null && features.contains(ServerFeature.fromValue(config.getString("feature")));
+            report(baseUrl, Map.of("supported", String.valueOf(supported)));
+        }
     }
 
     /** Reports what the client made of the last listing, {@code id} included while it is still served. */
@@ -715,8 +734,8 @@ public final class Driver {
     }
 
     /**
-     * Previews a document of the release {@code config.releaseId} and reports what arrived, byte for
-     * byte. Only the members the scenario sets are sent.
+     * Previews a document of the release {@code config.releaseId}, with {@code config.dataHandling} when
+     * present, and reports what arrived, byte for byte. Only the members the scenario sets are sent.
      */
     private static void previewDocument(String baseUrl, JsonObject config) throws Exception {
         PreviewDocumentRequest request = new PreviewDocumentRequest()
@@ -726,6 +745,20 @@ public final class Driver {
                 .templateKey(config.getString("templateKey"))
                 .releaseId(optional(config, "releaseId"))
                 .data(config.getJsonObject("data"));
+        JsonObject members = config.getJsonObject("dataHandling");
+        if (members != null) {
+            PreviewDataHandling handling = new PreviewDataHandling();
+            if (members.containsKey("missing")) {
+                handling.missing(PreviewFaultHandling.fromValue(members.getString("missing")));
+            }
+            if (members.containsKey("invalid")) {
+                handling.invalid(PreviewFaultHandling.fromValue(members.getString("invalid")));
+            }
+            if (members.containsKey("used")) {
+                handling.used(PreviewUsageHandling.fromValue(members.getString("used")));
+            }
+            request.dataHandling(handling);
+        }
         File file = clients(baseUrl, config)
                 .api(GenerationApi.class)
                 .previewDocument(config.getString("tenantKey"), request);
@@ -1321,6 +1354,89 @@ public final class Driver {
                         "presetKeys", parsed.stream().map(CatalogPresetDto::getKey).collect(Collectors.joining(",")),
                         "presetNames", parsed.stream().map(CatalogPresetDto::getName).collect(Collectors.joining("|")),
                         "presetDescriptions", parsed.stream().map(p -> String.valueOf(p.getDescription())).collect(Collectors.joining("|"))));
+    }
+
+    private static void reportTheme(String baseUrl, ThemeDto theme) {
+        List<CatalogThemeReference> bases = theme.getInheritsFrom() == null ? List.of() : theme.getInheritsFrom();
+        report(
+                baseUrl,
+                Map.of(
+                        "key", String.valueOf(theme.getKey()),
+                        "inheritsFrom", bases.stream()
+                                .map(base -> base.getCatalogKey() == null ? base.getKey() : base.getCatalogKey() + "/" + base.getKey())
+                                .collect(Collectors.joining(","))));
+    }
+
+    private static List<CatalogThemeReference> inheritsFrom(JsonObject config) {
+        return config.getJsonArray("inheritsFrom").stream()
+                .map(JsonValue::asJsonObject)
+                .map(base -> new CatalogThemeReference()
+                        .key(base.getString("key"))
+                        .catalogKey(optional(base, "catalogKey")))
+                .collect(Collectors.toList());
+    }
+
+    /** Creates a theme that inherits from others; only what the scenario sets goes out. */
+    private static void createTheme(String baseUrl, JsonObject config) {
+        ThemeDto theme = clients(baseUrl, config)
+                .api(ThemesApi.class)
+                .createTheme(
+                        config.getString("tenantKey"),
+                        config.getString("registry"),
+                        config.getString("namespace"),
+                        config.getString("catalogKey"),
+                        config.getString("release"),
+                        new CreateThemeRequest()
+                                .key(config.getString("themeKey"))
+                                .name(config.getString("name"))
+                                .documentStyles(Map.of("color", config.getString("color")))
+                                .inheritsFrom(inheritsFrom(config)));
+        reportTheme(baseUrl, theme);
+    }
+
+    /** Replaces what a theme inherits from and clears its own settings; an empty list goes out as is. */
+    private static void updateThemeInheritance(String baseUrl, JsonObject config) {
+        ThemeDto theme = clients(baseUrl, config)
+                .api(ThemesApi.class)
+                .updateTheme(
+                        config.getString("tenantKey"),
+                        config.getString("registry"),
+                        config.getString("namespace"),
+                        config.getString("catalogKey"),
+                        config.getString("release"),
+                        config.getString("themeKey"),
+                        new UpdateThemeRequest()
+                                .inheritsFrom(inheritsFrom(config))
+                                .clearPageSettings(optionalBoolean(config, "clearPageSettings"))
+                                .clearSpacingUnit(optionalBoolean(config, "clearSpacingUnit")),
+                        null);
+        reportTheme(baseUrl, theme);
+    }
+
+    /** Reads a theme with what it inherits, and which theme each value came from. */
+    private static void getResolvedTheme(String baseUrl, JsonObject config) {
+        ResolvedThemeDto resolved = clients(baseUrl, config)
+                .api(ThemesApi.class)
+                .getResolvedTheme(
+                        config.getString("tenantKey"),
+                        config.getString("registry"),
+                        config.getString("namespace"),
+                        config.getString("catalogKey"),
+                        config.getString("release"),
+                        config.getString("themeKey"));
+        Object color = ((Map<?, ?>) resolved.getTheme().getDocumentStyles()).get("color");
+        report(
+                baseUrl,
+                Map.of(
+                        "key", String.valueOf(resolved.getTheme().getKey()),
+                        "color", String.valueOf(color),
+                        "chain", resolved.getChain().stream()
+                                .map(t -> t.getRegistry() + "/" + t.getNamespace() + "/" + t.getCatalogKey() + "@" + t.getVersion() + "/" + t.getThemeKey())
+                                .collect(Collectors.joining(",")),
+                        "sources", resolved.getSources().entrySet().stream()
+                                .map(source -> source.getKey() + "=" + source.getValue())
+                                .sorted()
+                                .collect(Collectors.joining(","))));
     }
 
     /** The version a draft would be released as, and every reason, in order. */

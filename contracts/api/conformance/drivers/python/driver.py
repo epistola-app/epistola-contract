@@ -34,6 +34,7 @@ from epistola_client import (
     CreateEnvironmentRequest,
     CreateTemplateRequest,
     CreateDataTypeRequest,
+    CreateThemeRequest,
     DataExampleDto,
     DataTypeExampleDto,
     DataTypesApi,
@@ -48,10 +49,12 @@ from epistola_client import (
     JwtSigner,
     MergeIntoCatalogDraftRequest,
     PingRequest,
+    PreviewDataHandling,
     PreviewDocumentRequest,
     PublishReleaseToRegistryRequest,
     ProblemDetailException,
     ReleaseCatalogDraftRequest,
+    ServerFeature,
     ResultCollector,
     StencilsApi,
     SystemApi,
@@ -59,6 +62,7 @@ from epistola_client import (
     TemplateSchemaValidator,
     TemplatesApi,
     TenantsApi,
+    ThemesApi,
     UpdateAttributeRequest,
     CodeListBindingRef,
     UpdateCatalogDependenciesRequest,
@@ -71,6 +75,7 @@ from epistola_client import (
     UpdateStencilContentRequest,
     UpdateTemplateRequest,
     UpdateTenantRequest,
+    UpdateThemeRequest,
     UpdateVariantContentRequest,
     VariantSelectionAttribute,
     VariantsApi,
@@ -117,6 +122,9 @@ def main() -> int:
         "get-template": _get_template,
         "update-catalog-release": _update_catalog_release,
         "set-catalog-release-theme-settings": _set_catalog_release_theme_settings,
+        "create-theme": _create_theme,
+        "update-theme-inheritance": _update_theme_inheritance,
+        "get-resolved-theme": _get_resolved_theme,
         "preview-catalog-draft-release": _preview_catalog_draft_release,
         "delete-catalog-release": _delete_catalog_release,
         "release-catalog-draft": _release_catalog_draft,
@@ -178,13 +186,17 @@ def main() -> int:
 
 
 def _ping(base_url: str, config: dict) -> None:
-    SystemApi(_client(base_url, config)).ping(
+    pong = SystemApi(_client(base_url, config)).ping(
         PingRequest(
             name="Conformance Driver",
             description="Drives the Python client through one conformance scenario",
             contact="conformance@epistola.app",
         )
     )
+
+    if "feature" in config:
+        features = (pong.details.features if pong.details else None) or []
+        _report(base_url, {"supported": "true" if ServerFeature(config["feature"]) in features else "false"})
 
 
 def _list_templates(base_url: str, config: dict) -> None:
@@ -486,9 +498,12 @@ def _download_document(base_url: str, config: dict) -> None:
 
 
 def _preview_document(base_url: str, config: dict) -> None:
-    """Previews a document of the release ``config.releaseId`` and reports what arrived, byte for
-    byte. Only the members the scenario sets are sent."""
+    """Previews a document of the release ``config.releaseId``, with ``config.dataHandling`` when present,
+    and reports what arrived, byte for byte. Only the members the scenario sets are
+    sent."""
     optional = {name: config[name] for name in ("registry", "releaseId") if name in config}
+    if "dataHandling" in config:
+        optional["dataHandling"] = PreviewDataHandling(**config["dataHandling"])
     content = GenerationApi(_client(base_url, config)).preview_document(
         config["tenantKey"],
         PreviewDocumentRequest(
@@ -1012,6 +1027,72 @@ def _set_catalog_release_theme_settings(base_url: str, config: dict) -> None:
             "presetKeys": ",".join(p.key for p in parsed),
             "presetNames": "|".join(p.name for p in parsed),
             "presetDescriptions": "|".join(_show(p.description) for p in parsed),
+        },
+    )
+
+
+def _report_theme(base_url: str, theme) -> None:
+    _report(
+        base_url,
+        {
+            "key": _show(theme.key),
+            "inheritsFrom": ",".join(
+                f"{base.catalog_key}/{base.key}" if base.catalog_key else base.key for base in theme.inherits_from or []
+            ),
+        },
+    )
+
+
+def _inherits_from(config: dict) -> list:
+    return [
+        CatalogThemeReference(
+            key=entry["key"],
+            **({"catalog_key": entry["catalogKey"]} if entry.get("catalogKey") is not None else {}),
+        )
+        for entry in config["inheritsFrom"]
+    ]
+
+
+def _create_theme(base_url: str, config: dict) -> None:
+    """Creates a theme that inherits from others; only what the scenario sets goes out."""
+    theme = ThemesApi(_client(base_url, config)).create_theme(
+        *_release_address(config),
+        CreateThemeRequest(
+            key=config["themeKey"],
+            name=config["name"],
+            document_styles={"color": config["color"]},
+            inherits_from=_inherits_from(config),
+        ),
+    )
+    _report_theme(base_url, theme)
+
+
+def _update_theme_inheritance(base_url: str, config: dict) -> None:
+    """Replaces what a theme inherits from and clears its own settings; an empty list goes out as is."""
+    theme = ThemesApi(_client(base_url, config)).update_theme(
+        *_release_address(config),
+        config["themeKey"],
+        UpdateThemeRequest(
+            inherits_from=_inherits_from(config),
+            clear_page_settings=config["clearPageSettings"],
+            clear_spacing_unit=config["clearSpacingUnit"],
+        ),
+    )
+    _report_theme(base_url, theme)
+
+
+def _get_resolved_theme(base_url: str, config: dict) -> None:
+    """Reads a theme with what it inherits, and which theme each value came from."""
+    resolved = ThemesApi(_client(base_url, config)).get_resolved_theme(*_release_address(config), config["themeKey"])
+    _report(
+        base_url,
+        {
+            "key": _show(resolved.theme.key),
+            "color": _show(resolved.theme.document_styles["color"]),
+            "chain": ",".join(
+                f"{t.registry}/{t.namespace}/{t.catalog_key}@{_show(t.version)}/{t.theme_key}" for t in resolved.chain
+            ),
+            "sources": ",".join(sorted(f"{pointer}={index}" for pointer, index in resolved.sources.items())),
         },
     )
 

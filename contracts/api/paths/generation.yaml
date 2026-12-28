@@ -16,6 +16,12 @@ preview-document:
       A 404 `not-found` carries `missing`, which says which resource the request names was not
       found (the template, the variant, a release that satisfies `versionRange`, or the selected
       release not containing the template) and where it was looked for.
+
+      With `dataHandling` (alpha, `x-experimental`, contract ADR 0013) the preview marks the places
+      that need missing or invalid data, instead of the request being refused for it, or highlights
+      the places that use data; see "Data handling in a preview" in the API description. Epistola
+      Suite may not implement it yet: a server that does lists `preview-data-handling` in the `features`
+      of an authenticated `ping`.
     tags:
       - Generation
     x-required-permissions: [DOCUMENT_GENERATE]

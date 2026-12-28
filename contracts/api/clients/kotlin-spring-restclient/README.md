@@ -1,5 +1,10 @@
 # Epistola Kotlin Client
 
+> **Deprecated:** this build, `client-spring3-restclient` (Spring Boot 3, Jackson 2), will be removed
+> in the next major release of the contract (3.0). Use
+> [`client-spring4-restclient`](../kotlin-spring4-restclient/README.md), the same client for Spring
+> Boot 4 and Jackson 3: same packages, classes and builders. This README documents both.
+
 Generated Kotlin client for the Epistola API using Spring RestClient, with additional utilities for authentication, identity management, and generation result collection.
 
 ## Installation
@@ -538,6 +543,31 @@ val document = api.downloadDocument("acme-corp", documentId)
 document.inputStream.use { input -> input.copyTo(outputStream) }
 ```
 
+### Marking a preview (alpha)
+
+`dataHandling` says what a preview does with data (contract ADR 0013). By default, missing or
+invalid data is refused with `template-data-invalid`. `missing: mark` renders although required data
+is missing, and `invalid: mark` although supplied data is wrong, each marking the places in the PDF
+that need it. `used: mark` highlights where data is used, telling a value that is shown from one that
+only decides what is shown. Epistola Suite may not implement it yet, and a server that
+does not support it ignores it, so check that `ping` lists the feature `preview-data-handling` first
+("What the server supports"):
+
+```kotlin
+val preview = api.previewDocument("acme-corp", PreviewDocumentRequest(
+    namespace = "acme-corp",
+    catalogKey = "letters",
+    templateKey = "invoice",
+    data = mapOf("customerName" to "Acme B.V."),  // incomplete on purpose
+    dataHandling = PreviewDataHandling(
+        missing = PreviewFaultHandling.mark,      // or refuse, the default
+        invalid = PreviewFaultHandling.mark,
+        used = PreviewUsageHandling.mark,
+    ),
+))
+preview.inputStream.use { input -> input.copyTo(outputStream) }
+```
+
 ### Routing Keys
 
 The `routingKey` determines which consumer node receives the result via the collect endpoint. Results with the same routing key always go to the same node (consistent hashing).
@@ -691,6 +721,20 @@ val dataTypes = (schema["\$defs"] as? Map<*, *>)?.keys   // address, …
 Data types themselves are managed through `DataTypesApi` (`listDataTypes`, `getDataType`,
 `createDataType`, `updateDataType`, `deleteDataType`, `markDataTypeReady`, `listDataTypeUsage`).
 
+## A theme that inherits from other themes
+
+A theme can name the themes it inherits from (`inheritsFrom`, contract ADR 0015), in its own catalog or in
+those its release depends on, and then holds only what differs. A later theme in the list wins over an
+earlier one, and the theme itself over all of them. `getTheme` returns it that way, which is what an
+editor writes back; `getResolvedTheme` returns it with everything it inherits, and which theme each value came
+from. Epistola Suite may not implement it yet, and a server that does not support it ignores `inheritsFrom`,
+so check that `ping` lists the feature `theme-inheritance` first ("What the server supports"):
+
+```kotlin
+val resolved = ThemesApi(restClient).getResolvedTheme("acme-corp", "~", "acme-corp", "letters", "1.4.0", "parks")
+val setBy = resolved.sources["/documentStyles/fontFamily"]?.let(resolved.chain::get)   // the theme that set the font
+```
+
 ## Ping / Health Check
 
 ```kotlin
@@ -706,6 +750,20 @@ println("Server status: ${pong.status}")  // up or degraded
 // Authenticated ping includes server details + partition assignment
 println("Server version: ${pong.details?.serverVersion}")
 println("My partitions: ${pong.details?.partitions?.mine}")
+```
+
+### What the server supports
+
+A server may ignore a request member it does not support, so check before relying on one: an
+authenticated `ping` lists what the server supports in `details.features` (contract ADR 0014). No
+list means the server does not report any, so rely on none. It says what the server supports, not
+what your tenant may use.
+
+```kotlin
+val features = systemApi.ping(PingRequest()).details?.features.orEmpty()
+if (ServerFeature.interactiveMinusGeneration in features) {
+    // offer the form
+}
 ```
 
 ## Client-Side Validation

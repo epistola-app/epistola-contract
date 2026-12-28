@@ -1,0 +1,67 @@
+# SPDX-FileCopyrightText: Epistola Nederland B.V.
+#
+# SPDX-License-Identifier: EUPL-1.2
+
+id: create-theme-inheriting
+title: Creating a theme that inherits sends its bases in order and only what differs
+why: >
+  A theme that inherits from others holds only what differs (contract ADR 0015), so a client may not fill in what
+  its caller left out: page settings sent as A4 portrait, or a spacing unit sent as its default, would
+  override the inherited one. The order of the bases decides which one wins, so it may not change. A base
+  is named by key, and by the alias the draft declares for its catalog, which stays off the wire when unset.
+
+action:
+  name: create-theme
+  config:
+    nodeId: conformance-node-1
+    tenantKey: acme-corp
+    registry: "~"
+    namespace: acme-corp
+    catalogKey: letters
+    release: h3v9p6db
+    themeKey: parks
+    name: Parks department
+    color: "#1f5130"
+    inheritsFrom:
+      - key: house-style
+        catalogKey: brand
+      - key: form-styles
+
+script:
+  - status: 201
+    contentType: application/vnd.epistola.v2+json
+    body:
+      key: parks
+      tenantKey: acme-corp
+      name: Parks department
+      documentStyles:
+        color: "#1f5130"
+      inheritsFrom:
+        - key: house-style
+          catalogKey: brand
+        - key: form-styles
+      createdAt: "2026-12-25T11:00:00Z"
+      lastModified: "2026-12-25T11:00:00Z"
+
+expect:
+  requestCount: 1
+  requests:
+    - method: POST
+      path: /api/tenants/acme-corp/catalogs/~/acme-corp/letters/releases/h3v9p6db/themes
+      headers:
+        Content-Type:
+          matches: '^application/vnd\.epistola\.v2\+json(;.*)?$'
+      body:
+        json:
+          key: parks
+          name: Parks department
+          documentStyles:
+            color: "#1f5130"
+          inheritsFrom:
+            - key: house-style
+              catalogKey: brand
+            - key: form-styles
+        jsonAbsent: [pageSettings, spacingUnit, blockStylePresets, defaultBlockStyles]
+  report:
+    key: parks
+    inheritsFrom: brand/house-style,form-styles

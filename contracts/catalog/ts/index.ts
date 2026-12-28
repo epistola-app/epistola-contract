@@ -89,11 +89,13 @@ export type {
   QualityRuleOverride,
   DataTypeResource,
   DataTypeExampleEntry,
+  ThemeBaseRef,
 } from '../generated/resource-detail.js'
 
 export * from './data-types.js'
 export * from './texts.js'
 export type { TextOffer, TextSource } from '../generated/text-offer.js'
+export * from './theme-bases.js'
 
 /** A quality rule's severities (wire v8, contract ADR 0010). */
 export const QUALITY_SEVERITIES = ['info', 'warning', 'error'] as const

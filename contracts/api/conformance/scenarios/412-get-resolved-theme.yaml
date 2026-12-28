@@ -1,0 +1,63 @@
+# SPDX-FileCopyrightText: Epistola Nederland B.V.
+#
+# SPDX-License-Identifier: EUPL-1.2
+
+id: get-resolved-theme
+title: A resolved theme carries its chain and the source of each value
+why: >
+  `getResolvedTheme` returns a theme with what it inherits, the themes it came from and, by JSON Pointer,
+  which of them set each value (contract ADR 0015). A client must keep the pointers as they are, slashes
+  and escapes included, and read a theme from a draft, whose `version` is null.
+
+action:
+  name: get-resolved-theme
+  config:
+    nodeId: conformance-node-1
+    tenantKey: acme-corp
+    registry: "~"
+    namespace: acme-corp
+    catalogKey: letters
+    release: h3v9p6db
+    themeKey: parks
+
+script:
+  - status: 200
+    contentType: application/vnd.epistola.v2+json
+    body:
+      theme:
+        key: parks
+        tenantKey: acme-corp
+        name: Parks department
+        documentStyles:
+          color: "#1f5130"
+        spacingUnit: 6
+        createdAt: "2026-12-25T11:00:00Z"
+        lastModified: "2026-12-25T11:00:00Z"
+      chain:
+        - registry: exchange.epistola.app
+          namespace: acme-corp
+          catalogKey: letters
+          version: null
+          themeKey: parks
+          name: Parks department
+        - registry: exchange.epistola.app
+          namespace: acme-corp
+          catalogKey: brand
+          version: 1.4.0
+          themeKey: house-style
+          name: House style
+      sources:
+        /documentStyles/color: 0
+        /spacingUnit: 1
+        /blockStylePresets/a~1b/styles/color: 1
+
+expect:
+  requestCount: 1
+  requests:
+    - method: GET
+      path: /api/tenants/acme-corp/catalogs/~/acme-corp/letters/releases/h3v9p6db/themes/parks/resolved
+  report:
+    key: parks
+    color: "#1f5130"
+    chain: exchange.epistola.app/acme-corp/letters@null/parks,exchange.epistola.app/acme-corp/brand@1.4.0/house-style
+    sources: /blockStylePresets/a~1b/styles/color=1,/documentStyles/color=0,/spacingUnit=1

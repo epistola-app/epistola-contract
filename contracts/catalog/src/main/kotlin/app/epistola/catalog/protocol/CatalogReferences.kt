@@ -19,6 +19,7 @@ import app.epistola.template.model.ThemeRefOverride
  * | --- | --- |
  * | a template | `themeCatalogKey` (with `themeKey`) |
  * | a template document's theme reference | `themeRef.catalogKey` (with `themeKey`) |
+ * | a theme (wire v9) | `inheritsFrom[].catalogKey` (with `key`) |
  * | a stencil node's props | `catalogKey` (with `stencilKey`) |
  * | an image node's props | `catalogKey` (with `imageKey`) |
  * | a `fontFamily` font reference in theme, preset, document or node styles | `catalogKey` (with `key`) |
@@ -89,6 +90,9 @@ internal object CatalogReferences {
                 resource.dataExamples.orEmpty().forEachIndexed { index, example -> inExample(example.data, "$path.dataExamples[$index].data", references) }
             }
             is ThemeResource -> {
+                resource.inheritsFrom.orEmpty().forEachIndexed { index, base ->
+                    base.catalogKey?.let { references += Reference("theme", base.key, it, "$path.inheritsFrom[$index].catalogKey") }
+                }
                 inStyles(resource.documentStyles, "$path.documentStyles", references)
                 resource.blockStylePresets.orEmpty().toSortedMap().forEach { (name, preset) ->
                     inStyles(preset.styles, "$path.blockStylePresets.$name.styles", references)
