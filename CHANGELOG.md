@@ -15,9 +15,14 @@ libraries.
   (`-alpha`, `-beta`, `-rc`) go to GitHub Packages, `https://maven.pkg.github.com/epistola-app/epistola-contract`,
   which is read with a GitHub token, as feature snapshots are. Maven Central limits how many releases
   an organization publishes a month, and pre-releases were most of ours. npm, NuGet and PyPI still
-  receive pre-releases as before, and releases still go to Maven Central. A new manual workflow,
-  *Publish a release to GitHub Packages*, publishes a release's Maven artifacts there too, for when
-  Maven Central refuses a release.
+  receive pre-releases as before, and releases still go to Maven Central.
+- **The Maven artifacts of every release go to GitHub Packages as well**, and a release no longer
+  depends on Maven Central: when Central refuses it, the npm catalog, the mock server, the
+  documentation and the files on the GitHub release are published all the same.
+- The release workflow can be run by hand with the tag of an existing release, to publish what is
+  still missing. It replaces the workflow *Publish a release to GitHub Packages*.
+- A release of an older line, such as 2.1.3 after 2.2.0, no longer becomes `latest` on npm, in the
+  documentation or for the mock-server image. On npm it gets the tag `release-2.1`.
 - **Snapshots of `main` are no longer published to Maven Central either.** Their Maven artifacts
   (`2.2-SNAPSHOT`) go to GitHub Packages too, unsigned, as feature snapshots do, so Maven Central
   receives releases only. A build that reads them from
@@ -35,6 +40,8 @@ libraries.
   `clearSpacingUnit` on `updateTheme`, `getResolvedTheme`, and the server feature `theme-inheritance`.
   Themes without a base are written and fingerprinted as before. The release candidates of 2.2 refuse an
   archive with such a theme. Epistola Suite may not support it yet.
+- **The mock server image is signed**, with cosign and without a key, as the images of Epistola Suite
+  are. See the README for the command that checks it. Images released before this one are not signed.
 - **`dataHandling` in a preview** (alpha, `x-experimental`, contract ADR 0013): `previewDocument`
   takes an optional `dataHandling`, saying what to do with data that is `missing`, `invalid` or
   `used`. `missing: mark` renders a preview although required data is missing, and `invalid: mark`

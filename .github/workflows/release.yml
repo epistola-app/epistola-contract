@@ -1,11 +1,30 @@
-name: Release to Maven Central
+name: Release
 
 # A release is always started by hand, by publishing a GitHub Release (`make release`); pushing to
 # main or a release branch never releases. A tag with a pre-release suffix (v2.0.0-alpha.1) is a
 # pre-release: it may also come from a feature branch, and is never published as the latest version.
+#
+# A release is complete without Maven Central: its Maven artifacts always go to GitHub Packages, and
+# nothing waits for the Maven Central job. To finish a release that stopped halfway, or that Central
+# refused, run this workflow by hand from main with the release's tag. It builds that tag again and
+# publishes only what is missing. "Re-run failed jobs" does the same for one day, as long as the
+# bundled spec is kept.
 on:
   release:
     types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag of an existing GitHub Release to finish publishing (e.g. v2.1.2)'
+        required: true
+        type: string
+
+env:
+  RELEASE_TAG: ${{ inputs.tag || github.event.release.tag_name }}
+
+concurrency:
+  group: release-${{ inputs.tag || github.event.release.tag_name }}
+  cancel-in-progress: false
 
 jobs:
   # Validate and bundle spec
@@ -16,11 +35,14 @@ jobs:
       api_version: ${{ steps.version.outputs.api_version }}
       release_version: ${{ steps.version.outputs.version }}
       prerelease: ${{ steps.version.outputs.prerelease }}
+      latest: ${{ steps.version.outputs.latest }}
       npm_tag: ${{ steps.version.outputs.npm_tag }}
+      mock_server_exists: ${{ steps.mock-server.outputs.exists }}
     steps:
       - name: Checkout
         uses: actions/checkout@v6
         with:
+          ref: refs/tags/${{ env.RELEASE_TAG }}
           fetch-depth: 0
 
       - name: Setup tools
@@ -29,8 +51,8 @@ jobs:
       - name: Validate release source and extract version
         id: version
         env:
-          TAG_NAME: ${{ github.event.release.tag_name }}
-          MARKED_PRERELEASE: ${{ github.event.release.prerelease }}
+          TAG_NAME: ${{ env.RELEASE_TAG }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           VERSION="${TAG_NAME#v}"
           if [[ ! "$TAG_NAME" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)(-[0-9A-Za-z][0-9A-Za-z.-]*)?$ ]]; then
@@ -47,6 +69,8 @@ jobs:
           # A suffix makes a pre-release, and the GitHub Release must say so too: the two decide
           # together whether registries and the docs treat this version as the latest.
           if [ -n "${BASH_REMATCH[4]}" ]; then PRERELEASE=true; else PRERELEASE=false; fi
+          MARKED_PRERELEASE=$(gh release view "$TAG_NAME" --repo "$GITHUB_REPOSITORY" \
+            --json isDraft,isPrerelease --jq 'if .isDraft then "draft" else .isPrerelease end')
           if [ "$PRERELEASE" != "$MARKED_PRERELEASE" ]; then
             echo "::error::Tag $TAG_NAME is a pre-release: $PRERELEASE, but the GitHub Release is marked pre-release: $MARKED_PRERELEASE"
             exit 1
@@ -65,7 +89,7 @@ jobs:
             PATTERNS="refs/remotes/origin/main refs/remotes/origin/release/"
             ALLOWED="main or a release/* branch"
           fi
-          RELEASE_COMMIT="${GITHUB_SHA}^{commit}"
+          RELEASE_COMMIT="refs/tags/${TAG_NAME}^{commit}"
           ALLOWED_SOURCE=false
           while IFS= read -r ref; do
             if git merge-base --is-ancestor "$RELEASE_COMMIT" "$ref"; then
@@ -79,15 +103,41 @@ jobs:
             exit 1
           fi
 
+          # Only the highest release is the latest one: a 2.1.x published after 2.2.0 is not.
+          HIGHEST=$(git tag --list 'v*' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1)
+          if [ "$TAG_NAME" = "$HIGHEST" ]; then LATEST=true; else LATEST=false; fi
+
           # npm gives every publish the `latest` tag unless told otherwise, and `npm install`
-          # installs `latest`: a pre-release goes to `next` instead.
-          if [ "$PRERELEASE" = true ]; then NPM_TAG=next; else NPM_TAG=latest; fi
+          # installs `latest`: a pre-release goes to `next`, an older line to `release-X.Y`.
+          if [ "$PRERELEASE" = true ]; then NPM_TAG=next
+          elif [ "$LATEST" = true ]; then NPM_TAG=latest
+          else NPM_TAG="release-${TAG_API_VERSION}"; fi
 
           echo "version=${VERSION}" >> $GITHUB_OUTPUT
           echo "api_version=${TAG_API_VERSION}" >> $GITHUB_OUTPUT
           echo "prerelease=${PRERELEASE}" >> $GITHUB_OUTPUT
+          echo "latest=${LATEST}" >> $GITHUB_OUTPUT
           echo "npm_tag=${NPM_TAG}" >> $GITHUB_OUTPUT
-          echo "Release version from tag: ${VERSION} (pre-release: ${PRERELEASE})"
+          echo "Release version from tag: ${VERSION} (pre-release: ${PRERELEASE}, latest: ${LATEST}, npm tag: ${NPM_TAG})"
+
+      # A published image tag never changes, so the mock server is not built again for a version that
+      # has it. Any other answer than "there" or "not there" stops the release.
+      - name: Look for the mock-server image
+        id: mock-server
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          IMAGE="${GITHUB_REPOSITORY}/mock-server"
+          TOKEN=$(curl --fail --silent --show-error --retry 3 "https://ghcr.io/token?scope=repository:${IMAGE}:pull" | jq -r .token)
+          STATUS=$(curl --silent --show-error --retry 3 --output /dev/null --write-out '%{http_code}' \
+            --header "Authorization: Bearer $TOKEN" \
+            --header 'Accept: application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json' \
+            "https://ghcr.io/v2/${IMAGE}/manifests/${VERSION}")
+          case "$STATUS" in
+            200) echo "exists=true" >> "$GITHUB_OUTPUT" ;;
+            404) echo "exists=false" >> "$GITHUB_OUTPUT" ;;
+            *) echo "::error::ghcr.io answered $STATUS for ${IMAGE}:${VERSION}"; exit 1 ;;
+          esac
 
       - name: Bundle spec
         uses: ./.github/actions/bundle-spec
@@ -119,6 +169,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v6
         with:
+          ref: refs/tags/${{ env.RELEASE_TAG }}
           fetch-depth: 0
 
       - name: Download bundled spec
@@ -189,12 +240,13 @@ jobs:
         if: matrix.module == 'contracts/catalog'
         uses: actions/upload-artifact@v7
         with:
-          name: npm-epistola-catalog-${{ needs.validate-and-bundle.outputs.release_version }}
+          name: npm-epistola-catalog
           path: contracts/catalog/release/npm/*.tgz
           if-no-files-found: error
           retention-days: 7
 
-  # Build and test the .NET client before publishing anything (parallels the gradle build job).
+  # Build, test and pack the .NET client before publishing anything (parallels the gradle build job).
+  # The package published later is exactly the one built here.
   build-dotnet:
     needs: validate-and-bundle
     runs-on: ubuntu-latest
@@ -202,6 +254,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v6
         with:
+          ref: refs/tags/${{ env.RELEASE_TAG }}
           fetch-depth: 0
 
       - name: Download bundled spec
@@ -220,7 +273,36 @@ jobs:
         working-directory: contracts/api/clients/dotnet-httpclient
         run: ./generate.sh && dotnet test Epistola.Client.sln -c Release
 
+      - name: Pack
+        working-directory: contracts/api/clients/dotnet-httpclient
+        run: dotnet pack src/Epistola.Client/Epistola.Client.csproj -c Release -p:Version=${{ needs.validate-and-bundle.outputs.release_version }} -o nupkgs
+
+      - name: Upload tested NuGet package
+        uses: actions/upload-artifact@v7
+        with:
+          name: nuget-epistola-client
+          path: contracts/api/clients/dotnet-httpclient/nupkgs/*.nupkg
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Generate SBOM (CycloneDX)
+        working-directory: contracts/api/clients/dotnet-httpclient
+        run: |
+          dotnet tool install --global CycloneDX
+          export PATH="$PATH:$HOME/.dotnet/tools"
+          # SBOM of the shipped package's runtime dependency closure (excludes test/build tooling).
+          dotnet CycloneDX src/Epistola.Client/Epistola.Client.csproj \
+            --output sbom --json --filename epistola-dotnet-client-sbom.json \
+            --set-version ${{ needs.validate-and-bundle.outputs.release_version }}
+
+      - name: Upload SBOM artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: dotnet-sbom
+          path: contracts/api/clients/dotnet-httpclient/sbom/epistola-dotnet-client-sbom.json
+
   # Build and test the Python client before publishing anything (parallels the gradle build job).
+  # The wheel and sdist published later are exactly the ones built here.
   build-python:
     needs: validate-and-bundle
     runs-on: ubuntu-latest
@@ -228,6 +310,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v6
         with:
+          ref: refs/tags/${{ env.RELEASE_TAG }}
           fetch-depth: 0
 
       - name: Download bundled spec
@@ -246,6 +329,22 @@ jobs:
         working-directory: contracts/api/clients/python-urllib3
         run: ./generate.sh && uv run --group dev pytest
 
+      - name: Build wheel + sdist
+        working-directory: contracts/api/clients/python-urllib3
+        # Version comes from the stamped spec's info.version via generate.sh -> contract_version.py
+        # (hatchling normalises a pre-release to PEP 440: 2.2.0-rc.1 becomes 2.2.0rc1).
+        run: uv build
+
+      - name: Upload tested Python packages
+        uses: actions/upload-artifact@v7
+        with:
+          name: python-epistola-client
+          path: |
+            contracts/api/clients/python-urllib3/dist/*.whl
+            contracts/api/clients/python-urllib3/dist/*.tar.gz
+          if-no-files-found: error
+          retention-days: 7
+
   # Build, test and pack the Node.js client before publishing anything (parallels the gradle build job).
   # The tarball published later is exactly the one tested here.
   build-node:
@@ -255,6 +354,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v6
         with:
+          ref: refs/tags/${{ env.RELEASE_TAG }}
           fetch-depth: 0
 
       - name: Download bundled spec
@@ -283,66 +383,156 @@ jobs:
       - name: Upload tested npm artifact
         uses: actions/upload-artifact@v7
         with:
-          name: npm-epistola-client-${{ needs.validate-and-bundle.outputs.release_version }}
+          name: npm-epistola-client
           path: contracts/api/clients/nodejs-fetch/release/npm/*.tgz
           if-no-files-found: error
           retention-days: 7
 
-  # Only publish after ALL builds succeed
+  # Publish the Maven artifacts to GitHub Packages, of a release and a pre-release alike. Like every
+  # publish job, only after ALL builds succeed.
   publish:
+    name: Publish ${{ matrix.artifact_id }} to GitHub Packages
     needs: [validate-and-bundle, build, build-dotnet, build-python, build-node]
-    if: |
-      always() &&
-      needs.build.result == 'success' &&
-      needs.build-dotnet.result == 'success' &&
-      needs.build-python.result == 'success' &&
-      needs.build-node.result == 'success'
     runs-on: ubuntu-latest
     permissions:
-      id-token: write
       contents: read
       packages: write
     strategy:
+      fail-fast: false
       matrix:
         include:
           - module: contracts/api/clients/kotlin-spring-restclient
             artifact_id: client-spring3-restclient
-            needs_spec: true
           - module: contracts/api/clients/kotlin-spring4-restclient
             artifact_id: client-spring4-restclient
-            needs_spec: true
           - module: contracts/api/clients/jakarta
             artifact_id: client-jakarta
-            needs_spec: true
           - module: contracts/api/server-stubs/kotlin-springboot4
             artifact_id: server-kotlin-springboot4
-            needs_spec: true
           - module: contracts/catalog
             artifact_id: epistola-catalog
-            needs_spec: false
+    env:
+      VERSION: ${{ needs.validate-and-bundle.outputs.release_version }}
+      ARTIFACT: ${{ matrix.artifact_id }}
     steps:
+      # GitHub Packages refuses a file it already has.
+      - name: Look for this version
+        id: published
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          BASE="https://maven.pkg.github.com/$GITHUB_REPOSITORY/app/epistola/contract/$ARTIFACT/$VERSION/$ARTIFACT-$VERSION"
+          PRESENT=0
+          for file in .pom .module .jar -sources.jar -javadoc.jar; do
+            STATUS=$(curl --silent --show-error --location --retry 3 --output /dev/null --write-out '%{http_code}' \
+              --user "x:$GITHUB_TOKEN" "$BASE$file")
+            case "$STATUS" in
+              200) PRESENT=$((PRESENT + 1)) ;;
+              404) ;;
+              *) echo "::error::Got $STATUS for $BASE$file"; exit 1 ;;
+            esac
+          done
+          case "$PRESENT" in
+            5) echo "$ARTIFACT $VERSION is already published"; echo "complete=true" >> "$GITHUB_OUTPUT" ;;
+            0) echo "complete=false" >> "$GITHUB_OUTPUT" ;;
+            *) echo "::error::$ARTIFACT $VERSION is only partly published; delete that version from GitHub Packages and run this again"; exit 1 ;;
+          esac
+
       - name: Checkout
+        if: steps.published.outputs.complete != 'true'
         uses: actions/checkout@v6
         with:
-          fetch-depth: 0
-          token: ${{ secrets.GITHUB_TOKEN }}
+          ref: refs/tags/${{ env.RELEASE_TAG }}
 
       - name: Download bundled spec
-        if: matrix.needs_spec
+        if: steps.published.outputs.complete != 'true'
         uses: actions/download-artifact@v7
         with:
           name: openapi-spec
           path: contracts/api/build
 
       - name: Setup tools
+        if: steps.published.outputs.complete != 'true'
         uses: ./.github/actions/setup-build-tools
 
-      # Maven Central counts every release against the organization's monthly publishing limit, and
-      # refuses releases once it has been over that limit for a month. Pre-releases are for trying a
-      # version out, so their Maven artifacts go to GitHub Packages, as feature snapshots do, and only
-      # releases use the limit.
+      - name: Publish to GitHub Packages
+        if: steps.published.outputs.complete != 'true'
+        working-directory: ${{ matrix.module }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.GPG_PRIVATE_KEY }}
+          ORG_GRADLE_PROJECT_signingInMemoryKeyId: ${{ secrets.GPG_KEY_ID }}
+          ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.GPG_PASSPHRASE }}
+        run: ./gradlew publishAllPublicationsToGitHubPackagesRepository -Pversion="$VERSION"
+
+  # Publish a release to Maven Central. Nothing waits for this job: Central counts every release
+  # against the organization's monthly publishing limit and refuses the ones over it, and the rest of
+  # the release must not depend on that. Pre-releases do not go there at all, to save that limit. A
+  # refusal still fails the run, so that it is noticed.
+  publish-central:
+    name: Publish ${{ matrix.artifact_id }} to Maven Central
+    needs: [validate-and-bundle, build, build-dotnet, build-python, build-node]
+    if: needs.validate-and-bundle.outputs.prerelease != 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - module: contracts/api/clients/kotlin-spring-restclient
+            artifact_id: client-spring3-restclient
+          - module: contracts/api/clients/kotlin-spring4-restclient
+            artifact_id: client-spring4-restclient
+          - module: contracts/api/clients/jakarta
+            artifact_id: client-jakarta
+          - module: contracts/api/server-stubs/kotlin-springboot4
+            artifact_id: server-kotlin-springboot4
+          - module: contracts/catalog
+            artifact_id: epistola-catalog
+    env:
+      VERSION: ${{ needs.validate-and-bundle.outputs.release_version }}
+      ARTIFACT: ${{ matrix.artifact_id }}
+    steps:
+      # Central publishes a version as a whole, or not at all.
+      - name: Look for this version
+        id: published
+        run: |
+          BASE="https://repo1.maven.org/maven2/app/epistola/contract/$ARTIFACT/$VERSION/$ARTIFACT-$VERSION"
+          PRESENT=0
+          for file in .pom .module .jar -sources.jar -javadoc.jar; do
+            STATUS=$(curl --silent --show-error --location --retry 3 --output /dev/null --write-out '%{http_code}' \
+              "$BASE$file")
+            case "$STATUS" in
+              200) PRESENT=$((PRESENT + 1)) ;;
+              404) ;;
+              *) echo "::error::Got $STATUS for $BASE$file"; exit 1 ;;
+            esac
+          done
+          if [ "$PRESENT" -eq 5 ]; then
+            echo "$ARTIFACT $VERSION is already published"
+            echo "complete=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout
+        if: steps.published.outputs.complete != 'true'
+        uses: actions/checkout@v6
+        with:
+          ref: refs/tags/${{ env.RELEASE_TAG }}
+
+      - name: Download bundled spec
+        if: steps.published.outputs.complete != 'true'
+        uses: actions/download-artifact@v7
+        with:
+          name: openapi-spec
+          path: contracts/api/build
+
+      - name: Setup tools
+        if: steps.published.outputs.complete != 'true'
+        uses: ./.github/actions/setup-build-tools
+
       - name: Publish to Maven Central
-        if: needs.validate-and-bundle.outputs.prerelease != 'true'
+        if: steps.published.outputs.complete != 'true'
         working-directory: ${{ matrix.module }}
         env:
           ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.OSSRH_USERNAME }}
@@ -350,45 +540,11 @@ jobs:
           ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.GPG_PRIVATE_KEY }}
           ORG_GRADLE_PROJECT_signingInMemoryKeyId: ${{ secrets.GPG_KEY_ID }}
           ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.GPG_PASSPHRASE }}
-        run: ./gradlew publishToMavenCentral -Pversion=${{ needs.validate-and-bundle.outputs.release_version }}
-
-      - name: Publish a pre-release to GitHub Packages
-        if: needs.validate-and-bundle.outputs.prerelease == 'true'
-        working-directory: ${{ matrix.module }}
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.GPG_PRIVATE_KEY }}
-          ORG_GRADLE_PROJECT_signingInMemoryKeyId: ${{ secrets.GPG_KEY_ID }}
-          ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.GPG_PASSPHRASE }}
-        run: ./gradlew publishAllPublicationsToGitHubPackagesRepository -Pversion=${{ needs.validate-and-bundle.outputs.release_version }}
-
-      - name: Download tested catalog npm artifact
-        if: matrix.module == 'contracts/catalog'
-        uses: actions/download-artifact@v7
-        with:
-          name: npm-epistola-catalog-${{ needs.validate-and-bundle.outputs.release_version }}
-          path: contracts/catalog/release/npm
-
-      - name: Setup npm registry
-        if: matrix.module == 'contracts/catalog'
-        uses: actions/setup-node@v6
-        with:
-          registry-url: https://registry.npmjs.org
-
-      - name: Publish to npm
-        if: matrix.module == 'contracts/catalog'
-        working-directory: contracts/catalog
-        run: npm publish release/npm/*.tgz --provenance --access public --tag ${{ needs.validate-and-bundle.outputs.npm_tag }}
+        run: ./gradlew publishToMavenCentral -Pversion="$VERSION"
 
   # Publish the .NET client release to NuGet.org (parallels the gradle publish job)
   publish-dotnet:
     needs: [validate-and-bundle, build, build-dotnet, build-python, build-node]
-    if: |
-      always() &&
-      needs.build.result == 'success' &&
-      needs.build-dotnet.result == 'success' &&
-      needs.build-python.result == 'success' &&
-      needs.build-node.result == 'success'
     runs-on: ubuntu-latest
     # OIDC trusted publishing to NuGet.org — no stored API key (mirrors the npm OIDC publish).
     permissions:
@@ -398,19 +554,16 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v6
         with:
-          fetch-depth: 0
-
-      - name: Download bundled spec
-        uses: actions/download-artifact@v7
-        with:
-          name: openapi-spec
-          path: contracts/api/build
+          ref: refs/tags/${{ env.RELEASE_TAG }}
 
       - name: Setup tools
         uses: ./.github/actions/setup-build-tools
+
+      - name: Download tested NuGet package
+        uses: actions/download-artifact@v7
         with:
-          install-npm-deps: 'true'
-          npm-working-directory: contracts/api/tools
+          name: nuget-epistola-client
+          path: nupkgs
 
       - name: NuGet trusted-publishing login (OIDC)
         id: nuget-login
@@ -420,92 +573,51 @@ jobs:
           # owner — the trusted-publisher policy selects Epistola as the owner separately.
           user: sdegroot
 
-      - name: Pack and publish to NuGet.org
-        working-directory: contracts/api/clients/dotnet-httpclient
-        run: |
-          ./generate.sh
-          dotnet pack src/Epistola.Client/Epistola.Client.csproj -c Release -p:Version=${{ needs.validate-and-bundle.outputs.release_version }} -o nupkgs
-          dotnet nuget push "nupkgs/*.nupkg" --api-key "${{ steps.nuget-login.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json --skip-duplicate
-
-      - name: Generate SBOM (CycloneDX)
-        working-directory: contracts/api/clients/dotnet-httpclient
-        run: |
-          dotnet tool install --global CycloneDX
-          export PATH="$PATH:$HOME/.dotnet/tools"
-          # SBOM of the shipped package's runtime dependency closure (excludes test/build tooling).
-          dotnet CycloneDX src/Epistola.Client/Epistola.Client.csproj \
-            --output sbom --json --filename epistola-dotnet-client-sbom.json \
-            --set-version ${{ needs.validate-and-bundle.outputs.release_version }}
-
-      - name: Upload SBOM artifact
-        uses: actions/upload-artifact@v7
-        with:
-          name: dotnet-sbom
-          path: contracts/api/clients/dotnet-httpclient/sbom/epistola-dotnet-client-sbom.json
+      - name: Publish to NuGet.org
+        env:
+          NUGET_API_KEY: ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
+        run: dotnet nuget push "nupkgs/*.nupkg" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate
 
   # Publish the Python client release to PyPI (parallels the gradle/nuget publish jobs)
   publish-python:
     needs: [validate-and-bundle, build, build-dotnet, build-python, build-node]
-    if: |
-      always() &&
-      needs.build.result == 'success' &&
-      needs.build-dotnet.result == 'success' &&
-      needs.build-python.result == 'success' &&
-      needs.build-node.result == 'success'
     runs-on: ubuntu-latest
     # OIDC trusted publishing to PyPI — no stored token (mirrors the npm/NuGet OIDC publishes).
     permissions:
       id-token: write
       contents: read
     steps:
-      - name: Checkout
-        uses: actions/checkout@v6
-        with:
-          fetch-depth: 0
-
-      - name: Download bundled spec
+      - name: Download tested Python packages
         uses: actions/download-artifact@v7
         with:
-          name: openapi-spec
-          path: contracts/api/build
-
-      - name: Setup tools
-        uses: ./.github/actions/setup-build-tools
-        with:
-          install-npm-deps: 'true'
-          npm-working-directory: contracts/api/tools
-
-      - name: Build wheel + sdist
-        working-directory: contracts/api/clients/python-urllib3
-        # Version comes from the stamped spec's info.version via generate.sh -> contract_version.py
-        # (release version is already valid PEP 440; no normalisation needed).
-        run: |
-          ./generate.sh
-          uv build
+          name: python-epistola-client
+          path: dist
 
       - name: Publish to PyPI (OIDC trusted publishing)
         uses: pypa/gh-action-pypi-publish@release/v1
         with:
-          packages-dir: contracts/api/clients/python-urllib3/dist
+          packages-dir: dist
           skip-existing: true
 
-  # Publish the Node.js client release to npm (parallels the catalog's npm publish: the tarball
-  # tested in build-node, through npm trusted publishing — no stored token).
-  publish-node:
+  # Publish the npm packages: the tarballs tested in the build jobs, through npm trusted publishing (no
+  # stored token). Apart from the Maven job, so that Maven Central refusing a release does not keep the
+  # catalog off npm.
+  publish-npm:
+    name: Publish ${{ matrix.package }} to npm
     needs: [validate-and-bundle, build, build-dotnet, build-python, build-node]
-    if: |
-      always() &&
-      needs.build.result == 'success' &&
-      needs.build-dotnet.result == 'success' &&
-      needs.build-python.result == 'success' &&
-      needs.build-node.result == 'success'
     runs-on: ubuntu-latest
     permissions:
       id-token: write
       contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [epistola-client, epistola-catalog]
     steps:
       - name: Checkout
         uses: actions/checkout@v6
+        with:
+          ref: refs/tags/${{ env.RELEASE_TAG }}
 
       - name: Setup tools
         uses: ./.github/actions/setup-build-tools
@@ -513,8 +625,8 @@ jobs:
       - name: Download tested npm artifact
         uses: actions/download-artifact@v7
         with:
-          name: npm-epistola-client-${{ needs.validate-and-bundle.outputs.release_version }}
-          path: contracts/api/clients/nodejs-fetch/release/npm
+          name: npm-${{ matrix.package }}
+          path: release/npm
 
       - name: Setup npm registry
         uses: actions/setup-node@v6
@@ -522,20 +634,25 @@ jobs:
           registry-url: https://registry.npmjs.org
 
       - name: Publish to npm
-        working-directory: contracts/api/clients/nodejs-fetch
-        run: npm publish release/npm/*.tgz --provenance --access public --tag ${{ needs.validate-and-bundle.outputs.npm_tag }}
+        env:
+          PACKAGE: "@epistola.app/${{ matrix.package }}"
+          VERSION: ${{ needs.validate-and-bundle.outputs.release_version }}
+          NPM_TAG: ${{ needs.validate-and-bundle.outputs.npm_tag }}
+        run: |
+          # npm refuses a version it already has.
+          STATUS=$(curl --silent --show-error --retry 3 --output /dev/null --write-out '%{http_code}' \
+            "https://registry.npmjs.org/${PACKAGE/\//%2f}/$VERSION")
+          case "$STATUS" in
+            200) echo "$PACKAGE $VERSION is already published" ;;
+            404) npm publish ./release/npm/*.tgz --provenance --access public --tag "$NPM_TAG" ;;
+            *) echo "::error::npm answered $STATUS for $PACKAGE $VERSION"; exit 1 ;;
+          esac
 
-  # Upload release assets and create GitHub release for release branch pushes
+  # Attach the bundled spec and the .NET SBOM to the GitHub Release.
   finalize-release:
-    # It does not wait for the artifacts to appear on Maven Central, which can take hours; the
-    # verify-published-release workflow checks that separately.
-    needs: [validate-and-bundle, publish, publish-dotnet, publish-python, publish-node]
-    if: |
-      always() &&
-      needs.publish.result == 'success' &&
-      needs.publish-dotnet.result == 'success' &&
-      needs.publish-python.result == 'success' &&
-      needs.publish-node.result == 'success'
+    # It does not wait for Maven Central (publish-central); the verify-published-release workflow
+    # checks separately that the artifacts appear there.
+    needs: [validate-and-bundle, publish, publish-dotnet, publish-python, publish-npm]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -544,30 +661,42 @@ jobs:
         uses: actions/download-artifact@v7
         with:
           name: openapi-spec
-          path: contracts/api/build
+          path: assets
 
       - name: Download .NET SBOM
         uses: actions/download-artifact@v7
         with:
           name: dotnet-sbom
+          path: assets
 
       - name: Upload assets to the GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release upload "${{ github.event.release.tag_name }}" contracts/api/build/openapi.yaml epistola-dotnet-client-sbom.json --clobber --repo "${{ github.repository }}"
+        run: gh release upload "$RELEASE_TAG" assets/* --clobber --repo "${{ github.repository }}"
+
+  # Deploy the API documentation of this version.
+  docs:
+    name: Deploy API documentation
+    needs: [validate-and-bundle, publish]
+    uses: ./.github/workflows/docs.yml
+    with:
+      version: ${{ needs.validate-and-bundle.outputs.release_version }}
+      ref: refs/tags/${{ inputs.tag || github.event.release.tag_name }}
+      latest: ${{ needs.validate-and-bundle.outputs.latest == 'true' }}
+    permissions:
+      contents: write
 
   # Publish mock server after successful release
   mock-server:
     name: Publish Mock Server
     needs: [validate-and-bundle, publish]
-    if: |
-      always() &&
-      needs.publish.result == 'success'
+    if: needs.validate-and-bundle.outputs.mock_server_exists != 'true'
     uses: ./.github/workflows/mock-server.yml
     with:
       version: ${{ needs.validate-and-bundle.outputs.release_version }}
-      tag-latest: ${{ needs.validate-and-bundle.outputs.prerelease != 'true' }}
+      ref: refs/tags/${{ inputs.tag || github.event.release.tag_name }}
+      tag-latest: ${{ needs.validate-and-bundle.outputs.latest == 'true' }}
     permissions:
       contents: read
       packages: write
+      id-token: write # keyless signing
