@@ -364,14 +364,16 @@ branch. A push never releases anything.
 **Pre-releases:** `make release PRERELEASE=alpha.1` publishes `v<info.version>-alpha.1` (for example
 `v2.0.0-alpha.1`) for the current commit, marked as a pre-release, without changing the spec. It
 works from `main`, `release/*` and `feature/*`, and is refused once `v<info.version>` itself is
-released. A pre-release is published where a release is, apart from Maven Central (below), but
-never as the latest version: npm publishes it under the `next` dist-tag instead of `latest`, the
-mock-server image gets no `latest` tag, and the docs do not move `latest/`. NuGet and PyPI
-(`2.0.0a1`) treat it as a pre-release by its version. Its Maven artifacts go to GitHub Packages
-(`https://maven.pkg.github.com/epistola-app/epistola-contract`, read with a GitHub token, as for
-the snapshots of `main` and `feature/*`), because Maven Central limits how many releases an organization publishes a
-month and refuses releases once that limit has been exceeded for a month. Versions published to
-Maven Central, NuGet and PyPI cannot be withdrawn.
+released. A pre-release stays on GitHub, and is never the latest version: its Maven artifacts go to
+GitHub Packages (`https://maven.pkg.github.com/epistola-app/epistola-contract`, read with a GitHub
+token, as for the snapshots of `main` and `feature/*`), the mock-server image gets no `latest` tag,
+and the docs do not move `latest/`. Its npm, NuGet and Python packages are files on the GitHub
+release. Versions published to Maven Central, npm, NuGet and PyPI cannot be withdrawn, and Maven
+Central limits how many releases an organization publishes a month, so those are for releases only.
+
+**Signed packages:** every package of a release and a pre-release is attached to the GitHub release,
+with its signature (`<file>.asc`, by the key that signs the Maven artifacts) next to it. Our own
+registry, `packages.epistola.app`, takes them from there.
 
 The workflow will:
 1. **Validate** - The tag's `major.minor` matches the spec, the commit is on an allowed branch, and
@@ -380,11 +382,11 @@ The workflow will:
 3. **Build and test** - Run the full build with that version
 4. **Preflight artifacts** - Generate Kotlin API documentation and build, pack,
    and inspect the exact npm tarball before publishing anything
-5. **Publish** - Sign and publish the Maven artifacts to GitHub Packages, and the other packages
-   to npm, NuGet, and PyPI; publication errors fail the workflow. A release also goes to Maven
-   Central, in a job nothing else waits for
-6. **Verify** - Resolve the catalog from Maven Central and npm using clean
-   consumers and inspect the published registries and API documentation
+5. **Publish** - Sign and publish the Maven artifacts to GitHub Packages, and attach every package,
+   signed, to the GitHub release. A release (not a pre-release) also goes to npm, NuGet, and PyPI,
+   and to Maven Central in a job nothing else waits for. Publication errors fail the workflow
+6. **Verify** - Resolve the catalog from Maven Central and npm (of a pre-release: from the GitHub
+   release) using clean consumers and inspect the published registries and API documentation
 7. **Finalize** - Attach the bundled `openapi.yaml` (single-file spec with all refs resolved) and
    the .NET SBOM to the GitHub release
 
