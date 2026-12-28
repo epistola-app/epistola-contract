@@ -55,6 +55,7 @@ SKIP_FILES = {
     ".gitignore",
     "LICENSE",
     "Makefile",
+    "signing-key.asc",
 }
 
 SKIP_NAMES = {
