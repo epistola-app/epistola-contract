@@ -35,6 +35,7 @@ libraries.
 
 ### Added
 
+- The README says how to check that a package comes from us, with the fingerprint of our signing key.
 - **A theme can inherit from other themes** (contract ADR 0015, epistola-suite#1550). `inheritsFrom` lists
   themes of the same catalog, or of a declared dependency by its alias; the theme then holds only what
   differs. A later theme in the list wins over an earlier one, and the theme over all of them, with at

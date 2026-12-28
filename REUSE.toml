@@ -27,6 +27,7 @@ path = [
   ".husky/commitlint.config.js",
   "LICENSE",
   "Makefile",
+  "signing-key.asc",
   "**/.openapi-generator-ignore",
   "**/openapi-generator-ignore",
 ]
