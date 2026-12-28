@@ -4,9 +4,6 @@ name: Release
 # main or a release branch never releases. A tag with a pre-release suffix (v2.0.0-alpha.1) is a
 # pre-release: it may also come from a feature branch, and is never published as the latest version.
 #
-# Every release and pre-release also goes to a Forgejo package registry once the repository variable
-# FORGEJO_URL is set (publish-forgejo; README, "Publishing to Forgejo").
-#
 # A release is complete without Maven Central: its Maven artifacts always go to GitHub Packages, and
 # nothing waits for the Maven Central job. To finish a release that stopped halfway, or that Central
 # refused, run this workflow by hand from main with the release's tag. It builds that tag again and
@@ -651,77 +648,6 @@ jobs:
             *) echo "::error::npm answered $STATUS for $PACKAGE $VERSION"; exit 1 ;;
           esac
 
-  # Publish every package, of a release or a pre-release, to the Forgejo registry that the repository
-  # variables FORGEJO_URL and FORGEJO_OWNER name; skipped while FORGEJO_URL is not set. Nothing waits
-  # for it and it waits for no other registry, so neither can hold the other up.
-  publish-forgejo:
-    name: Publish ${{ matrix.name }} to Forgejo
-    needs: [validate-and-bundle, build, build-dotnet, build-python, build-node]
-    if: vars.FORGEJO_URL != ''
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: client-spring3-restclient
-            module: contracts/api/clients/kotlin-spring-restclient
-          - name: client-spring4-restclient
-            module: contracts/api/clients/kotlin-spring4-restclient
-          - name: client-jakarta
-            module: contracts/api/clients/jakarta
-          - name: server-kotlin-springboot4
-            module: contracts/api/server-stubs/kotlin-springboot4
-          - name: epistola-catalog
-            module: contracts/catalog
-          - name: npm, NuGet and Python packages
-    env:
-      VERSION: ${{ needs.validate-and-bundle.outputs.release_version }}
-      FORGEJO_URL: ${{ vars.FORGEJO_URL }}
-      FORGEJO_OWNER: ${{ vars.FORGEJO_OWNER }}
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v6
-        with:
-          ref: refs/tags/${{ env.RELEASE_TAG }}
-
-      - name: Setup tools
-        uses: ./.github/actions/setup-build-tools
-
-      - name: Download bundled spec
-        if: matrix.module
-        uses: actions/download-artifact@v7
-        with:
-          name: openapi-spec
-          path: contracts/api/build
-
-      - name: Publish the Maven module
-        if: matrix.module
-        env:
-          FORGEJO_TOKEN: ${{ secrets.FORGEJO_TOKEN }}
-          ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.GPG_PRIVATE_KEY }}
-          ORG_GRADLE_PROJECT_signingInMemoryKeyId: ${{ secrets.GPG_KEY_ID }}
-          ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.GPG_PASSPHRASE }}
-        run: scripts/publish-forgejo.sh maven "$VERSION" "${{ matrix.module }}" "${{ matrix.name }}"
-
-      - name: Download the tested npm, NuGet and Python packages
-        if: ${{ !matrix.module }}
-        uses: actions/download-artifact@v7
-        with:
-          pattern: '{npm,nuget,python}-epistola-*'
-          path: packages
-          merge-multiple: true
-
-      - name: Publish the npm, NuGet and Python packages
-        if: ${{ !matrix.module }}
-        env:
-          FORGEJO_TOKEN: ${{ secrets.FORGEJO_TOKEN }}
-        run: |
-          scripts/publish-forgejo.sh npm "$VERSION" packages/*.tgz
-          scripts/publish-forgejo.sh nuget packages/*.nupkg
-          scripts/publish-forgejo.sh python packages/*.whl packages/*.tar.gz
-
   # Attach the bundled spec and the .NET SBOM to the GitHub Release.
   finalize-release:
     # It does not wait for Maven Central (publish-central); the verify-published-release workflow
@@ -773,25 +699,3 @@ jobs:
     permissions:
       contents: read
       packages: write
-
-  # Copy the mock server image to Forgejo as well (see publish-forgejo).
-  mock-server-forgejo:
-    name: Copy the mock server to Forgejo
-    needs: [validate-and-bundle, mock-server]
-    if: ${{ !cancelled() && needs.mock-server.result == 'success' && vars.FORGEJO_URL != '' }}
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v6
-        with:
-          ref: refs/tags/${{ env.RELEASE_TAG }}
-
-      - name: Copy the image
-        env:
-          VERSION: ${{ needs.validate-and-bundle.outputs.release_version }}
-          FORGEJO_URL: ${{ vars.FORGEJO_URL }}
-          FORGEJO_OWNER: ${{ vars.FORGEJO_OWNER }}
-          FORGEJO_TOKEN: ${{ secrets.FORGEJO_TOKEN }}
-        run: scripts/publish-forgejo.sh image "$VERSION" epistola-contract-mock-server "ghcr.io/${{ github.repository }}/mock-server:$VERSION"

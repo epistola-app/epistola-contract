@@ -467,9 +467,6 @@ This project uses a **trunk-based** development model with releases from `main`:
   Packages, and no job waits for `publish-central`. To finish a release that stopped halfway, or that
   Central refused, run `release.yml` by hand from `main` with its `tag`: it publishes only what is
   missing. Keep every publish step safe to repeat.
-- **Forgejo**: with the repository variable `FORGEJO_URL` set, `release.yml` also publishes every
-  release and pre-release to that Forgejo's package registry (`scripts/publish-forgejo.sh`; README,
-  "Publishing to Forgejo"). A new published module needs an entry in the `publish-forgejo` matrix too.
 
 ### Creating a Release
 
