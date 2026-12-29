@@ -23,6 +23,21 @@ libraries.
   application takes its Spring version from Boot. The client is deprecated for this reason among
   others: `client-spring4-restclient` (Spring Framework 7.0.11) is not affected.
 
+### Changed
+
+- **2.1 releases are also on `packages.epistola.app`, which needs no token.** Every package of the
+  release is attached to its GitHub release, signed (`<file>.asc`) with the key that signs the Maven
+  artifacts, and our registry publishes what is signed:
+  `https://packages.epistola.app/maven` for `app.epistola.contract`, and
+  `@epistola.app:registry=https://packages.epistola.app/npm/` for npm. 2.1.3 is the first 2.1
+  release there.
+- **A 2.1 release no longer depends on Maven Central.** Its Maven artifacts also go to GitHub
+  Packages, and when Central refuses it (it limits how many releases an organization publishes a
+  month), the other registries, the mock server, the documentation and the files on the GitHub
+  release are published all the same. The mock-server image is signed with cosign.
+- The release workflow, `release.yml`, is the one of `main`, so a 2.1 release is built, checked and
+  published as a 2.2 one is. Pre-releases from `release/2.1` stay on GitHub, as they do from `main`.
+
 ## [2.1.2] - 2026-12-18
 
 ### Added
