@@ -9,6 +9,13 @@ records contract changes; this file records changes to the hand-written library 
 
 ## [Unreleased]
 
+### Security
+
+- The client no longer brings in a `Microsoft.Bcl.Cryptography` with a known denial-of-service
+  vulnerability (CVE-2026-128145, GHSA-jhxf-6qff-p2jg): System.IdentityModel.Tokens.Jwt 8.26.0 needs
+  10.0.16, where 8.25.0 accepted 10.0.2. NuGet's audit reported it (NU1903) in projects that
+  use the client.
+
 ## [2.1.2] - 2026-12-18
 
 ### Changed

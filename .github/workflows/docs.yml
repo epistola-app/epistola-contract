@@ -1,27 +1,43 @@
 name: Deploy API Documentation
 
 on:
-  workflow_run:
-    workflows: ["Release to Maven Central"]
-    types: [completed]
+  # Called by the release workflow for every release and pre-release.
+  workflow_call:
+    inputs:
+      version:
+        description: 'Version to deploy (e.g., 1.0.0)'
+        required: true
+        type: string
+      ref:
+        description: 'What to take the spec from'
+        required: true
+        type: string
+      latest:
+        description: 'Also deploy it as `latest`; never done for a pre-release'
+        required: true
+        type: boolean
   workflow_dispatch:
     inputs:
       version:
         description: 'API version to deploy (e.g., 1.0)'
         required: true
         type: string
+      latest:
+        description: 'Also deploy it as `latest`; never done for a pre-release'
+        required: false
+        default: true
+        type: boolean
 
 jobs:
   deploy-docs:
     runs-on: ubuntu-latest
-    if: ${{ github.event.workflow_run.conclusion == 'success' || github.event_name == 'workflow_dispatch' }}
     permissions:
       contents: write
     steps:
       - name: Checkout source branch
         uses: actions/checkout@v6
         with:
-          ref: ${{ github.event.workflow_run.head_branch || github.ref }}
+          ref: ${{ inputs.ref || github.ref }}
 
       - name: Setup tools
         uses: ./.github/actions/setup-build-tools
@@ -31,22 +47,18 @@ jobs:
 
       - name: Extract API version
         id: version
+        env:
+          API_VERSION: ${{ inputs.version }}
+          LATEST: ${{ inputs.latest }}
         run: |
-          if [ -n "${{ inputs.version }}" ]; then
-            API_VERSION="${{ inputs.version }}"
-          elif [ -n "${{ github.event.workflow_run.head_branch }}" ]; then
-            # Extract version from release tag (e.g., v0.2.5 -> 0.2.5)
-            API_VERSION=$(echo "${{ github.event.workflow_run.head_branch }}" | sed 's/^v//')
-          else
-            API_VERSION=$(contracts/api/scripts/spec-version.sh --full)
-          fi
           echo "api_version=${API_VERSION}" >> $GITHUB_OUTPUT
           echo "version_dir=v${API_VERSION}" >> $GITHUB_OUTPUT
           # A pre-release (2.0.0-alpha.1) gets its own page but never becomes `latest`.
           case "$API_VERSION" in
-            *-*) echo "prerelease=true" >> $GITHUB_OUTPUT ;;
+            *-*) echo "prerelease=true" >> $GITHUB_OUTPUT; LATEST=false ;;
             *)   echo "prerelease=false" >> $GITHUB_OUTPUT ;;
           esac
+          echo "latest=${LATEST}" >> $GITHUB_OUTPUT
 
       - name: Bundle OpenAPI spec
         run: |
@@ -120,6 +132,7 @@ jobs:
           API_VERSION: ${{ steps.version.outputs.api_version }}
           VERSION_DIR: ${{ steps.version.outputs.version_dir }}
           PRERELEASE: ${{ steps.version.outputs.prerelease }}
+          LATEST: ${{ steps.version.outputs.latest }}
         run: |
           cd gh-pages
           DATE=$(date +%Y-%m-%d)
@@ -130,13 +143,13 @@ jobs:
 
           # Add or update version entry
           if [ "$PRERELEASE" = true ]; then STATUS=prerelease; else STATUS=current; fi
-          jq --arg v "$VERSION_DIR" --arg label "$API_VERSION" --arg date "$DATE" --arg status "$STATUS" \
+          jq --arg v "$VERSION_DIR" --arg label "$API_VERSION" --arg date "$DATE" --arg status "$STATUS" --argjson latest "$LATEST" \
             '.versions = ([{"version": $v, "path": "/\($v)/", "label": $label, "releaseDate": $date, "status": $status}] + [.versions[] | select(.version != $v)])
-             | if $status == "current" then .latest = $v else . end' \
+             | if $latest then .latest = $v else . end' \
             versions.json > versions.tmp && mv versions.tmp versions.json
 
       - name: Update latest
-        if: steps.version.outputs.prerelease != 'true'
+        if: steps.version.outputs.latest == 'true'
         env:
           VERSION_DIR: ${{ steps.version.outputs.version_dir }}
         run: |
