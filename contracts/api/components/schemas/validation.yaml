@@ -78,12 +78,15 @@ TemplateDataValidationResult:
         Absent fields, in schema declaration order. Each entry is the outermost absent node, so a
         missing object is one entry, not one per leaf. Required fields are always listed; optional
         fields only when the resolved release's template reads them. Absent optional fields do not
-        make the data invalid.
+        make the data invalid. An empty value the contract refuses is not absent: it is in
+        `invalidFields`, although a preview's `dataHandling` counts it as missing.
       items:
         $ref: '#/MissingDataField'
     invalidFields:
       type: array
-      description: Supplied values that break the contract.
+      description: |
+        Supplied values that break the contract, empty ones included: a null, an empty text, or a list
+        or object with too few entries. A preview's `dataHandling` counts those empty ones as missing.
       items:
         $ref: '#/InvalidDataField'
   example:

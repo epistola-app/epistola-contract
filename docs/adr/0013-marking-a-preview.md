@@ -56,7 +56,8 @@ data wants neither to stop them. With both at `mark`, no data is refused for bre
 
 The response stays a PDF. Returning JSON with the PDF and a list of places was considered, but it
 changes the response type of an operation every client has, and the point is what a person sees on
-the page. A caller that wants the missing fields as data has them from `validateTemplateData`.
+the page. A caller that wants the missing fields as data has them from `validateTemplateData`, except for a
+draft it can only name by `releaseId`: that operation takes none.
 
 ### Knowing whether the server supports it
 
@@ -88,6 +89,12 @@ violation of the data contract is one or the other, so that each has exactly one
 | more items than `maxItems`                                       | invalid                                |
 | a member the contract does not allow                             | invalid, and used nowhere              |
 
+This is not how `validateTemplateData` and `template-data-invalid` sort the same faults: their
+`missingFields` are absent fields only, and an empty value the contract refuses is in `invalidFields`.
+Those lists say what to ask for and what to correct, and existing callers rely on them; here the
+question is whether the document is unfinished or wrong. A caller that wants a PDF whatever the data
+sets both to `mark`.
+
 An empty text counts because it is what a form sends for a field nobody filled in. A rule that
 applies only in some cases (`if`/`then`, `oneOf`, `dependentRequired`) follows the same test: what
 supplying more data would solve is missing, the rest is invalid.
@@ -115,7 +122,7 @@ would be:
   content for both outcomes shows both, each marked.
 - **An image or a barcode** is a marked box, at the size the template gives it.
 - **A value used nowhere.** No spot, no marking. Listing it on an extra page was considered: the
-  caller already gets it from `validateTemplateData`, and an extra page is not in the document.
+  caller can get it from `validateTemplateData`, and an extra page is not in the document.
 
 ### Where invalid data shows
 
@@ -172,7 +179,8 @@ reader. Markings may move lines and pages.
 ## Consequences
 
 - Nothing changes for a request without `dataHandling`, or for generation: documents that count are
-  never rendered with data missing or invalid.
+  never rendered with data missing or invalid. `generateDocument` still accepts such a request, and the
+  item fails when it renders.
 - A marked preview names fields of the data contract to a caller with only `DOCUMENT_GENERATE`. The
   refusal it replaces already did.
 - Every client sends it as given, held by two conformance scenarios: one with every marking, one that

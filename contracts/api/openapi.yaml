@@ -249,7 +249,9 @@ info:
     ignore it; one that does lists `preview-data-handling` in the `features` of an authenticated `ping`.
     `missing` and `invalid` are separate: the fault left at `refuse` is still refused with 400
     `template-data-invalid`. With both at `mark`, no data is refused for breaking the data contract.
-    Generation has no such setting and always refuses.
+    Generation has no such setting and never renders such data. `generateDocument` does not refuse the
+    request for it: the item fails when it renders (`failed`, with its `errorMessage`), or, with
+    `interactive`, a person is asked to complete the data first.
 
     **`missing: mark`** renders a document although required data is missing, and marks each place
     that needs it. A marking names what is missing, as a JSON Pointer or a readable form of it.
@@ -258,6 +260,11 @@ info:
       and the data leaves out; and an empty value the contract refuses, which is a null, an empty
       text, or a list or object with fewer entries than `minItems` or `minProperties` asks for.
       Absent optional data is not missing: the document renders without it, as it would for real.
+    - **Not the same as `missingFields`.** `validateTemplateData` and `template-data-invalid` list only
+      absent fields there, optional ones the template reads among them, and list an empty value the
+      contract refuses under `invalidFields`. So `lineItems: []` under `minItems: 1` is in
+      `invalidFields`, and it is `missing: mark` that renders it. Set both to `mark` for a preview
+      that is not refused for its data.
     - **Empty data is taken as given** (`{}`): everything required is missing. It is never replaced by
       the template's example data.
     - **A place that shows a missing value**, or a value formatted or computed from one, shows the
@@ -269,7 +276,9 @@ info:
     - **A condition that cannot be decided** without the missing value renders the content it guards,
       marked as conditional on that value, rather than silently leaving it out.
     - A missing value the document uses nowhere has no place to mark. `validateTemplateData` lists
-      every missing field, used or not.
+      every missing field, used or not, of a release it can select: by `versionRange` or
+      `environmentKey`, a draft deployed to that environment included. It takes no `releaseId`, so it
+      cannot check a draft that is previewed by its `releaseId` only.
 
     **`invalid: mark`** renders a document although supplied data is invalid, and marks each place
     that uses it. A marking names the value that is invalid, in the same way.
@@ -288,7 +297,8 @@ info:
       value that is not an object marks every place that uses a member of it.
     - **A condition on an invalid value** is decided as usual when it can be, and its place is marked;
       otherwise the content it guards renders, marked as conditional on that value.
-    - An invalid value the document uses nowhere has no place to mark; `validateTemplateData` lists it.
+    - An invalid value the document uses nowhere has no place to mark; `validateTemplateData` lists it, for
+      the same releases.
 
     **`used: mark`** highlights each place that uses the data, in one of two ways:
 
@@ -490,7 +500,8 @@ info:
     A server may ignore a request member it does not know. A member whose effect the caller must
     rely on therefore has a name in `ServerFeature`, which `ping` lists when the server supports it,
     and may be echoed in the response as well, as `interactive` is: a response without it means the
-    server did not honour it.
+    server did not honour it. `context` on a generation request came before that list and has no name:
+    a server before 2.2 ignores it, and the result then carries no `context`.
 
     A minor version adds members and parameters only after the existing ones, so the positional
     arguments of the generated clients keep their meaning; a major version may reorder them. A new optional parameter or member
@@ -513,7 +524,8 @@ info:
     `operation-not-implemented`.
 
     A member of a request is different: a server that does not know it may ignore it, and answer as
-    if it was not sent. Such a feature has a name in `ServerFeature`, and an authenticated `ping`
+    if it was not sent. Such a feature has a name in `ServerFeature` (`context` has none, see
+    "Compatibility within 2.x"), and an authenticated `ping`
     lists the ones the server supports in `details.features` (contract ADR 0014). Check it before
     offering or relying on the feature; the API version does not say, since a server may support a
     version without its experimental parts. A server that sends no `features` supports none as far

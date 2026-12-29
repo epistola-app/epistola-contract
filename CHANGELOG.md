@@ -222,6 +222,15 @@ libraries.
   refer to a data type's examples inline (`$epistolaExample`), and stencil parameters may come from a
   data type, following the data contract rules since contract ADR 0012. At acceptance, `$schema`
   names 2020-12 over `http` as well as `https` wherever the catalog module reads it.
+
+### Fixed
+
+- **The descriptions of `dataHandling` and `ServerFeature` said things the API does not do.** Only texts
+  change. Generation accepts data that breaks the data contract and the item fails when it renders; it
+  does not refuse the request. An empty value the contract refuses is missing to `dataHandling` but in
+  `invalidFields` of `validateTemplateData`. That operation cannot check a draft by its `releaseId`.
+  `context` on a generation request has no name in `ServerFeature`.
+
 ## [2.1.1] - 2026-11-20
 
 ### Changed
