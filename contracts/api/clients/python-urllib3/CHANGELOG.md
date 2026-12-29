@@ -9,6 +9,8 @@ records contract changes; this file records changes to the hand-written library 
 
 ## [Unreleased]
 
+## [2.1.3] - 2026-12-29
+
 ## [2.1.2] - 2026-12-18
 
 ## [2.1.1] - 2026-11-20

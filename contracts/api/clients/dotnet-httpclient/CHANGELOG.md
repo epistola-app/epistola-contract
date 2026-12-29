@@ -9,6 +9,8 @@ records contract changes; this file records changes to the hand-written library 
 
 ## [Unreleased]
 
+## [2.1.3] - 2026-12-29
+
 ### Security
 
 - The client no longer brings in a `Microsoft.Bcl.Cryptography` with a known denial-of-service

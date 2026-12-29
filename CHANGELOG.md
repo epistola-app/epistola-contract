@@ -9,6 +9,8 @@ libraries.
 
 ## [Unreleased]
 
+## [2.1.3] - 2026-12-29
+
 ### Security
 
 - **The .NET client no longer brings in a vulnerable `Microsoft.Bcl.Cryptography`.** Version 10.0.2
