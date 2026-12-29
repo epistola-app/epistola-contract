@@ -79,34 +79,44 @@ libraries.
   whole, or on the generated document. The Kotlin, .NET and Python result collectors read it
   (`context`, `Context`), as the Jakarta and Node.js ones do through the generated model; three
   conformance scenarios hold all five clients to sending it as given and reading it back.
-- **Built-in schema `richtext-block-v2`**: v1 plus standard texts (suite ADR 0059). A `standardText`
-  block, directly in the document, names a text by its key (`attrs.text`), with `catalog` for a text
-  of another catalog and `about` when the data contract has more than one field of the text's data
-  type. Without content it is the text as it is; with content it is a person's version of it, in
-  which an inline `field` node marks a placeholder of that text by its `id`. `label` and `value` on a
-  `field` node are for a screen to show. A value of this schema never holds a path or an expression.
-  Every v1 value is a v2 value; v1 is unchanged.
-- **Schema `text-content-v1`**: the wording of a standard text. Rich text whose `field` node is a
-  placeholder with an `id` and `label`: an `expression` over the text's data type, with explicit
-  `optional` and formatting settings, or a labelled blank. Formatting is an object with a `type`
-  (date, date-time, number, boolean, uppercase, lowercase or capitalized) and an optional date/number
-  `pattern`. A placeholder holds no path: a single field is the expression that names it. It is not
-  a schema for data: a data contract cannot refer to it.
+- **Built-in schema `richtext-block-v2`**: v1 plus expressions (suite ADR 0059). An inline
+  `expression` node holds JSONata (`attrs.expression`) that is evaluated against the document's
+  data when it is generated, and an optional `label` for a screen to show. Text is printed as
+  written: `{{…}}` in a text node is never evaluated in v2. An optional `attrs.texts` on the document
+  lists the standard texts the value was based on (`text`, and `catalog` for another catalog's), for
+  counting only: it is never refused and names no reference. Every v1 value is a v2 value; v1 is
+  unchanged.
+- **Schema `text-content-v1`**: the wording of a standard text. Rich text whose inline `field` node
+  names a placeholder of the text by its `id`, as often as the wording needs. It is not a schema for
+  data: a data contract cannot refer to it. A test holds the definitions it shares with
+  `richtext-block-v1`, as it does for `richtext-block-v2`, equal to v1's.
 - **Standard texts** (wire v9, additive). A `text` resource is written against a data type
   (`dataType: { "$ref": "epistola:dataType/…" }`, optional for a text of words and blanks only). It
-  holds its wording per language in `alternatives`, each a `language` (BCP 47) and `content` (a
-  `text-content-v1` document). A field of a template's data contract typed `richtext-block-v2` offers
-  texts with `x-epistola-texts: { "sources": [...] }`. Each source names a declared `catalog` alias
-  (omitted for the own catalog, `*` for own plus all declared dependencies), explicit `texts` keys
-  and/or `tags`. A wildcard never searches unrelated tenant catalogs. Keys and tags are additive;
-  neither selector means every eligible text in that source. Sources are unioned without implicitly
-  including the own catalog. Empty selectors and malformed sources are refused, and listed keys
-  must exist even without examples. The policy is shared across variants. `text-offer-v1.json`,
-  generated TypeScript types and shared Kotlin/npm fixtures define its shape and matching rules.
-  The validator also checks text alternatives, data types, placeholders, and text references in
-  examples. Offers remain forbidden in data types and stencil parameters. `TextFields` exports the
-  Kotlin rules; npm exports `textOfferProblems` and `textOfferTakes`. `DataContracts.dataTypeFields`
-  locates typed subjects by identity, independent of aliases.
+  defines its `placeholders` once: each an `id` and `label`, and an `expression` over the data type
+  with explicit `optional` and `format` (an object with a `type`: date, date-time, number, boolean,
+  uppercase, lowercase or capitalized, and an optional date/number `pattern`), or without an
+  expression a blank for the person who writes the letter. Its `alternatives` hold the wording per
+  set of `attributes`, keyed as a variant's are, `system.locale` always among them, and `content`, a
+  `text-content-v1` document. A document gets the alternative whose attributes it all has, its
+  language the document's or a prefix of it (`nl` fits `nl-NL`); of several, the one with the most
+  attributes, then the longer language. Two alternatives one document could both get as well are
+  refused (`CATALOG_TEXT_ALTERNATIVE_AMBIGUOUS`). A field of a template's data contract typed
+  `richtext-block-v2` or `richtext-block-v1` offers texts with `x-epistola-texts: { "sources": [...],
+  "expressions": … }`. Each source names a declared `catalog` alias (omitted for the own catalog, `*`
+  for own plus all declared dependencies), explicit `texts` keys and/or `tags`. A wildcard never
+  searches unrelated tenant catalogs. Keys and tags are additive; neither selector means every
+  eligible text in that source. Sources are unioned without implicitly including the own catalog.
+  Empty selectors and malformed sources are refused, and listed keys must exist even without
+  examples. The offer is a suggestion: a value may hold a text the field does not offer. Its
+  `expressions` is the most the field's value may hold: `none`, `texts` (only the expressions of the
+  texts it offers) or `any`; `texts` when left out on a v2 field, and a v1 field holds none. The
+  policy is shared across variants. `text-offer-v1.json`, generated TypeScript types and shared
+  Kotlin/npm fixtures define its shape and matching rules. The validator checks text alternatives,
+  data types and placeholders, and that a data example holds no expression a field does not allow.
+  Offers remain forbidden in data types and stencil parameters. `TextFields` exports the Kotlin rules
+  (`pick`, `ExpressionMode`); npm exports `textOfferProblems`, `textOfferTakes` and
+  `narrowTextExpressions`. `DataContracts.dataTypeFields` locates typed subjects by identity,
+  independent of aliases.
 - **`getTextOptions`** (`POST /tenants/{tenantKey}/documents/text-options`): resolves the source
   policy, data-type compatibility and letter language on the server. Each option has filled content
   with placeholder ids and displayed values, missing-value information, and the block to submit.

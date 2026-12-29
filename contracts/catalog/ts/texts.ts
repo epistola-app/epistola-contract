@@ -11,6 +11,19 @@ export const MAX_TEXT_SOURCE_TAGS = 50
 export const MAX_TEXT_SOURCE_KEYS = 500
 export const MAX_TEXT_SOURCE_TAG_LENGTH = 50
 
+/**
+ * Which expressions a rich-text field's value may hold, from least to most. The field's mode is the
+ * most a request may ask for.
+ */
+export const TEXT_EXPRESSION_MODES = ['none', 'texts', 'any'] as const
+export type TextExpressionMode = (typeof TEXT_EXPRESSION_MODES)[number]
+
+/** [requested] when [ceiling] allows it, else null; undefined keeps the ceiling. */
+export function narrowTextExpressions(ceiling: TextExpressionMode, requested?: TextExpressionMode): TextExpressionMode | null {
+  if (requested === undefined) return ceiling
+  return TEXT_EXPRESSION_MODES.indexOf(requested) <= TEXT_EXPRESSION_MODES.indexOf(ceiling) ? requested : null
+}
+
 function object(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
@@ -19,7 +32,8 @@ function object(value: unknown): value is Record<string, unknown> {
 export function textOfferProblems(raw: unknown): string[] {
   const problems: string[] = []
   if (!object(raw)) return ['an offer is an object with sources']
-  if (Object.keys(raw).some((key) => key !== 'sources')) problems.push('an offer has only sources')
+  if (Object.keys(raw).some((key) => key !== 'sources' && key !== 'expressions')) problems.push('an offer has only sources and expressions')
+  if ('expressions' in raw && !(TEXT_EXPRESSION_MODES as readonly unknown[]).includes(raw.expressions)) problems.push('expressions is none, texts or any')
   if (!Array.isArray(raw.sources) || raw.sources.length === 0 || raw.sources.length > MAX_TEXT_SOURCES) {
     return [...problems, `sources lists 1 to ${MAX_TEXT_SOURCES} sources`]
   }

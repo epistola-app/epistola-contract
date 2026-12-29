@@ -31,4 +31,9 @@ console.log(`text offer cases: ${cases.length} passed (schema and npm)`);
 for (const c of (await read('../fixtures/v1/text-offers.json')).comparisons) assert.equal(catalog.textOfferCovers(c.after, c.before), c.covers, c.name);
 const contentSchema = await read('../schemas/text-content-v1.json');
 const validateContent = new Ajv2020({ allErrors: true, strict: true, strictTuples: false }).compile(contentSchema);
-for (const c of (await read('../fixtures/v1/text-placeholders.json')).cases) assert.equal(validateContent(c.content), c.valid, c.name);
+const placeholderFixtures = await read('../fixtures/v1/text-placeholders.json');
+for (const c of placeholderFixtures.cases) assert.equal(validateContent(c.content), c.valid, c.name);
+// A text's placeholders are defined once, on the text: TextPlaceholder of the v9 resource detail.
+const placeholderSchema = (await read('../schemas/resource-detail-v9.schema.json')).$defs.TextPlaceholder;
+const validatePlaceholder = new Ajv2020({ allErrors: true, strict: true }).compile(placeholderSchema);
+for (const c of placeholderFixtures.placeholders) assert.equal(validatePlaceholder(c.placeholder), c.valid, c.name);

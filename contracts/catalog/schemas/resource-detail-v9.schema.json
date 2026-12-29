@@ -1157,7 +1157,7 @@
       "additionalProperties": false
     },
     "TextResource": {
-      "description": "A standard text (wire v9): rich text with placeholders, written against a data type, which a template offers for a rich-text field of its data contract (x-epistola-texts) and a client retrieves, lets a person edit, and sends back as that field's data. One text holds its wording per language as alternatives.",
+      "description": "A standard text (wire v9): rich text with placeholders, written against a data type, which a template offers for a rich-text field of its data contract (x-epistola-texts). Epistola hands it out filled in as rich text, and from then on it is the letter's own text. The text defines its placeholders once; its alternatives hold the wording per set of attributes, the language among them.",
       "type": "object",
       "properties": {
         "type": {
@@ -1190,7 +1190,7 @@
           "$ref": "#/$defs/ProducerMetadata"
         },
         "dataType": {
-          "description": "The data type the text is written against: its placeholders' paths are into it. epistola:dataType/{key} for one of the text's own catalog, epistola:dataType/{alias}/{key} for one of a catalog it declares. Left out for a text without placeholders, which fits every field.",
+          "description": "The data type the text is written against: its placeholders' expressions read it. epistola:dataType/{key} for one of the text's own catalog, epistola:dataType/{alias}/{key} for one of a catalog it declares. Left out for a text without expressions, which fits every field.",
           "type": "object",
           "properties": {
             "$ref": {
@@ -1203,8 +1203,16 @@
           ],
           "additionalProperties": false
         },
+        "placeholders": {
+          "description": "The text's placeholders, each id once. Its wording names them by id. Left out when there are none.",
+          "type": "array",
+          "maxItems": 100,
+          "items": {
+            "$ref": "#/$defs/TextPlaceholder"
+          }
+        },
         "alternatives": {
-          "description": "The text's wording per language; the language of the letter picks one. Each language at most once.",
+          "description": "The text's wording per set of attributes. A document gets the alternative whose attributes it all has, its language the document's or a prefix of it; of several, the one with the most attributes, then the longer language. None when none fits: there is no fallback to another language.",
           "type": "array",
           "minItems": 1,
           "maxItems": 50,
@@ -1222,23 +1230,160 @@
       "additionalProperties": false
     },
     "TextAlternative": {
-      "description": "A text's wording in one language.",
+      "description": "A text's wording for a set of attributes.",
       "type": "object",
       "properties": {
-        "language": {
-          "type": "string",
-          "maxLength": 35,
-          "pattern": "^[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8})*$",
-          "description": "A BCP 47 tag such as nl or nl-NL. It fits a letter whose language is this tag or starts with it; of two that fit, the longer wins."
+        "attributes": {
+          "description": "The attributes this wording is for, keyed as a variant's are: system.locale, the language as a BCP 47 tag, always; others as <alias>.<key> or a key of the text's own catalog.",
+          "type": "object",
+          "required": [
+            "system.locale"
+          ],
+          "maxProperties": 20,
+          "properties": {
+            "system.locale": {
+              "type": "string",
+              "maxLength": 35,
+              "pattern": "^[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8})*$"
+            }
+          },
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "propertyNames": {
+            "pattern": "^(?:[a-z][a-z0-9]*(?:-[a-z0-9]+)*\\.)?[a-z0-9]+(-[a-z0-9]+)*$",
+            "minLength": 3,
+            "maxLength": 101
+          }
         },
         "content": {
-          "description": "The authored wording: a text-content-v1 document with labelled JSONata expression placeholders and blanks. Expressions are evaluated only on the server; path placeholders are not accepted.",
+          "description": "The wording: a text-content-v1 document whose field nodes name the text's placeholders by id.",
           "type": "object"
         }
       },
       "required": [
-        "language",
+        "attributes",
         "content"
+      ],
+      "additionalProperties": false
+    },
+    "TextPlaceholder": {
+      "description": "One placeholder: an expression over the text's data type, printed with its format, or without an expression a blank that the person who writes the letter fills in.",
+      "type": "object",
+      "required": [
+        "id",
+        "label"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+          "maxLength": 50
+        },
+        "label": {
+          "description": "What a person sees for it.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "pattern": "\\S"
+        },
+        "expression": {
+          "description": "JSONata over the text's data type; its result is printed as text.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "format": {
+          "description": "How the result is printed: date, date-time and number with an optional pattern; boolean as yes or no in the letter's language; uppercase, lowercase or capitalized.",
+          "type": "object",
+          "required": [
+            "type"
+          ],
+          "properties": {
+            "type": {
+              "enum": [
+                "date",
+                "date-time",
+                "number",
+                "boolean",
+                "uppercase",
+                "lowercase",
+                "capitalized"
+              ]
+            },
+            "pattern": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 50
+            }
+          },
+          "allOf": [
+            {
+              "if": {
+                "required": [
+                  "pattern"
+                ],
+                "properties": {
+                  "pattern": {}
+                }
+              },
+              "then": {
+                "properties": {
+                  "type": {
+                    "enum": [
+                      "date",
+                      "date-time",
+                      "number"
+                    ]
+                  }
+                }
+              }
+            }
+          ],
+          "additionalProperties": false
+        },
+        "optional": {
+          "description": "Whether an empty result is no missing value. Omitted or false: a value is expected.",
+          "type": "boolean"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "anyOf": [
+              {
+                "required": [
+                  "format"
+                ],
+                "properties": {
+                  "format": {}
+                }
+              },
+              {
+                "required": [
+                  "optional"
+                ],
+                "properties": {
+                  "optional": {}
+                }
+              }
+            ],
+            "properties": {
+              "format": {},
+              "optional": {}
+            }
+          },
+          "then": {
+            "required": [
+              "expression"
+            ],
+            "properties": {
+              "expression": {}
+            }
+          }
+        }
       ],
       "additionalProperties": false
     }

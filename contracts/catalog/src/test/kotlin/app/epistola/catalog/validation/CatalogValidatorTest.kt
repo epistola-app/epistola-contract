@@ -9,6 +9,7 @@ import app.epistola.catalog.archive.CatalogArchive
 import app.epistola.catalog.canonical.CatalogCanonicalizer
 import app.epistola.catalog.canonical.CatalogFingerprintVersion
 import app.epistola.catalog.migration.CatalogWireSchema.CURRENT_VERSION
+import app.epistola.catalog.migration.CatalogWireSchemaCheck
 import app.epistola.catalog.protocol.AttributeAssignment
 import app.epistola.catalog.protocol.AttributeResource
 import app.epistola.catalog.protocol.CatalogDependency
@@ -40,6 +41,7 @@ import app.epistola.catalog.protocol.TemplateResource
 import app.epistola.catalog.protocol.TextAlternative
 import app.epistola.catalog.protocol.TextDataType
 import app.epistola.catalog.protocol.TextFields
+import app.epistola.catalog.protocol.TextPlaceholder
 import app.epistola.catalog.protocol.TextResource
 import app.epistola.catalog.protocol.ThemeResource
 import app.epistola.catalog.protocol.VariantEntry
@@ -1158,7 +1160,7 @@ class CatalogValidatorTest {
     }
 
     @Test
-    fun `rich text block v2 names standard texts and marks placeholders by id, and never holds a path or an expression`() {
+    fun `rich text block v2 is v1 with expression nodes and the texts a value says it used`() {
         fun valid(body: Map<String, Any?>, ref: String = TextFields.FIELD_SCHEMA): Boolean {
             val resource = TemplateResource(
                 "letter",
@@ -1177,47 +1179,33 @@ class CatalogValidatorTest {
             )
             return CatalogValidationCodes.TEMPLATE_DATA_EXAMPLE_INVALID !in report.codes()
         }
-        val edited = standardText(
-            "hearing-held",
-            content = listOf(paragraph(text("We heard you on "), mark("hearing-date", label = "Date of hearing", value = "3 March 2026"), text("."))),
-        )
+        val used = mapOf("texts" to listOf(mapOf("text" to "objection-upheld"), mapOf("text" to "contact-line", "catalog" to "shared")))
 
-        assertTrue(valid(doc(standardText("objection-upheld"), edited, paragraph(text("Your permit stays valid.")))), "a text as it is, an edited one, own words")
-        assertTrue(valid(doc(standardText("contact-line", catalog = "shared", about = "representative"))), "another catalog's text, about one of two fields")
+        assertTrue(valid(doc(paragraph(text("We heard you on "), expression("hearing.date", "Date of hearing"), text(".")))), "an expression, with a label")
+        assertTrue(valid(doc(paragraph(expression("\$formatDate(decisionDate, 'd MMMM')")))), "a label is for display only")
         assertTrue(valid(doc(paragraph(text("Plain")))), "every v1 value is a v2 value")
-        assertFalse(valid(doc(standardText("objection-upheld")), ref = "https://epistola.app/schemas/richtext-block-v1.json"), "v1 has no standard texts")
-        assertFalse(valid(doc(mapOf("type" to "standardText", "attrs" to emptyMap<String, Any?>()))), "a block names a text")
-        assertFalse(valid(doc(standardText("objection-upheld", content = listOf(standardText("hearing-held"))))), "no text inside a text")
-        assertFalse(valid(doc(mapOf("type" to "bulletList", "content" to listOf(mapOf("type" to "listItem", "content" to listOf(standardText("objection-upheld"))))))), "no text inside a list")
-        assertFalse(valid(doc(paragraph(field(mapOf("id" to "name", "path" to "applicant.name"))))), "data holds no path")
-        assertFalse(valid(doc(paragraph(field(mapOf("id" to "name", "expression" to "\$uppercase(name)"))))), "data holds no expression")
-        assertFalse(valid(doc(paragraph(field(mapOf("label" to "Reason"))))), "a mark names a placeholder by id")
+        assertTrue(valid(doc(paragraph(text("Own words"))) + ("attrs" to used)), "the texts it used")
+        assertTrue(valid(doc(paragraph(text("Own words"))) + ("attrs" to mapOf("texts" to listOf(mapOf("text" to "nowhere-text"))))), "counting only: a text nowhere is no finding")
+        assertFalse(valid(doc(paragraph(expression("name"))), ref = "https://epistola.app/schemas/richtext-block-v1.json"), "v1 has no expressions")
+        assertFalse(valid(doc(paragraph(mapOf("type" to "expression", "attrs" to emptyMap<String, Any?>())))), "an expression node holds one")
+        assertFalse(valid(doc(paragraph(mapOf("type" to "expression", "attrs" to mapOf("expression" to "name", "isNew" to true))))), "no editor state")
+        assertFalse(valid(doc(mapOf("type" to "standardText", "attrs" to mapOf("text" to "objection-upheld")))), "no standard text blocks")
+        assertFalse(valid(doc(paragraph(field(mapOf("id" to "name"))))), "no placeholders: those are a text's")
+        assertFalse(valid(doc() + ("attrs" to mapOf("texts" to listOf(mapOf("text" to "objection-upheld", "about" to "x"))))), "a used text is a key and a catalog")
+        assertFalse(valid(doc() + ("attrs" to mapOf("other" to true))), "attrs holds only texts")
     }
 
     @Test
-    fun `a text's content has placeholders with an id, each an expression or a blank`() {
+    fun `a text's content names placeholders by id only`() {
         fun problems(vararg inline: Map<String, Any?>) = PortableJsonSchema.validate(doc(paragraph(*inline)), mapOf("\$ref" to TextFields.CONTENT_SCHEMA))
 
-        assertEquals(
-            emptyList(),
-            problems(
-                text("Dear "),
-                field(mapOf("id" to "applicant-name", "expression" to "applicant.name", "label" to "Applicant")),
-                field(mapOf("id" to "decided", "expression" to "decisionDate", "label" to "Decision date", "format" to mapOf("type" to "date", "pattern" to "d MMMM"))),
-                field(mapOf("id" to "salutation", "expression" to "applicant.gender = 'f' ? 'Ms' : 'Mr'", "label" to "Salutation", "optional" to true)),
-                field(mapOf("id" to "reason", "label" to "Reason")),
-            ),
-        )
-        assertTrue(problems(field(mapOf("path" to "applicant.name"))).isNotEmpty(), "a placeholder has an id")
-        assertTrue(problems(field(mapOf("id" to "Applicant Name", "path" to "applicant.name"))).isNotEmpty(), "an id is lower case words with dashes")
-        assertTrue(problems(field(mapOf("id" to "a", "path" to "hearings[].date"))).isNotEmpty(), "a path passes no list")
-        assertTrue(problems(field(mapOf("id" to "a", "path" to "name", "expression" to "name"))).isNotEmpty(), "a value or an expression, not both")
-        assertTrue(problems(field(mapOf("id" to "a", "expression" to "name"))).isNotEmpty(), "an expression has a label")
-        assertTrue(problems(field(mapOf("id" to "a"))).isNotEmpty(), "a blank has a label")
-        assertTrue(problems(field(mapOf("id" to "a", "label" to "Reason", "format" to "uppercase"))).isNotEmpty(), "only a value has a format")
-        assertTrue(problems(field(mapOf("id" to "a", "path" to "name", "optional" to true))).isNotEmpty(), "only an expression says it may be empty")
-        assertTrue(problems(field(mapOf("id" to "a", "path" to "name", "value" to "Jane"))).isNotEmpty(), "a text holds no values")
-        assertTrue(PortableJsonSchema.validate(doc(standardText("objection-upheld")), mapOf("\$ref" to TextFields.CONTENT_SCHEMA)).isNotEmpty(), "a text names no other text")
+        assertEquals(emptyList(), problems(text("Dear "), field(mapOf("id" to "applicant-name")), text(", "), field(mapOf("id" to "applicant-name"))))
+        assertTrue(problems(field(emptyMap())).isNotEmpty(), "a placeholder has an id")
+        assertTrue(problems(field(mapOf("id" to "Applicant Name"))).isNotEmpty(), "an id is lower case words with dashes")
+        assertTrue(problems(field(mapOf("id" to "a", "label" to "A"))).isNotEmpty(), "the text defines its label")
+        assertTrue(problems(field(mapOf("id" to "a", "expression" to "name"))).isNotEmpty(), "the text defines its expression")
+        assertTrue(problems(expression("name")).isNotEmpty(), "no expression nodes in a text's wording")
+        assertTrue(PortableJsonSchema.validate(doc(mapOf("type" to "standardText", "attrs" to mapOf("text" to "x"))), mapOf("\$ref" to TextFields.CONTENT_SCHEMA)).isNotEmpty(), "a text names no other text")
     }
 
     @Test
@@ -1240,12 +1228,13 @@ class CatalogValidatorTest {
     }
 
     @Test
-    fun `a text has an alternative per language, written against a data type it can reach`() {
+    fun `a text defines its placeholders once, and has alternatives by attributes, written against a data type it can reach`() {
         fun report(text: TextResource, dataTypes: List<DataTypeResource> = listOf(objectionCase())): Set<String> = CatalogValidator.validate(
             archive(
                 manifest(
                     resources = listOf(ResourceEntry("text", text.key, text.name, detailUrl = "./resources/text/${text.key}.json")) +
                         dataTypes.map { ResourceEntry("dataType", it.key, it.name, detailUrl = "./resources/dataType/${it.key}.json") },
+                    catalogDependencies = listOf(CatalogDependency(REGISTRY, "epistola", "system", "1.0.0", FINGERPRINT), CatalogDependency(REGISTRY, "letters", "letters", "1.0.0", FINGERPRINT)),
                 ),
                 mapOf("text/${text.key}" to ResourceDetail(CURRENT_VERSION, text)) + dataTypes.associate { "dataType/${it.key}" to ResourceDetail(CURRENT_VERSION, it) },
             ),
@@ -1253,48 +1242,81 @@ class CatalogValidatorTest {
         val text = upheldText()
         val textCodes = setOf(
             CatalogValidationCodes.TEXT_CONTENT_INVALID,
-            CatalogValidationCodes.TEXT_LANGUAGE_INVALID,
-            CatalogValidationCodes.TEXT_LANGUAGE_DUPLICATE,
+            CatalogValidationCodes.TEXT_ALTERNATIVE_INVALID,
+            CatalogValidationCodes.TEXT_ALTERNATIVE_AMBIGUOUS,
             CatalogValidationCodes.TEXT_DATA_TYPE_INVALID,
             CatalogValidationCodes.TEXT_PLACEHOLDER_INVALID,
             CatalogValidationCodes.RESOURCE_REFERENCE_MISSING,
         )
         fun only(vararg codes: String) = codes.toSet()
-        fun with(vararg inline: Map<String, Any?>) = text.copy(alternatives = listOf(TextAlternative("en", body(*inline))))
+        fun alternatives(vararg attributes: Map<String, String>) = text.copy(alternatives = attributes.map { TextAlternative(it, body(text("Words"))) })
+        fun placeholders(vararg placeholders: TextPlaceholder) = text.copy(placeholders = placeholders.toList(), alternatives = listOf(TextAlternative(locale("en"), body(*placeholders.map { field(mapOf("id" to it.id)) }.toTypedArray()))))
 
         assertEquals(emptySet(), report(text).intersect(textCodes))
-        assertEquals(emptySet(), report(TextResource("thanks", "Thanks", alternatives = listOf(TextAlternative("en", body(text("Thank you, "), blank("name", "Name")))))).intersect(textCodes), "words and blanks need no data type")
+        assertEquals(
+            emptySet(),
+            report(TextResource("thanks", "Thanks", placeholders = listOf(TextPlaceholder("name", "Name")), alternatives = listOf(TextAlternative(locale("en"), body(text("Thank you, "), field(mapOf("id" to "name"))))))).intersect(textCodes),
+            "words and blanks need no data type",
+        )
         assertEquals(
             only(CatalogValidationCodes.TEXT_CONTENT_INVALID),
-            report(text.copy(alternatives = listOf(TextAlternative("en", mapOf("type" to "doc", "content" to listOf(mapOf("type" to "heading"))))))).intersect(textCodes),
+            report(text.copy(alternatives = listOf(TextAlternative(locale("en"), mapOf("type" to "doc", "content" to listOf(mapOf("type" to "heading"))))))).intersect(textCodes),
             "headings are not a text's content",
         )
         assertEquals(only(CatalogValidationCodes.TEXT_CONTENT_INVALID), report(text.copy(alternatives = emptyList())).intersect(textCodes), "a text has wording")
-        assertEquals(only(CatalogValidationCodes.TEXT_LANGUAGE_INVALID), report(text.copy(alternatives = text.alternatives + TextAlternative("Dutch language", body()))).intersect(textCodes))
-        assertEquals(only(CatalogValidationCodes.TEXT_LANGUAGE_DUPLICATE), report(text.copy(alternatives = text.alternatives + TextAlternative("NL", body()))).intersect(textCodes), "one alternative per language")
+
+        assertEquals(only(CatalogValidationCodes.TEXT_ALTERNATIVE_INVALID), report(alternatives(locale("Dutch language"))).intersect(textCodes))
+        assertEquals(only(CatalogValidationCodes.TEXT_ALTERNATIVE_INVALID), report(alternatives(mapOf("letters.brand" to "acme"))).intersect(textCodes), "an alternative has a language")
+        assertEquals(only(CatalogValidationCodes.TEXT_ALTERNATIVE_INVALID), report(alternatives(locale("nl") + ("Brand Name" to "acme"))).intersect(textCodes), "an attribute key is a key")
+        assertEquals(only(CatalogValidationCodes.TEXT_ALTERNATIVE_AMBIGUOUS), report(alternatives(locale("nl"), locale("NL"))).intersect(textCodes), "one alternative per set of attributes")
+        assertEquals(
+            only(CatalogValidationCodes.TEXT_ALTERNATIVE_AMBIGUOUS),
+            report(alternatives(locale("nl") + ("letters.brand" to "acme"), locale("nl") + ("letters.channel" to "mail"))).intersect(textCodes),
+            "a document of brand acme by mail would fit both as well",
+        )
+        assertEquals(
+            emptySet(),
+            report(alternatives(locale("nl"), locale("nl-BE"), locale("nl") + ("letters.brand" to "acme"), locale("nl") + ("letters.brand" to "other"), locale("en"))).intersect(textCodes),
+            "a longer language, more attributes and contradicting values always choose",
+        )
+        assertEquals(only(CatalogValidationCodes.DEPENDENCY_CATALOG_UNDECLARED), report(alternatives(locale("nl") + ("nowhere.brand" to "acme"))).intersect(textCodes + CatalogValidationCodes.DEPENDENCY_CATALOG_UNDECLARED), "another catalog's attribute is declared")
+
         assertEquals(only(CatalogValidationCodes.TEXT_DATA_TYPE_INVALID), report(text.copy(dataType = TextDataType("#/\$defs/case"))).intersect(textCodes))
         assertEquals(only(CatalogValidationCodes.RESOURCE_REFERENCE_MISSING), report(text, dataTypes = emptyList()).intersect(textCodes), "its data type is there")
-        assertEquals(emptySet(), report(with(value("documents", "\$join(hearings.date, \", \")"))).intersect(textCodes), "arbitrary expressions are allowed")
-        assertEquals(only(CatalogValidationCodes.TEXT_PLACEHOLDER_INVALID), report(with(value("a", "applicant.name"), value("a", "caseReference"))).intersect(textCodes), "an id is used once")
-        assertEquals(only(CatalogValidationCodes.TEXT_PLACEHOLDER_INVALID), report(text.copy(dataType = null)).intersect(textCodes), "a value needs a data type")
+        assertEquals(emptySet(), report(placeholders(TextPlaceholder("documents", "Documents", "\$join(hearings.date, \", \")"))).intersect(textCodes), "arbitrary expressions are allowed")
+        assertEquals(only(CatalogValidationCodes.TEXT_PLACEHOLDER_INVALID), report(placeholders(TextPlaceholder("a", "A", "applicant.name"), TextPlaceholder("a", "B", "caseReference"))).intersect(textCodes), "an id is defined once")
+        assertEquals(only(CatalogValidationCodes.TEXT_PLACEHOLDER_INVALID), report(placeholders(TextPlaceholder("a", "A", "applicant.("))).intersect(textCodes), "an expression can be read")
+        assertEquals(only(CatalogValidationCodes.TEXT_PLACEHOLDER_INVALID), report(text.copy(dataType = null)).intersect(textCodes), "an expression needs a data type")
         assertEquals(
             only(CatalogValidationCodes.TEXT_PLACEHOLDER_INVALID),
-            report(with(field(mapOf("id" to "who", "expression" to "applicant.name", "label" to "Who"))).copy(dataType = null)).intersect(textCodes),
-            "an expression needs a data type",
+            report(text.copy(alternatives = listOf(TextAlternative(locale("en"), body(field(mapOf("id" to "nowhere"))))))).intersect(textCodes),
+            "the wording names placeholders the text defines",
         )
-        assertEquals(emptySet(), report(with(value("on", "decisionDate", "EEEE d MMMM"), value("ref", "caseReference", "uppercase"), value("fee", "fee", "#,##0.00"))).intersect(textCodes), "a pattern, a case, a picture")
-        assertEquals(only(CatalogValidationCodes.TEXT_CONTENT_INVALID), report(with(field(mapOf("id" to "old", "path" to "caseReference", "label" to "Old")))).intersect(textCodes), "paths are refused")
-        assertEquals(only(CatalogValidationCodes.TEXT_CONTENT_INVALID), report(with(field(mapOf("id" to "invalid", "expression" to "paid", "label" to "Paid", "format" to mapOf("type" to "unsupported"))))).intersect(textCodes), "formats are explicit and known")
     }
 
     @Test
-    fun `a field offers texts by tag, from its catalog and those it names, and its examples name texts it can take`() {
+    fun `a text's placeholders and alternatives keep to the wire schema`() {
+        val mapper = jsonMapper { addModule(kotlinModule()) }
+        fun problems(text: TextResource) = CatalogWireSchemaCheck.resourceDetailFindings(mapper.valueToTree(ResourceDetail(CURRENT_VERSION, text)), "text").map { it.message }
+        val text = upheldText()
+
+        assertEquals(emptyList(), problems(text))
+        assertTrue(problems(text.copy(placeholders = listOf(TextPlaceholder("a", "A", format = mapOf("type" to "uppercase"))))).isNotEmpty(), "a blank has no format")
+        assertTrue(problems(text.copy(placeholders = listOf(TextPlaceholder("a", "A", optional = true)))).isNotEmpty(), "a blank is not optional")
+        assertTrue(problems(text.copy(placeholders = listOf(TextPlaceholder("a", "A", "paid", format = mapOf("type" to "unsupported"))))).isNotEmpty(), "formats are known")
+        assertTrue(problems(text.copy(placeholders = listOf(TextPlaceholder("a", "A", "paid", format = mapOf("type" to "uppercase", "pattern" to "x"))))).isNotEmpty(), "a case has no pattern")
+        assertTrue(problems(text.copy(alternatives = listOf(TextAlternative(mapOf("letters.brand" to "acme"), body())))).isNotEmpty(), "an alternative names its language")
+    }
+
+    @Test
+    fun `a field offers texts by tag, from its catalog and those it names, and its examples hold only the expressions it allows`() {
         val invalid = CatalogValidationCodes.TEMPLATE_TEXT_FIELD_INVALID
         val value = CatalogValidationCodes.TEMPLATE_TEXT_VALUE_INVALID
         val missing = CatalogValidationCodes.RESOURCE_REFERENCE_MISSING
         val undeclared = CatalogValidationCodes.DEPENDENCY_CATALOG_UNDECLARED
         val field = mapOf("\$ref" to TextFields.FIELD_SCHEMA, TextFields.TEXTS to mapOf("sources" to listOf(mapOf("tags" to listOf("explanation")))))
-        fun report(explanation: Map<String, Any?>, examples: List<DataExampleEntry> = emptyList()): List<CatalogValidationFinding> {
+        val system = listOf(CatalogDependency(REGISTRY, "epistola", "system", "1.0.0", FINGERPRINT))
+        fun report(explanation: Map<String, Any?>, examples: List<DataExampleEntry> = emptyList(), dependencies: List<CatalogDependency> = system): List<CatalogValidationFinding> {
             val template = TemplateResource(
                 "letter",
                 "Letter",
@@ -1320,6 +1342,7 @@ class CatalogValidatorTest {
                             ResourceEntry("text", text.key, text.name, detailUrl = "./resources/text/${text.key}.json"),
                             ResourceEntry("dataType", dataType.key, dataType.name, detailUrl = "./resources/dataType/${dataType.key}.json"),
                         ),
+                        catalogDependencies = dependencies,
                     ),
                     mapOf(
                         "template/letter" to ResourceDetail(CURRENT_VERSION, template),
@@ -1331,11 +1354,13 @@ class CatalogValidatorTest {
         }
         fun List<CatalogValidationFinding>.codes() = map { it.code }.toSet()
         fun example(vararg fields: Pair<String, Any?>) = listOf(DataExampleEntry("one", mapOf(*fields), key = "one"))
+        val withExpression = doc(paragraph(text("We agree, "), expression("case.applicant.name", "Applicant")))
 
-        val valid = report(field, example("explanation" to doc(standardText("objection-upheld"), paragraph(text("Own words.")))))
+        val valid = report(field, example("explanation" to withExpression))
         assertTrue(valid.codes().none { it in setOf(invalid, value, missing, undeclared) }, valid.toString())
 
         fun sources(vararg entries: Map<String, Any?>) = field + (TextFields.TEXTS to mapOf("sources" to entries.toList()))
+        fun mode(expressions: Any?, ref: String = TextFields.FIELD_SCHEMA) = mapOf("\$ref" to ref, TextFields.TEXTS to mapOf("sources" to listOf(emptyMap<String, Any?>()), "expressions" to expressions))
         assertTrue(invalid !in report(sources(emptyMap())).codes(), "without selectors a source takes every eligible text")
         assertTrue(missing !in report(sources(mapOf("tags" to listOf("nowhere")))).codes(), "a tag no text carries is no finding")
         assertTrue(invalid in report(mapOf("type" to "string", TextFields.TEXTS to mapOf("sources" to listOf(emptyMap<String, Any?>())))).codes(), "only rich text offers texts")
@@ -1345,18 +1370,23 @@ class CatalogValidatorTest {
         assertTrue(invalid in report(sources(mapOf("catalog" to "Not An Alias"))).codes(), "a source names a catalog alias")
         assertTrue(undeclared in report(sources(mapOf("catalog" to "shared"))).codes(), "a catalog is declared")
 
+        assertTrue(report(mode("none")).codes().none { it == invalid }, "a mode")
+        assertTrue(report(mode("any")).codes().none { it == invalid }, "any is a mode the contract knows")
+        assertTrue(invalid in report(mode("all")).codes(), "modes are none, texts and any")
+        assertTrue(report(mode("none", TextFields.PLAIN_FIELD_SCHEMA)).codes().none { it == invalid }, "plain rich text may offer texts")
+        assertTrue(invalid in report(mode("texts", TextFields.PLAIN_FIELD_SCHEMA)).codes(), "but holds no expressions")
+
         val explicit = sources(mapOf("texts" to listOf("objection-upheld")))
         assertTrue(report(explicit).codes().none { it in setOf(invalid, missing) }, "explicit keys are supported")
         assertTrue(report(sources(mapOf("catalog" to "*", "texts" to listOf("objection-upheld")))).codes().none { it in setOf(invalid, missing, undeclared) }, "wildcard includes own without declaring a literal star alias")
-        assertTrue(missing in report(sources(mapOf("catalog" to "*", "texts" to listOf("missing-text")))).codes(), "wildcard keys must exist in a reachable catalog")
+        assertTrue(missing !in report(sources(mapOf("catalog" to "*", "texts" to listOf("missing-text")))).codes(), "a declared catalog may have it: unknown, not missing")
+        assertTrue(missing in report(sources(mapOf("catalog" to "*", "texts" to listOf("missing-text"))), dependencies = emptyList()).codes(), "wildcard keys must exist in a reachable catalog")
         assertTrue(missing in report(sources(mapOf("texts" to listOf("missing-text")))).codes(), "listed keys must exist even without examples")
-        assertTrue(value in report(sources(mapOf("texts" to listOf("missing-text"))), example("explanation" to doc(standardText("objection-upheld")))).codes(), "a text must match a key or tag")
-        assertTrue(value in report(sources(mapOf("catalog" to "shared")), example("explanation" to doc(standardText("objection-upheld")))).codes(), "the own catalog is not implicit")
-        assertTrue(value !in report(sources(mapOf("tags" to listOf("other"), "texts" to listOf("objection-upheld"))), example("explanation" to doc(standardText("objection-upheld")))).codes(), "keys and tags are additive")
-        assertTrue(missing in report(field, example("explanation" to doc(standardText("nowhere-text")))).codes(), "a text an example names is there")
-        assertTrue(value in report(field, example("remark" to doc(standardText("objection-upheld")))).codes(), "a field without an offer takes no text")
-        assertTrue(value in report(field, example("explanation" to doc(standardText("objection-upheld", catalog = "shared")))).codes(), "nor one of a catalog it does not name")
-        assertTrue(value in report(field, example("explanation" to doc(paragraph(mark("applicant-name"))))).codes(), "a mark is inside a standard text")
+
+        assertTrue(value in report(field, example("remark" to withExpression)).codes(), "a field without an offer takes no expression")
+        assertTrue(value in report(mode("none"), example("explanation" to withExpression)).codes(), "nor one whose mode is none")
+        assertTrue(value in report(field, example("explanation" to doc(paragraph(expression("case.(", "Broken"))))).codes(), "an expression can be read")
+        assertTrue(value !in report(field, example("explanation" to doc(paragraph(text("Own words"))) + ("attrs" to mapOf("texts" to listOf(mapOf("text" to "nowhere-text")))))).codes(), "a used text is not checked")
     }
 
     @Test
@@ -1404,11 +1434,19 @@ class CatalogValidatorTest {
         "Objection upheld",
         tags = listOf("explanation"),
         dataType = TextDataType("epistola:dataType/objection-case"),
+        placeholders = listOf(
+            TextPlaceholder("applicant-name", "Applicant", "applicant.name"),
+            TextPlaceholder("case-reference", "Case", "caseReference", format = mapOf("type" to "uppercase")),
+            TextPlaceholder("decided", "Decided on", "decisionDate", format = mapOf("type" to "date", "pattern" to "d MMMM")),
+            TextPlaceholder("reason", "Reason"),
+        ),
         alternatives = listOf(
-            TextAlternative("en", body(text("We agree with you, "), value("applicant-name", "applicant.name"), text(", on case "), value("case-reference", "caseReference"), blank("reason", "Reason"))),
-            TextAlternative("nl", body(text("Wij geven u gelijk, "), value("applicant-name", "applicant.name"))),
+            TextAlternative(locale("en"), body(text("We agree with you, "), placeholder("applicant-name"), text(", on case "), placeholder("case-reference"), placeholder("reason"))),
+            TextAlternative(locale("nl"), body(text("Wij geven u gelijk, "), placeholder("applicant-name"))),
         ),
     )
+
+    private fun locale(language: String): Map<String, String> = mapOf(TextFields.LOCALE to language)
 
     private fun doc(vararg blocks: Map<String, Any?>): Map<String, Any?> = mapOf("type" to "doc", "content" to blocks.toList())
 
@@ -1420,34 +1458,11 @@ class CatalogValidatorTest {
 
     private fun field(attrs: Map<String, Any?>): Map<String, Any?> = mapOf("type" to "field", "attrs" to attrs)
 
-    /** A value of the text's data type, in a text's content. */
-    private fun value(id: String, path: String, format: String? = null): Map<String, Any?> = field(
-        listOfNotNull(
-            "id" to id,
-            "expression" to path,
-            "label" to path,
-            format?.let {
-                "format" to when (it) {
-                    "uppercase", "lowercase", "capitalized" -> mapOf("type" to it)
-                    "#,##0.00" -> mapOf("type" to "number", "pattern" to it)
-                    else -> mapOf("type" to "date", "pattern" to it)
-                }
-            },
-        ).toMap(),
-    )
+    /** A placeholder, in a text's content. */
+    private fun placeholder(id: String): Map<String, Any?> = field(mapOf("id" to id))
 
-    /** A blank, in a text's content. */
-    private fun blank(id: String, label: String): Map<String, Any?> = field(mapOf("id" to id, "label" to label))
-
-    /** A mark for a placeholder, in a letter's data. */
-    private fun mark(id: String, label: String? = null, value: String? = null): Map<String, Any?> = field(listOfNotNull("id" to id, label?.let { "label" to it }, value?.let { "value" to it }).toMap())
-
-    /** A standard text block, in a letter's data. */
-    private fun standardText(key: String, catalog: String? = null, about: String? = null, content: List<Map<String, Any?>>? = null): Map<String, Any?> = listOfNotNull(
-        "type" to "standardText",
-        "attrs" to listOfNotNull("text" to key, catalog?.let { "catalog" to it }, about?.let { "about" to it }).toMap(),
-        content?.let { "content" to it },
-    ).toMap()
+    /** An expression node, in a letter's rich text. */
+    private fun expression(expression: String, label: String? = null): Map<String, Any?> = mapOf("type" to "expression", "attrs" to listOfNotNull("expression" to expression, label?.let { "label" to it }).toMap())
 
     @Test
     fun `a data model reference that does not resolve is a finding, with or without examples`() {

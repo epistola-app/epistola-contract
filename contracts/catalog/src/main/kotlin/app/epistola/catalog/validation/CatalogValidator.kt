@@ -358,25 +358,28 @@ object CatalogValidationCodes {
     /** An alternative's content is not a `text-content-v1` document (wire v9, suite standard texts). */
     const val TEXT_CONTENT_INVALID = "CATALOG_TEXT_CONTENT_INVALID"
 
-    /** An alternative's language is not a BCP 47 tag (wire v9). */
-    const val TEXT_LANGUAGE_INVALID = "CATALOG_TEXT_LANGUAGE_INVALID"
+    /**
+     * An alternative's attributes are malformed: no language (`system.locale`) or one that is not a
+     * BCP 47 tag, a key that is no attribute key, or a value out of bounds (wire v9).
+     */
+    const val TEXT_ALTERNATIVE_INVALID = "CATALOG_TEXT_ALTERNATIVE_INVALID"
 
-    /** Two alternatives of a text have the same language (wire v9). */
-    const val TEXT_LANGUAGE_DUPLICATE = "CATALOG_TEXT_LANGUAGE_DUPLICATE"
+    /** Two alternatives of a text could both be the one a document gets, with nothing to choose between them (wire v9). */
+    const val TEXT_ALTERNATIVE_AMBIGUOUS = "CATALOG_TEXT_ALTERNATIVE_AMBIGUOUS"
 
     /** A text's data type is not a data type reference, `epistola:dataType/[{alias}/]{key}` (wire v9). */
     const val TEXT_DATA_TYPE_INVALID = "CATALOG_TEXT_DATA_TYPE_INVALID"
 
     /**
-     * A placeholder of a text is not one its data type allows: an id used twice, a path that is not a
-     * single value of the data type, a format that does not fit the value, or a value or expression in
-     * a text without a data type (wire v9).
+     * A text's placeholders do not hold together: an id defined twice, one its wording names but does
+     * not define, an expression that cannot be read, or an expression in a text without a data type
+     * (wire v9).
      */
     const val TEXT_PLACEHOLDER_INVALID = "CATALOG_TEXT_PLACEHOLDER_INVALID"
 
     /**
-     * A data contract field's offer of texts ([TextFields.TEXTS]) is malformed, or sits on a field not
-     * typed `richtext-block-v2` (wire v9).
+     * A data contract field's offer of texts ([TextFields.TEXTS]) is malformed, sits on a field that is
+     * not rich text, or asks for expressions in a `richtext-block-v1` field (wire v9).
      */
     const val TEMPLATE_TEXT_FIELD_INVALID = "CATALOG_TEMPLATE_TEXT_FIELD_INVALID"
 
@@ -387,8 +390,8 @@ object CatalogValidationCodes {
     const val TEXT_OFFER_MISPLACED = "CATALOG_TEXT_OFFER_MISPLACED"
 
     /**
-     * A data example names a standard text in a field that offers none, or holds a mark for a
-     * placeholder outside a standard text (wire v9).
+     * A data example holds an expression in a rich-text field whose mode allows none, or one that
+     * cannot be read (wire v9).
      */
     const val TEMPLATE_TEXT_VALUE_INVALID = "CATALOG_TEMPLATE_TEXT_VALUE_INVALID"
 
@@ -690,8 +693,9 @@ object ResourceValidator {
 
     /**
      * A text (wire v9, suite standard texts): each alternative's content a `text-content-v1` document
-     * and its language a BCP 47 tag no other alternative has; its data type one the catalog can reach,
-     * and every placeholder one that data type allows ([TextFields.placeholderProblems]).
+     * and its attributes well formed, with a language, and no two that one document could both get
+     * ([TextFields.alternativeProblems]); its data type one the catalog can reach; and its placeholders
+     * defined once and readable, each one the wording names defined ([TextFields.placeholderProblems]).
      */
     private fun validateText(
         resource: TextResource,
@@ -699,27 +703,24 @@ object ResourceValidator {
         path: String,
         findings: MutableList<CatalogValidationFinding>,
     ) {
-        val languages = mutableSetOf<String>()
         resource.alternatives.forEachIndexed { index, alternative ->
-            val at = "$path.alternatives[$index]"
             PortableJsonSchema.validate(alternative.content, mapOf("\$ref" to TextFields.CONTENT_SCHEMA)).forEach { message ->
-                findings.error(CatalogValidationCodes.TEXT_CONTENT_INVALID, "$at.content", message)
+                findings.error(CatalogValidationCodes.TEXT_CONTENT_INVALID, "$path.alternatives[$index].content", message)
             }
-            val language = alternative.language
-            if (language.length > TextResource.LANGUAGE_MAX_LENGTH || !TextResource.LANGUAGE_PATTERN.matches(language)) {
-                findings.error(CatalogValidationCodes.TEXT_LANGUAGE_INVALID, "$at.language", "language must be a BCP 47 tag such as 'nl' or 'nl-NL'")
-            } else if (!languages.add(language.lowercase())) {
-                findings.error(CatalogValidationCodes.TEXT_LANGUAGE_DUPLICATE, "$at.language", "the text has another alternative in '$language'")
-            }
+        }
+        TextFields.alternativeProblems(resource.alternatives).forEach { problem ->
+            val code = if (problem.ambiguous) CatalogValidationCodes.TEXT_ALTERNATIVE_AMBIGUOUS else CatalogValidationCodes.TEXT_ALTERNATIVE_INVALID
+            findings.error(code, "$path.alternatives[${problem.index}].attributes", problem.message)
         }
         if (resource.alternatives.isEmpty() || resource.alternatives.size > TextResource.MAX_ALTERNATIVES) {
             findings.error(CatalogValidationCodes.TEXT_CONTENT_INVALID, "$path.alternatives", "a text has 1 to ${TextResource.MAX_ALTERNATIVES} alternatives")
         }
+        if (resource.placeholders.size > TextResource.MAX_PLACEHOLDERS) {
+            findings.error(CatalogValidationCodes.TEXT_PLACEHOLDER_INVALID, "$path.placeholders", "a text has at most ${TextResource.MAX_PLACEHOLDERS} placeholders")
+        }
         validateTextDataType(resource, context, path, findings)
-        resource.alternatives.forEachIndexed { index, alternative ->
-            TextFields.placeholderProblems(alternative.content, resource.dataType != null).forEach { problem ->
-                findings.error(CatalogValidationCodes.TEXT_PLACEHOLDER_INVALID, "$path.alternatives[$index].content", problem)
-            }
+        TextFields.placeholderProblems(resource).forEach { problem ->
+            findings.error(CatalogValidationCodes.TEXT_PLACEHOLDER_INVALID, "$path.placeholders", problem)
         }
     }
 
@@ -738,10 +739,10 @@ object ResourceValidator {
     }
 
     /**
-     * The fields of a template's data contract that are rich text which may name standard texts
-     * ([TextFields]): each offer well formed and on a field typed `richtext-block-v2`, and in each data
-     * example no standard text in a field that offers none, each text named in the template's own
-     * catalog one it has, and no mark outside a standard text.
+     * The fields of a template's data contract that offer standard texts or may hold expressions
+     * ([TextFields]): each offer well formed and on a rich-text field, each text it lists by key one the
+     * catalog can reach, and in each data example no expression in a field whose mode allows none and
+     * none that cannot be read.
      */
     private fun validateTextFields(
         dataModel: Map<String, Any?>,
@@ -772,29 +773,12 @@ object ResourceValidator {
             examples.forEachIndexed { index, example ->
                 TextFields.valuesAt(example.data, field.dataPath).forEach { (dataPath, value) ->
                     val where = "$path.dataExamples[$index].data.$dataPath"
-                    TextFields.dataProblems(value).forEach { findings.error(CatalogValidationCodes.TEMPLATE_TEXT_VALUE_INVALID, where, it) }
-                    TextFields.standardTextsIn(value).forEach { block ->
-                        val key = block.text ?: return@forEach
-                        when {
-                            field.offer == null -> findings.error(
-                                CatalogValidationCodes.TEMPLATE_TEXT_VALUE_INVALID,
-                                where,
-                                "names the standard text '$key', but field '${field.dataPath}' offers no texts (${TextFields.TEXTS})",
-                            )
-                            !field.offer.includes(block.catalog) -> findings.error(
-                                CatalogValidationCodes.TEMPLATE_TEXT_VALUE_INVALID,
-                                where,
-                                "names the standard text '$key' of catalog '${block.catalog}', which field '${field.dataPath}' takes no texts from",
-                            )
-                            else -> {
-                                validateReference(CatalogResourceReference("text", key, block.catalog), context, where, findings)
-                                val local = block.catalog == null
-                                val text = if (local) context.resources["text/$key"] as? TextResource else null
-                                if (text != null && !field.offer.takes(block.catalog, key, text.tags)) {
-                                    findings.error(CatalogValidationCodes.TEMPLATE_TEXT_VALUE_INVALID, where, "standard text '$key' matches none of field '${field.dataPath}' sources")
-                                }
-                            }
-                        }
+                    val expressions = TextFields.expressionsIn(value).filterNotNull()
+                    if (expressions.isNotEmpty() && field.expressions == TextFields.ExpressionMode.NONE) {
+                        findings.error(CatalogValidationCodes.TEMPLATE_TEXT_VALUE_INVALID, where, "holds an expression, but field '${field.dataPath}' takes none")
+                    }
+                    expressions.forEach { expression ->
+                        TextFields.readProblem(expression)?.let { findings.error(CatalogValidationCodes.TEMPLATE_TEXT_VALUE_INVALID, where, "an expression cannot be read: $it") }
                     }
                 }
             }

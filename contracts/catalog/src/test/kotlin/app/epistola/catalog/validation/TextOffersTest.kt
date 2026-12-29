@@ -57,7 +57,7 @@ class TextOffersTest {
             ),
         )
         val references = mutableListOf<CatalogReferences.Reference>()
-        CatalogReferences.inTextFields(model, emptyList(), "template", references)
+        CatalogReferences.inTextFields(model, "template", references)
         assertTrue(references.any { it.alias == "legal" && it.key == "chosen-text" && it.path.endsWith("/sources/0/texts/0") })
     }
 
@@ -114,8 +114,29 @@ class TextOffersTest {
         }
         @Suppress("UNCHECKED_CAST")
         val schema = mapper.convertValue(read("schemas/text-content-v1.json"), Map::class.java) as Map<String, Any?>
-        read("fixtures/v1/text-placeholders.json")["cases"].forEach { case ->
+        val placeholders = read("fixtures/v1/text-placeholders.json")
+        placeholders["cases"].forEach { case ->
             assertEquals(case["valid"].asBoolean(), PortableJsonSchema.validate(mapper.convertValue(case["content"], Any::class.java), schema).isEmpty(), case["name"].asString())
+        }
+        @Suppress("UNCHECKED_CAST")
+        val placeholderSchema = mapper.convertValue(read("schemas/resource-detail-v9.schema.json")["\$defs"]["TextPlaceholder"], Map::class.java) as Map<String, Any?>
+        placeholders["placeholders"].forEach { case ->
+            assertEquals(case["valid"].asBoolean(), PortableJsonSchema.validate(mapper.convertValue(case["placeholder"], Any::class.java), placeholderSchema).isEmpty(), case["name"].asString())
+        }
+    }
+
+    @Test
+    fun `rich text v2 and a text's content keep v1's definitions, apart from what they add`() {
+        @Suppress("UNCHECKED_CAST")
+        fun defs(schema: String) = mapper.convertValue(read("schemas/$schema")["\$defs"], Map::class.java) as Map<String, Any?>
+
+        @Suppress("UNCHECKED_CAST")
+        fun inline(defs: Map<String, Any?>) = ((defs["inlineNode"] as Map<String, Any?>)["oneOf"] as List<Map<String, Any?>>).map { it["\$ref"] }
+        val v1 = defs("richtext-block-v1.json")
+        mapOf("richtext-block-v2.json" to listOf("expression", "usedText"), "text-content-v1.json" to listOf("field")).forEach { (schema, added) ->
+            val defs = defs(schema)
+            assertEquals(v1 - "inlineNode", defs - "inlineNode" - added.toSet(), "$schema: the definitions it shares with v1")
+            assertEquals(inline(v1) + "#/\$defs/${added.first()}", inline(defs), "$schema: inline nodes")
         }
     }
 }

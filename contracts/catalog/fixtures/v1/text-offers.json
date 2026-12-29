@@ -1870,6 +1870,56 @@
         ]
       },
       "valid": false
+    },
+    {
+      "name": "expressions none",
+      "offer": {
+        "sources": [
+          {}
+        ],
+        "expressions": "none"
+      },
+      "valid": true
+    },
+    {
+      "name": "expressions texts",
+      "offer": {
+        "sources": [
+          {}
+        ],
+        "expressions": "texts"
+      },
+      "valid": true
+    },
+    {
+      "name": "expressions any",
+      "offer": {
+        "sources": [
+          {}
+        ],
+        "expressions": "any"
+      },
+      "valid": true
+    },
+    {
+      "name": "expressions is a known mode",
+      "offer": {
+        "sources": [
+          {}
+        ],
+        "expressions": "all"
+      },
+      "valid": false
+    },
+    {
+      "name": "expressions is a string",
+      "offer": {
+        "sources": [
+          {}
+        ],
+        "expressions": true
+      },
+      "valid": false
     }
   ],
   "comparisons": [

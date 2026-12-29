@@ -29,7 +29,7 @@ import app.epistola.template.model.ThemeRefOverride
  * | a data contract, parameter schema or data type schema (wire v9) | a `$ref` `epistola:dataType/{alias}/{key}` |
  * | a template's or data type's data example (wire v9) | an `$epistolaExample` `epistola:dataType/{alias}/{key}#{exampleKey}` |
  * | a template's data contract field that offers texts (wire v9) | `x-epistola-texts.sources[].catalog` and `texts[]` |
- * | a standard text block in a template's data example (wire v9) | `attrs.catalog` (with `attrs.text`) |
+ * | a text's alternative (wire v9) | the attribute key `<alias>.<key>` |
  *
  * The manifest's own references (`catalog.defaultTheme`, `catalog.quality`, the `dependencies` index) are checked where
  * the manifest is. A reference to the catalog itself names no alias; one that names the catalog's own
@@ -64,22 +64,12 @@ internal object CatalogReferences {
                 inDocument(resource.templateModel, "$path.templateModel", references)
                 resource.variants.forEachIndexed { index, variant ->
                     variant.templateModel?.let { inDocument(it, "$path.variants[$index].templateModel", references) }
-                    variant.attributes?.keys?.sorted()?.forEach { attribute ->
-                        val separator = attribute.indexOf(CatalogKeys.ATTRIBUTE_QUALIFIER_SEPARATOR)
-                        if (separator > 0) {
-                            references += Reference(
-                                "attribute",
-                                attribute.substring(separator + 1),
-                                attribute.substring(0, separator),
-                                "$path.variants[$index].attributes.$attribute",
-                            )
-                        }
-                    }
+                    variant.attributes?.keys?.let { inAttributeKeys(it, "$path.variants[$index].attributes", references) }
                 }
                 resource.quality?.let { inQualityBinding(it, "$path.quality", references) }
                 resource.dataModel?.let { inSchema(it, "$path.dataModel", references) }
                 resource.dataExamples.orEmpty().forEachIndexed { index, example -> inExample(example.data, "$path.dataExamples[$index].data", references) }
-                resource.dataModel?.let { inTextFields(it, resource.dataExamples.orEmpty(), path, references) }
+                resource.dataModel?.let { inTextFields(it, path, references) }
             }
             is StencilResource -> {
                 inDocument(resource.content, "$path.content", references)
@@ -101,7 +91,10 @@ internal object CatalogReferences {
             is AttributeResource -> resource.codeListBinding?.let { binding ->
                 binding.catalogKey?.let { references += Reference("codeList", binding.key, it, "$path.codeListBinding.catalogKey") }
             }
-            is TextResource -> resource.dataType?.let { inSchema(mapOf("\$ref" to it.ref), "$path.dataType", references) }
+            is TextResource -> {
+                resource.dataType?.let { inSchema(mapOf("\$ref" to it.ref), "$path.dataType", references) }
+                resource.alternatives.forEachIndexed { index, alternative -> inAttributeKeys(alternative.attributes.keys, "$path.alternatives[$index].attributes", references) }
+            }
             is CodeListResource, is ImageResource, is FontResource, is QualityProfileResource -> Unit
         }
         return references
@@ -109,11 +102,11 @@ internal object CatalogReferences {
 
     /**
      * The catalogs the fields of [dataModel] take standard texts from, and the texts of other catalogs
-     * [examples] name in those fields (wire v9, suite standard texts).
+     * they list by key (wire v9, suite standard texts). What a rich-text value says it used
+     * (`attrs.texts`) is for counting only and names no reference.
      */
     fun inTextFields(
         dataModel: Map<String, Any?>,
-        examples: List<DataExampleEntry>,
         path: String,
         references: MutableList<Reference>,
     ) {
@@ -125,12 +118,19 @@ internal object CatalogReferences {
                     source.texts.forEachIndexed { keyIndex, key -> references += Reference("text", key, alias, "$at/texts/$keyIndex") }
                 }
             }
-            examples.forEachIndexed { index, example ->
-                TextFields.valuesAt(example.data, field.dataPath).forEach { (dataPath, value) ->
-                    TextFields.standardTextsIn(value).forEach { block ->
-                        block.catalog?.let { references += Reference("text", block.text, it, "$path.dataExamples[$index].data.$dataPath") }
-                    }
-                }
+        }
+    }
+
+    /** The attributes of other catalogs [keys] name (`<alias>.<key>`), as a variant's or a text alternative's attributes at [path]. */
+    private fun inAttributeKeys(
+        keys: Collection<String>,
+        path: String,
+        references: MutableList<Reference>,
+    ) {
+        keys.sorted().forEach { attribute ->
+            val separator = attribute.indexOf(CatalogKeys.ATTRIBUTE_QUALIFIER_SEPARATOR)
+            if (separator > 0) {
+                references += Reference("attribute", attribute.substring(separator + 1), attribute.substring(0, separator), "$path.$attribute")
             }
         }
     }

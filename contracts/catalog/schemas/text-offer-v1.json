@@ -2,7 +2,7 @@
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "$id": "https://epistola.app/schemas/text-offer-v1.json",
     "title": "TextOffer",
-    "description": "An enforceable offer shared by every template variant. Sources are unioned, with no implicit own catalog. An omitted catalog means own only; * means own plus all declared dependencies. Within each source, explicit text keys and any matching tag are additive. With neither selector, all eligible texts of that source are offered. Eligibility also requires the data type and applicable wording. Results are deduplicated by resolved catalog, text and subject.",
+    "description": "The standard texts a rich-text field offers a person to pick, shared by every template variant, and the most the field's value may hold of expressions. Sources are unioned, with no implicit own catalog. An omitted catalog means own only; * means own plus all declared dependencies. Within each source, explicit text keys and any matching tag are additive. With neither selector, all eligible texts of that source are offered. Eligibility also requires the data type and applicable wording. Results are deduplicated by resolved catalog, text and subject. A value may hold a text the field does not offer: the field is rich text. expressions is none, texts (only those of the texts the field offers) or any; texts when left out on a richtext-block-v2 field. A richtext-block-v1 field holds none.",
     "type": "object",
     "required": [
         "sources"
@@ -16,6 +16,14 @@
             "items": {
                 "$ref": "#/$defs/TextSource"
             }
+        },
+        "expressions": {
+            "description": "Which expressions the field's value may hold, at most: none, texts (those of the texts the field offers) or any. A request may ask for less, never for more.",
+            "enum": [
+                "none",
+                "texts",
+                "any"
+            ]
         }
     },
     "additionalProperties": false,

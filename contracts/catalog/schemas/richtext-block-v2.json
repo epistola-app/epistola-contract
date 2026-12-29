@@ -2,24 +2,35 @@
     "$id": "https://epistola.app/schemas/richtext-block-v2.json",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "title": "Epistola Rich Text (block) v2",
-    "description": "ProseMirror document subset accepted as a *block* rich-text value: v1 plus standard texts. Allowed nodes: doc, paragraph, hard_break, bullet_list, ordered_list, list_item, text, standardText and field. A standardText block names a standard text of a catalog by its key: without content it is that text as it is, which is filled in from the document's data; with content it is a person's version of that text. A field is an inline atom inside a standardText block's content, a mark: it names a placeholder of that text by its id, and is filled in from the document's data when the document is accepted. A value of this schema never holds a path or an expression. A list item starts with a paragraph, optionally followed by further blocks (paragraphs or nested bullet/ordered lists), matching the editor's 'paragraph block*' content model. Allowed marks: strong, em, underline, strikethrough, subscript, superscript, link, textStyle. Headings are reserved for future versions. Every v1 value is a v2 value.",
+    "description": "ProseMirror document subset accepted as a *block* rich-text value: v1 plus expressions. Allowed nodes: doc, paragraph, hard_break, bullet_list, ordered_list, list_item, text and expression. An expression is an inline atom holding one JSONata expression, evaluated against the document's data when the document is generated and printed as text; which expressions a field accepts is the field's expression mode (x-epistola-texts). Text is printed as written: {{...}} in text is never evaluated. The document may say which standard texts it used (attrs.texts), for counting only. A list item starts with a paragraph, optionally followed by further blocks (paragraphs or nested bullet/ordered lists), matching the editor's 'paragraph block*' content model. Allowed marks: strong, em, underline, strikethrough, subscript, superscript, link, textStyle. Headings are reserved for future versions. Every v1 value is a v2 value.",
     "type": "object",
-    "required": ["type", "content"],
+    "required": [
+        "type",
+        "content"
+    ],
     "properties": {
         "type": {
             "const": "doc"
         },
+        "attrs": {
+            "type": "object",
+            "properties": {
+                "texts": {
+                    "description": "The standard texts this value was made from, for counting how often a text is used. It changes nothing in the document: nothing is filled in or refused because of it.",
+                    "type": "array",
+                    "maxItems": 500,
+                    "uniqueItems": true,
+                    "items": {
+                        "$ref": "#/$defs/usedText"
+                    }
+                }
+            },
+            "additionalProperties": false
+        },
         "content": {
             "type": "array",
             "items": {
-                "oneOf": [
-                    {
-                        "$ref": "#/$defs/blockNode"
-                    },
-                    {
-                        "$ref": "#/$defs/standardText"
-                    }
-                ]
+                "$ref": "#/$defs/blockNode"
             }
         }
     },
@@ -40,7 +51,9 @@
         },
         "paragraph": {
             "type": "object",
-            "required": ["type"],
+            "required": [
+                "type"
+            ],
             "properties": {
                 "type": {
                     "const": "paragraph"
@@ -60,16 +73,27 @@
         },
         "bulletList": {
             "type": "object",
-            "required": ["type", "content"],
+            "required": [
+                "type",
+                "content"
+            ],
             "properties": {
                 "type": {
-                    "enum": ["bullet_list", "bulletList"]
+                    "enum": [
+                        "bullet_list",
+                        "bulletList"
+                    ]
                 },
                 "attrs": {
                     "type": "object",
                     "properties": {
                         "listStyle": {
-                            "enum": ["disc", "circle", "square", "dash"]
+                            "enum": [
+                                "disc",
+                                "circle",
+                                "square",
+                                "dash"
+                            ]
                         }
                     },
                     "additionalProperties": false
@@ -85,10 +109,16 @@
         },
         "orderedList": {
             "type": "object",
-            "required": ["type", "content"],
+            "required": [
+                "type",
+                "content"
+            ],
             "properties": {
                 "type": {
-                    "enum": ["ordered_list", "orderedList"]
+                    "enum": [
+                        "ordered_list",
+                        "orderedList"
+                    ]
                 },
                 "attrs": {
                     "type": "object",
@@ -120,10 +150,16 @@
         },
         "listItem": {
             "type": "object",
-            "required": ["type", "content"],
+            "required": [
+                "type",
+                "content"
+            ],
             "properties": {
                 "type": {
-                    "enum": ["list_item", "listItem"]
+                    "enum": [
+                        "list_item",
+                        "listItem"
+                    ]
                 },
                 "content": {
                     "type": "array",
@@ -149,13 +185,16 @@
                     "$ref": "#/$defs/hardBreak"
                 },
                 {
-                    "$ref": "#/$defs/field"
+                    "$ref": "#/$defs/expression"
                 }
             ]
         },
         "textNode": {
             "type": "object",
-            "required": ["type", "text"],
+            "required": [
+                "type",
+                "text"
+            ],
             "properties": {
                 "type": {
                     "const": "text"
@@ -172,33 +211,50 @@
             },
             "additionalProperties": false
         },
-        "field": {
-            "description": "A mark for one placeholder of the standard text whose block it is in. It holds no path and no expression: the id names the placeholder, and the text says what it is. Outside a standardText block it is refused.",
+        "hardBreak": {
             "type": "object",
-            "required": ["type", "attrs"],
+            "required": [
+                "type"
+            ],
             "properties": {
                 "type": {
-                    "const": "field"
+                    "enum": [
+                        "hard_break",
+                        "hardBreak"
+                    ]
+                }
+            },
+            "additionalProperties": false
+        },
+        "expression": {
+            "description": "One JSONata expression, evaluated against the document's data when the document is generated; its result is printed as text, with the marks of the node. The same node as an expression in a template's text.",
+            "type": "object",
+            "required": [
+                "type",
+                "attrs"
+            ],
+            "properties": {
+                "type": {
+                    "const": "expression"
                 },
                 "attrs": {
                     "type": "object",
-                    "required": ["id"],
+                    "required": [
+                        "expression"
+                    ],
                     "properties": {
-                        "id": {
-                            "description": "The id of the placeholder in the text.",
+                        "expression": {
+                            "description": "The JSONata expression.",
                             "type": "string",
-                            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
-                            "maxLength": 50
+                            "minLength": 1,
+                            "maxLength": 2000
                         },
                         "label": {
-                            "description": "What the placeholder is called, for a screen to show where there is no value. Ignored when the document is accepted.",
-                            "type": ["string", "null"],
-                            "maxLength": 200
-                        },
-                        "value": {
-                            "description": "The value a screen shows in the placeholder. Ignored when the document is accepted, which reads the value from the data.",
-                            "type": ["string", "null"],
-                            "maxLength": 2000
+                            "description": "What the value is called, for a screen to show in place of the expression. Ignored when the document is generated.",
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200,
+                            "pattern": "\\S"
                         }
                     },
                     "additionalProperties": false
@@ -208,16 +264,6 @@
                     "items": {
                         "$ref": "#/$defs/mark"
                     }
-                }
-            },
-            "additionalProperties": false
-        },
-        "hardBreak": {
-            "type": "object",
-            "required": ["type"],
-            "properties": {
-                "type": {
-                    "enum": ["hard_break", "hardBreak"]
                 }
             },
             "additionalProperties": false
@@ -252,27 +298,39 @@
         },
         "markStrong": {
             "type": "object",
-            "required": ["type"],
+            "required": [
+                "type"
+            ],
             "properties": {
                 "type": {
-                    "enum": ["strong", "bold"]
+                    "enum": [
+                        "strong",
+                        "bold"
+                    ]
                 }
             },
             "additionalProperties": false
         },
         "markEm": {
             "type": "object",
-            "required": ["type"],
+            "required": [
+                "type"
+            ],
             "properties": {
                 "type": {
-                    "enum": ["em", "italic"]
+                    "enum": [
+                        "em",
+                        "italic"
+                    ]
                 }
             },
             "additionalProperties": false
         },
         "markUnderline": {
             "type": "object",
-            "required": ["type"],
+            "required": [
+                "type"
+            ],
             "properties": {
                 "type": {
                     "const": "underline"
@@ -282,17 +340,24 @@
         },
         "markStrikethrough": {
             "type": "object",
-            "required": ["type"],
+            "required": [
+                "type"
+            ],
             "properties": {
                 "type": {
-                    "enum": ["strike", "strikethrough"]
+                    "enum": [
+                        "strike",
+                        "strikethrough"
+                    ]
                 }
             },
             "additionalProperties": false
         },
         "markSubscript": {
             "type": "object",
-            "required": ["type"],
+            "required": [
+                "type"
+            ],
             "properties": {
                 "type": {
                     "const": "subscript"
@@ -302,7 +367,9 @@
         },
         "markSuperscript": {
             "type": "object",
-            "required": ["type"],
+            "required": [
+                "type"
+            ],
             "properties": {
                 "type": {
                     "const": "superscript"
@@ -312,14 +379,19 @@
         },
         "markLink": {
             "type": "object",
-            "required": ["type", "attrs"],
+            "required": [
+                "type",
+                "attrs"
+            ],
             "properties": {
                 "type": {
                     "const": "link"
                 },
                 "attrs": {
                     "type": "object",
-                    "required": ["href"],
+                    "required": [
+                        "href"
+                    ],
                     "properties": {
                         "href": {
                             "type": "string",
@@ -332,7 +404,10 @@
                             "type": "string"
                         },
                         "title": {
-                            "type": ["string", "null"]
+                            "type": [
+                                "string",
+                                "null"
+                            ]
                         }
                     },
                     "additionalProperties": false
@@ -342,7 +417,9 @@
         },
         "markTextStyle": {
             "type": "object",
-            "required": ["type"],
+            "required": [
+                "type"
+            ],
             "properties": {
                 "type": {
                     "const": "textStyle"
@@ -360,44 +437,24 @@
             },
             "additionalProperties": false
         },
-        "standardText": {
-            "description": "A standard text, named by its key. Without content: the text as it is, in the document's language, filled in from the document's data. With content: a person's version of it, printed as written, with each field in it filled in. Allowed only directly in the document, and only in the value of a field that offers the text (x-epistola-texts).",
+        "usedText": {
+            "description": "A standard text, by its key, and the alias of its catalog when that is not the template's own.",
             "type": "object",
-            "required": ["type", "attrs"],
+            "required": [
+                "text"
+            ],
             "properties": {
-                "type": {
-                    "const": "standardText"
+                "text": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+                    "minLength": 3,
+                    "maxLength": 50
                 },
-                "attrs": {
-                    "type": "object",
-                    "required": ["text"],
-                    "properties": {
-                        "text": {
-                            "description": "The key of the text.",
-                            "type": "string",
-                            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
-                            "minLength": 3,
-                            "maxLength": 50
-                        },
-                        "catalog": {
-                            "description": "The alias, in the template's catalog, of the catalog the text is in. Left out for a text of the template's own catalog.",
-                            "type": ["string", "null"],
-                            "minLength": 1,
-                            "maxLength": 50
-                        },
-                        "about": {
-                            "description": "The field of the text's data type its values are read from (case), when the data contract has more than one. An empty string names the data's root. Left out when there is one such field.",
-                            "type": ["string", "null"],
-                            "maxLength": 500
-                        }
-                    },
-                    "additionalProperties": false
-                },
-                "content": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/$defs/blockNode"
-                    }
+                "catalog": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$",
+                    "minLength": 3,
+                    "maxLength": 50
                 }
             },
             "additionalProperties": false

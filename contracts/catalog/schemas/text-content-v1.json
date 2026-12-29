@@ -2,7 +2,7 @@
     "$id": "https://epistola.app/schemas/text-content-v1.json",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "title": "TextContent",
-    "description": "Authored standard text: rich text with expression placeholders and labelled blanks. Each placeholder has a unique id and a label. A computed placeholder evaluates one JSONata expression against its data-type subject, with explicit optionality and formatting. No direct path representation is accepted. Letter data names these placeholders by id only.",
+    "description": "Authored standard text: rich text whose field nodes name a placeholder of the text by its id. The text defines its placeholders once (an expression over its data type, or a blank); its wording uses each as often as it needs. Not a schema for data: a data contract cannot refer to it.",
     "type": "object",
     "required": [
         "type",
@@ -197,7 +197,7 @@
             "additionalProperties": false
         },
         "field": {
-            "description": "An expression placeholder, or a labelled blank with no expression.",
+            "description": "A placeholder of the text, by its id: the text's placeholders say what it is.",
             "type": "object",
             "required": [
                 "type",
@@ -210,72 +210,16 @@
                 "attrs": {
                     "type": "object",
                     "required": [
-                        "id",
-                        "label"
+                        "id"
                     ],
                     "properties": {
                         "id": {
-                            "description": "What a letter's data names the placeholder by. Unique in the document.",
+                            "description": "The id of one of the text's placeholders.",
                             "type": "string",
                             "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
                             "maxLength": 50
-                        },
-                        "format": {
-                            "$ref": "#/$defs/PlaceholderFormat"
-                        },
-                        "expression": {
-                            "description": "JSONata evaluated on the server against the matched data-type subject; its result is printed as text.",
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 2000
-                        },
-                        "optional": {
-                            "description": "Whether an empty expression result is allowed. Omitted or false means a value is required; independent of the data contract required list.",
-                            "type": "boolean"
-                        },
-                        "label": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 200,
-                            "pattern": "\\S"
                         }
                     },
-                    "allOf": [
-                        {
-                            "if": {
-                                "anyOf": [
-                                    {
-                                        "required": [
-                                            "format"
-                                        ],
-                                        "properties": {
-                                            "format": {}
-                                        }
-                                    },
-                                    {
-                                        "required": [
-                                            "optional"
-                                        ],
-                                        "properties": {
-                                            "optional": {}
-                                        }
-                                    }
-                                ],
-                                "properties": {
-                                    "format": {},
-                                    "optional": {}
-                                }
-                            },
-                            "then": {
-                                "required": [
-                                    "expression"
-                                ],
-                                "properties": {
-                                    "expression": {}
-                                }
-                            }
-                        }
-                    ],
                     "additionalProperties": false
                 },
                 "marks": {
@@ -469,54 +413,6 @@
                     "additionalProperties": false
                 }
             },
-            "additionalProperties": false
-        },
-        "PlaceholderFormat": {
-            "type": "object",
-            "required": [
-                "type"
-            ],
-            "properties": {
-                "type": {
-                    "enum": [
-                        "date",
-                        "date-time",
-                        "number",
-                        "boolean",
-                        "uppercase",
-                        "lowercase",
-                        "capitalized"
-                    ]
-                },
-                "pattern": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 50
-                }
-            },
-            "allOf": [
-                {
-                    "if": {
-                        "required": [
-                            "pattern"
-                        ],
-                        "properties": {
-                            "pattern": {}
-                        }
-                    },
-                    "then": {
-                        "properties": {
-                            "type": {
-                                "enum": [
-                                    "date",
-                                    "date-time",
-                                    "number"
-                                ]
-                            }
-                        }
-                    }
-                }
-            ],
             "additionalProperties": false
         }
     }
