@@ -225,7 +225,7 @@ object TextFields {
     /**
      * What is wrong with the placeholders of [content], a text's content, that its schema cannot say:
      * an id used twice and an expression in a text without a data type. The content schema checks
-     * labels, formatting and the absence of the former path representation.
+     * labels and formatting, and that no placeholder holds a path.
      */
     fun placeholderProblems(content: Any?, hasDataType: Boolean): List<String> {
         val problems = mutableListOf<String>()

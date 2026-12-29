@@ -1403,9 +1403,10 @@ TextOptionsResponse:
     catalog alias (the own catalog when omitted, or own plus all declared dependencies for `*`),
     with an explicit text key or any matching tag; neither selector means all texts of that source.
     A wildcard never searches unrelated tenant catalogs. Sources are unioned, with no implicit own
-    catalog, and options are deduplicated by resolved catalog, text and subject. A text must also have wording in the letter's
-    language and have no data type or a matching field in the template's data contract. The source
-    policy is shared by every variant; clients ask this endpoint rather than evaluating it.
+    catalog, and options are deduplicated by resolved catalog, text and subject. A text must also
+    have wording in the letter's language and have no data type or a matching field in the
+    template's data contract. The source policy is shared by every variant; clients ask this
+    endpoint rather than evaluating it.
   required:
     - variant
     - language

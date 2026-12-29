@@ -90,8 +90,8 @@ libraries.
   placeholder with an `id` and `label`: an `expression` over the text's data type, with explicit
   `optional` and formatting settings, or a labelled blank. Formatting is an object with a `type`
   (date, date-time, number, boolean, uppercase, lowercase or capitalized) and an optional date/number
-  `pattern`. The former direct `path` representation is refused. Labels and optionality no longer
-  change implicitly with the data type. It is not a schema for data: a data contract cannot refer to it.
+  `pattern`. A placeholder holds no path: a single field is the expression that names it. It is not
+  a schema for data: a data contract cannot refer to it.
 - **Standard texts** (wire v9, additive). A `text` resource is written against a data type
   (`dataType: { "$ref": "epistola:dataType/…" }`, optional for a text of words and blanks only). It
   holds its wording per language in `alternatives`, each a `language` (BCP 47) and `content` (a
