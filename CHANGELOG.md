@@ -9,6 +9,20 @@ libraries.
 
 ## [Unreleased]
 
+### Security
+
+- **The .NET client no longer brings in a vulnerable `Microsoft.Bcl.Cryptography`.** Version 10.0.2
+  has a denial-of-service vulnerability of high severity (CVE-2026-128145, GHSA-jhxf-6qff-p2jg),
+  which NuGet's audit reported (NU1903) in every project that installs `Epistola.Contract.Client`.
+  It came in through `System.IdentityModel.Tokens.Jwt` 8.25.0; 8.26.0 needs the patched 10.0.16. No
+  code changes.
+- **`client-spring3-restclient` still resolves Spring Framework 6.2.19**, for which three advisories
+  have no open-source fix (CVE-2026-47889, CVE-2026-59281, CVE-2026-59282; the free 6.2 line has
+  ended, and only 7.0.9 is fixed). They concern serving requests, Jetty's reactive cookies, MVC's
+  `EscapedErrors` and data binding, none of which a `RestClient` client uses, and a Spring Boot 3
+  application takes its Spring version from Boot. The client is deprecated for this reason among
+  others: `client-spring4-restclient` (Spring Framework 7.0.11) is not affected.
+
 ## [2.1.2] - 2026-12-18
 
 ### Added
