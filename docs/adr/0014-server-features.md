@@ -46,6 +46,8 @@ Option 3. `PongDetailsDto` gains an optional `features`, a list of `ServerFeatur
 
 - A new request member whose effect a caller must rely on gets a name here in the same change.
   Echoing it in the response stays useful where one request can differ from the next.
+- `context` on a generation request came before this list and has no name. A result without `context`
+  shows that the server ignored it.
 - Until Suite reports `features`, a caller sees none, including for a feature Suite does have.
 - Two conformance scenarios hold every client to it: a list with a name it does not know, and a server
   without the list.
