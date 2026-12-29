@@ -147,7 +147,9 @@ PreviewDataHandling:
       description: |
         Required data that is missing: a value the data contract requires and the data leaves out,
         or an empty one it refuses, which is a null, an empty text, or a list or object with fewer
-        entries than required (`minItems`, `minProperties`). Omitted or null: `refuse`.
+        entries than required (`minItems`, `minProperties`). `validateTemplateData` and
+        `template-data-invalid` list such an empty value under `invalidFields`, not `missingFields`.
+        Omitted or null: `refuse`.
       example: mark
     invalid:
       oneOf:
@@ -175,8 +177,8 @@ PreviewFaultHandling:
   x-experimental: true
   description: |
     What a preview does with data that breaks the data contract (alpha): `refuse` answers 400
-    `template-data-invalid` and renders nothing, as generation does; `mark` renders the preview and
-    marks each place in the document that needs the data.
+    `template-data-invalid` and renders nothing; `mark` renders the preview and marks each
+    place in the document that needs the data.
   enum: [refuse, mark]
 
 PreviewUsageHandling:

@@ -35,6 +35,7 @@ libraries.
 
 ### Added
 
+- The README says how to check that a package comes from us, with the fingerprint of our signing key.
 - **A theme can inherit from other themes** (contract ADR 0015, epistola-suite#1550). `inheritsFrom` lists
   themes of the same catalog, or of a declared dependency by its alias; the theme then holds only what
   differs. A later theme in the list wins over an earlier one, and the theme over all of them, with at
@@ -261,6 +262,11 @@ libraries.
   named every keyword beside a `$ref` that it does not list, `x-epistola-texts` included, so a draft 7
   data contract whose rich-text field offers standard texts could not get a field of a data type. No
   dialect judges data by a keyword it does not know, so an `x-` keyword is let through.
+- **The descriptions of `dataHandling` and `ServerFeature` said things the API does not do.** Only texts
+  change. Generation accepts data that breaks the data contract and the item fails when it renders; it
+  does not refuse the request. An empty value the contract refuses is missing to `dataHandling` but in
+  `invalidFields` of `validateTemplateData`. That operation cannot check a draft by its `releaseId`.
+  `context` on a generation request has no name in `ServerFeature`.
 
 ## [2.1.1] - 2026-11-20
 

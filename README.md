@@ -373,7 +373,8 @@ Central limits how many releases an organization publishes a month, so those are
 
 **Signed packages:** every package of a release and a pre-release is attached to the GitHub release,
 with its signature (`<file>.asc`, by the key that signs the Maven artifacts) next to it. Our own
-registry, `packages.epistola.app`, takes them from there.
+registry, `packages.epistola.app`, takes them from there. [Checking a package](#checking-a-package)
+says how to check one.
 
 The workflow will:
 1. **Validate** - The tag's `major.minor` matches the spec, the commit is on an allowed branch, and
@@ -565,6 +566,58 @@ cosign verify ghcr.io/epistola-app/epistola-contract/mock-server:${VERSION} \
   --certificate-identity="https://github.com/epistola-app/epistola-contract/.github/workflows/mock-server.yml@refs/tags/v${VERSION}" \
   --certificate-oidc-issuer="https://token.actions.githubusercontent.com"
 ```
+
+## Checking a Package
+
+A signature shows that a package comes from us and that nobody changed it. Every package has one from
+2.2.0-rc.3 on: `<file>.asc`, next to the file on the [GitHub release](https://github.com/epistola-app/epistola-contract/releases).
+Maven artifacts have had one for longer, and carry it on Maven Central and `packages.epistola.app` too.
+All are made with this key, [`signing-key.asc`](signing-key.asc):
+
+```
+9ADB 8729 8F6C A9AD E75F  C335 2B9D 7373 4210 2D96   Epistola <admin@epistola.app>
+```
+
+It is on `keyserver.ubuntu.com` too, but anyone can put a key with our name on a key server, so
+compare the fingerprint. The mock-server image is
+signed in [another way](#mock-server-docker-image).
+
+### One file
+
+```bash
+curl -s https://raw.githubusercontent.com/epistola-app/epistola-contract/main/signing-key.asc | gpg --import
+gpg --verify epistola.app-epistola-catalog-2.2.0.tgz.asc epistola.app-epistola-catalog-2.2.0.tgz
+```
+
+It must say `Good signature` and show the fingerprint above. The warning that the key is not certified
+only means that you have not marked it as trusted yourself.
+
+npm, NuGet and pip do not look at these signatures. A lock file with checksums does notice when a
+package changes after you first installed it.
+
+### Gradle
+
+Gradle checks the signatures at every build with
+[dependency verification](https://docs.gradle.org/current/userguide/dependency_verification.html). Put
+`signing-key.asc` in your project as `gradle/verification-keyring.keys`, and this in
+`gradle/verification-metadata.xml`:
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<verification-metadata xmlns="https://schema.gradle.org/dependency-verification">
+   <configuration>
+      <verify-metadata>true</verify-metadata>
+      <verify-signatures>true</verify-signatures>
+      <trusted-keys>
+         <trusted-key id="9ADB87298F6CA9ADE75FC3352B9D737342102D96" group="app.epistola.contract"/>
+      </trusted-keys>
+   </configuration>
+</verification-metadata>
+```
+
+This turns the check on for all your dependencies. `./gradlew --write-verification-metadata pgp,sha256 build`
+adds the others as they are now. Keys that are not in the keyring file come from public key servers;
+`--export-keys` adds them to the file.
 
 ## Using in Your Project
 
