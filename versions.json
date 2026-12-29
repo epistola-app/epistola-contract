@@ -1,6 +1,13 @@
 {
-  "latest": "v2.1.1",
+  "latest": "v2.1.3",
   "versions": [
+    {
+      "version": "v2.1.3",
+      "path": "/v2.1.3/",
+      "label": "2.1.3",
+      "releaseDate": "2026-12-29",
+      "status": "current"
+    },
     {
       "version": "v2.2.0-rc.3",
       "path": "/v2.2.0-rc.3/",
