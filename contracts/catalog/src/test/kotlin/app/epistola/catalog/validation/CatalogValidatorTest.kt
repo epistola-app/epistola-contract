@@ -1186,6 +1186,10 @@ class CatalogValidatorTest {
         assertTrue(valid(doc(paragraph(text("Plain")))), "every v1 value is a v2 value")
         assertTrue(valid(doc(paragraph(text("Own words"))) + ("attrs" to used)), "the texts it used")
         assertTrue(valid(doc(paragraph(text("Own words"))) + ("attrs" to mapOf("texts" to listOf(mapOf("text" to "nowhere-text"))))), "counting only: a text nowhere is no finding")
+        assertTrue(valid(doc(paragraph(text("Because "), blank("Reason")))), "a blank, by its label")
+        assertFalse(valid(doc(paragraph(mapOf("type" to "blank", "attrs" to emptyMap<String, Any?>())))), "a blank has a label")
+        assertFalse(valid(doc(paragraph(mapOf("type" to "blank", "attrs" to mapOf("label" to "Reason", "id" to "reason"))))), "a blank is a label only")
+        assertFalse(valid(doc(paragraph(blank("Reason"))), ref = "https://epistola.app/schemas/richtext-block-v1.json"), "v1 has no blanks")
         assertFalse(valid(doc(paragraph(expression("name"))), ref = "https://epistola.app/schemas/richtext-block-v1.json"), "v1 has no expressions")
         assertFalse(valid(doc(paragraph(mapOf("type" to "expression", "attrs" to emptyMap<String, Any?>())))), "an expression node holds one")
         assertFalse(valid(doc(paragraph(mapOf("type" to "expression", "attrs" to mapOf("expression" to "name", "isNew" to true))))), "no editor state")
@@ -1386,6 +1390,7 @@ class CatalogValidatorTest {
         assertTrue(value in report(field, example("remark" to withExpression)).codes(), "a field without an offer takes no expression")
         assertTrue(value in report(mode("none"), example("explanation" to withExpression)).codes(), "nor one whose mode is none")
         assertTrue(value in report(field, example("explanation" to doc(paragraph(expression("case.(", "Broken"))))).codes(), "an expression can be read")
+        assertTrue(value in report(field, example("explanation" to doc(paragraph(text("Because "), blank("Reason"))))).codes(), "an example has every blank filled in")
         assertTrue(value !in report(field, example("explanation" to doc(paragraph(text("Own words"))) + ("attrs" to mapOf("texts" to listOf(mapOf("text" to "nowhere-text")))))).codes(), "a used text is not checked")
     }
 
@@ -1480,6 +1485,9 @@ class CatalogValidatorTest {
 
     /** A placeholder, in a text's content. */
     private fun placeholder(id: String): Map<String, Any?> = field(mapOf("id" to id))
+
+    /** A blank, in a letter's rich text. */
+    private fun blank(label: String): Map<String, Any?> = mapOf("type" to "blank", "attrs" to mapOf("label" to label))
 
     /** An expression node, in a letter's rich text. */
     private fun expression(expression: String, label: String? = null): Map<String, Any?> = mapOf("type" to "expression", "attrs" to listOfNotNull("expression" to expression, label?.let { "label" to it }).toMap())

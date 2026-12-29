@@ -81,8 +81,9 @@ libraries.
   conformance scenarios hold all five clients to sending it as given and reading it back.
 - **Built-in schema `richtext-block-v2`**: v1 plus expressions (suite ADR 0059). An inline
   `expression` node holds JSONata (`attrs.expression`) that is evaluated against the document's
-  data when it is generated, and an optional `label` for a screen to show. Text is printed as
-  written: `{{…}}` in a text node is never evaluated in v2. An optional `attrs.texts` on the document
+  data when it is generated, and an optional `label` for a screen to show. An inline `blank` node,
+  with a `label`, is a place a person still has to fill in; a value that holds one is refused when
+  the document is generated, and in a data example. Text is printed as written: `{{…}}` in a text node is never evaluated in v2. An optional `attrs.texts` on the document
   lists the standard texts the value was based on (`text`, and `catalog` for another catalog's), for
   counting only: it is never refused and names no reference. Every v1 value is a v2 value; v1 is
   unchanged.
@@ -124,7 +125,9 @@ libraries.
   option is ready rich text for the field: in a `richtext-block-v2` field each placeholder that
   reads data is an `expression` node over the document's data at the field's place in it, with the
   placeholder's label, evaluated when the document is generated; with `expressions` `none`, and in
-  a `richtext-block-v1` field, it is the value as words. A blank is its label in square brackets.
+  a `richtext-block-v1` field, it is the value as words. A blank, and with `none` a value the data
+  sent leaves out, is a `blank` node; only a `richtext-block-v1` field has its label in square
+  brackets instead.
   `missing` lists what the data sent leaves unfilled, and `reference` is what to list in the value's
   `attrs.texts`. The response names the release and variant to use for generation, and the
   `expressions` mode it used; `tags`, `query` and `limit` narrow the answer.
@@ -134,6 +137,8 @@ libraries.
   and never raises it. A value that holds more than its field then allows, or a `getTextOptions`
   request that asks for more than the field allows, is refused with `validation-error`, new code
   `text-expressions-not-allowed`. Omitted: what each field allows. A server before 2.2 ignores it.
+  A rich-text value that holds a `blank` node is refused, whatever the mode, with new code
+  `text-blank-unfilled`.
 - **Catalog wire v9: data types** (contract ADR 0009). A `dataType` resource holds one reusable JSON
   Schema that data contracts, stencil parameter schemas and other data types include with
   `$ref: epistola:dataType/{key}`, or `epistola:dataType/{alias}/{key}` for another catalog. An

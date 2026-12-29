@@ -2,7 +2,7 @@
     "$id": "https://epistola.app/schemas/richtext-block-v2.json",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "title": "Epistola Rich Text (block) v2",
-    "description": "ProseMirror document subset accepted as a *block* rich-text value: v1 plus expressions. Allowed nodes: doc, paragraph, hard_break, bullet_list, ordered_list, list_item, text and expression. An expression is an inline atom holding one JSONata expression, evaluated against the document's data when the document is generated and printed as text; which expressions a field accepts is the field's expression mode (x-epistola-texts). Text is printed as written: {{...}} in text is never evaluated. The document may say which standard texts it used (attrs.texts), for counting only. A list item starts with a paragraph, optionally followed by further blocks (paragraphs or nested bullet/ordered lists), matching the editor's 'paragraph block*' content model. Allowed marks: strong, em, underline, strikethrough, subscript, superscript, link, textStyle. Headings are reserved for future versions. Every v1 value is a v2 value.",
+    "description": "ProseMirror document subset accepted as a *block* rich-text value: v1 plus expressions. Allowed nodes: doc, paragraph, hard_break, bullet_list, ordered_list, list_item, text, expression and blank. An expression is an inline atom holding one JSONata expression, evaluated against the document's data when the document is generated and printed as text; which expressions a field accepts is the field's expression mode (x-epistola-texts). A blank is an inline atom with a label: a place a person still has to fill in with words; a value that holds one is refused when the document is generated. Text is printed as written: {{...}} in text is never evaluated. The document may say which standard texts it used (attrs.texts), for counting only. A list item starts with a paragraph, optionally followed by further blocks (paragraphs or nested bullet/ordered lists), matching the editor's 'paragraph block*' content model. Allowed marks: strong, em, underline, strikethrough, subscript, superscript, link, textStyle. Headings are reserved for future versions. Every v1 value is a v2 value.",
     "type": "object",
     "required": [
         "type",
@@ -186,6 +186,9 @@
                 },
                 {
                     "$ref": "#/$defs/expression"
+                },
+                {
+                    "$ref": "#/$defs/blank"
                 }
             ]
         },
@@ -251,6 +254,41 @@
                         },
                         "label": {
                             "description": "What the value is called, for a screen to show in place of the expression. Ignored when the document is generated.",
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200,
+                            "pattern": "\\S"
+                        }
+                    },
+                    "additionalProperties": false
+                },
+                "marks": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/mark"
+                    }
+                }
+            },
+            "additionalProperties": false
+        },
+        "blank": {
+            "description": "A place a person still has to fill in with words, shown by its label. A value that holds one is refused when the document is generated: replace it.",
+            "type": "object",
+            "required": [
+                "type",
+                "attrs"
+            ],
+            "properties": {
+                "type": {
+                    "const": "blank"
+                },
+                "attrs": {
+                    "type": "object",
+                    "required": [
+                        "label"
+                    ],
+                    "properties": {
+                        "label": {
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 200,

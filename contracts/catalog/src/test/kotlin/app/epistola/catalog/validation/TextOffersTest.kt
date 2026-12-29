@@ -133,10 +133,15 @@ class TextOffersTest {
         @Suppress("UNCHECKED_CAST")
         fun inline(defs: Map<String, Any?>) = ((defs["inlineNode"] as Map<String, Any?>)["oneOf"] as List<Map<String, Any?>>).map { it["\$ref"] }
         val v1 = defs("richtext-block-v1.json")
-        mapOf("richtext-block-v2.json" to listOf("expression", "usedText"), "text-content-v1.json" to listOf("field")).forEach { (schema, added) ->
+        // Each schema's own definitions, and those of them that are inline nodes.
+        mapOf(
+            "richtext-block-v2.json" to (listOf("expression", "blank", "usedText") to listOf("expression", "blank")),
+            "text-content-v1.json" to (listOf("field") to listOf("field")),
+        ).forEach { (schema, own) ->
+            val (added, inlineAdded) = own
             val defs = defs(schema)
             assertEquals(v1 - "inlineNode", defs - "inlineNode" - added.toSet(), "$schema: the definitions it shares with v1")
-            assertEquals(inline(v1) + "#/\$defs/${added.first()}", inline(defs), "$schema: inline nodes")
+            assertEquals(inline(v1) + inlineAdded.map { "#/\$defs/$it" }, inline(defs), "$schema: inline nodes")
         }
     }
 }

@@ -143,6 +143,9 @@ object TextFields {
     /** The node of an expression in rich text. */
     const val EXPRESSION: String = "expression"
 
+    /** The node of a blank in rich text: a place a person still has to fill in, refused at generation. */
+    const val BLANK: String = "blank"
+
     /** The attribute that holds an alternative's language. */
     const val LOCALE: String = "system.locale"
 
@@ -305,6 +308,9 @@ object TextFields {
 
     /** The expressions of the `expression` nodes in [value], a rich-text value, in order. */
     fun expressionsIn(value: Any?): List<String?> = mutableListOf<String?>().also { collect(value, EXPRESSION, "expression", it) }
+
+    /** The labels of the `blank` nodes in [value], a rich-text value, in order: what a person has not filled in yet. */
+    fun blanksIn(value: Any?): List<String?> = mutableListOf<String?>().also { collect(value, BLANK, "label", it) }
 
     /** The texts [value], a rich-text value, says it used (`attrs.texts`). */
     fun usedTextsIn(value: Any?): List<UsedText> {

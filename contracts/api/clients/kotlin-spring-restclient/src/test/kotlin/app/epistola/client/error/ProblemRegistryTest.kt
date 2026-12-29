@@ -65,7 +65,8 @@ class ProblemRegistryTest {
         assertEquals("context-too-large", KnownValidationCodes.CONTEXT_TOO_LARGE)
         assertEquals("interactive-generation-unavailable", KnownValidationCodes.INTERACTIVE_GENERATION_UNAVAILABLE)
         assertEquals("text-expressions-not-allowed", KnownValidationCodes.TEXT_EXPRESSIONS_NOT_ALLOWED)
-        assertEquals(74, KnownValidationCodes.ALL.size)
+        assertEquals("text-blank-unfilled", KnownValidationCodes.TEXT_BLANK_UNFILLED)
+        assertEquals(75, KnownValidationCodes.ALL.size)
         assertEquals(KnownValidationCodes.ALL.size, KnownValidationCodes.ALL.toSet().size)
     }
 

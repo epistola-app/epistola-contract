@@ -77,5 +77,6 @@ def test_the_validation_codes_are_generated_with_their_documented_values():
     assert KnownValidationCodes.CONTEXT_TOO_LARGE == "context-too-large"
     assert KnownValidationCodes.INTERACTIVE_GENERATION_UNAVAILABLE == "interactive-generation-unavailable"
     assert KnownValidationCodes.TEXT_EXPRESSIONS_NOT_ALLOWED == "text-expressions-not-allowed"
-    assert len(KnownValidationCodes.ALL) == 74
+    assert KnownValidationCodes.TEXT_BLANK_UNFILLED == "text-blank-unfilled"
+    assert len(KnownValidationCodes.ALL) == 75
     assert len(set(KnownValidationCodes.ALL)) == len(KnownValidationCodes.ALL)

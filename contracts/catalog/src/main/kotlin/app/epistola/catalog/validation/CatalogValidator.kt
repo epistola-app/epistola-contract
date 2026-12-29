@@ -392,8 +392,8 @@ object CatalogValidationCodes {
     const val TEXT_OFFER_MISPLACED = "CATALOG_TEXT_OFFER_MISPLACED"
 
     /**
-     * A data example holds an expression in a rich-text field whose mode allows none, or one that
-     * cannot be read (wire v9).
+     * A data example holds an expression in a rich-text field whose mode allows none, one that
+     * cannot be read, or a blank no one filled in (wire v9).
      */
     const val TEMPLATE_TEXT_VALUE_INVALID = "CATALOG_TEMPLATE_TEXT_VALUE_INVALID"
 
@@ -743,8 +743,8 @@ object ResourceValidator {
     /**
      * The fields of a template's data contract that offer standard texts or may hold expressions
      * ([TextFields]): each offer well formed and on a rich-text field, each text it lists by key one the
-     * catalog can reach, and in each data example no expression in a field whose mode allows none and
-     * none that cannot be read.
+     * catalog can reach, and in each data example no expression in a field whose mode allows none,
+     * none that cannot be read, and no blank.
      */
     private fun validateTextFields(
         dataModel: Map<String, Any?>,
@@ -788,6 +788,9 @@ object ResourceValidator {
                     }
                     expressions.forEach { expression ->
                         TextFields.readProblem(expression)?.let { findings.error(CatalogValidationCodes.TEMPLATE_TEXT_VALUE_INVALID, where, "an expression cannot be read: $it") }
+                    }
+                    TextFields.blanksIn(value).forEach { label ->
+                        findings.error(CatalogValidationCodes.TEMPLATE_TEXT_VALUE_INVALID, where, "holds the blank '$label', which a document cannot be generated with: fill it in")
                     }
                 }
             }

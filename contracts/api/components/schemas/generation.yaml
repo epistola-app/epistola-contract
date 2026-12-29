@@ -140,6 +140,8 @@ PreviewDocumentRequest:
         lowers, for every field, what the field's offer allows (`x-epistola-texts`), and never
         raises it. A value that holds more than its field then allows is refused with
         `validation-error`, code `text-expressions-not-allowed`, at that value's place in the data.
+        A value that holds a `blank` node is refused, whatever the mode, with code
+        `text-blank-unfilled`.
         Omitted or null: what each field allows. A server before 2.2 ignores it.
 
 PreviewDataHandling:
@@ -415,6 +417,8 @@ GenerateDocumentRequest:
         lowers, for every field, what the field's offer allows (`x-epistola-texts`), and never
         raises it. A value that holds more than its field then allows is refused with
         `validation-error`, code `text-expressions-not-allowed`, at that value's place in the data.
+        A value that holds a `blank` node is refused, whatever the mode, with code
+        `text-blank-unfilled`.
         Omitted or null: what each field allows. A server before 2.2 ignores it.
 
 InteractiveGenerationRequest:
@@ -752,6 +756,8 @@ BatchGenerationItem:
         lowers, for every field, what the field's offer allows (`x-epistola-texts`), and never
         raises it. A value that holds more than its field then allows is refused with
         `validation-error`, code `text-expressions-not-allowed`, at that value's place in the data.
+        A value that holds a `blank` node is refused, whatever the mode, with code
+        `text-blank-unfilled`.
         Omitted or null: what each field allows. A server before 2.2 ignores it.
 
 GenerateBatchRequest:
@@ -1518,8 +1524,10 @@ TextOption:
         with the placeholder's label as `label`. It is evaluated when the document is generated, so
         the letter prints the data it is generated with. With `none` each such placeholder is its
         value as the document would print it, as words. A blank, and with `none` a value the data
-        sent leaves out, is its label between square brackets, for the person to replace; `missing`
-        lists them.
+        sent leaves out, is a `blank` node with the placeholder's label, for the person to replace: a
+        value that still holds one is refused when the document is generated. In a
+        `richtext-block-v1` field, which has no blank nodes, it is its label between square brackets,
+        which nothing refuses. `missing` lists them.
       items:
         type: object
     missing:
@@ -1576,4 +1584,4 @@ TextOptionMissing:
       description: |
         `missing`: the data sent has no value for it and the placeholder is not optional; with
         expressions, the letter prints nothing there unless the data it is generated with has one.
-        `blank`: a person replaces its label with words.
+        `blank`: a person replaces it with words.
