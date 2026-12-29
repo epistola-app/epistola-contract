@@ -1392,7 +1392,7 @@ class CatalogValidatorTest {
     @Test
     fun `only a template's own data contract offers texts`() {
         val offer = mapOf("\$ref" to TextFields.FIELD_SCHEMA, TextFields.TEXTS to mapOf("sources" to listOf(mapOf("tags" to listOf("explanation")))))
-        val dataType = DataTypeResource("letter-part", "Letter part", schema = mapOf("type" to "object", "properties" to mapOf("explanation" to offer)))
+        val dataType = DataTypeResource("letter-part", "Letter part", schema = mapOf("type" to "object", "properties" to mapOf("explanation" to offer), "allOf" to listOf(mapOf("properties" to mapOf("note" to offer)))))
         val stencil = StencilResource("closing", "Closing", content = validDocument(), parameterSchema = mapOf("type" to "object", "properties" to mapOf("explanation" to offer)))
         val report = CatalogValidator.validate(
             archive(
@@ -1407,10 +1407,30 @@ class CatalogValidatorTest {
         )
 
         assertEquals(
-            listOf("resources/dataType/letter-part.json", "resources/stencil/closing.json"),
+            listOf("resources/dataType/letter-part.json", "resources/dataType/letter-part.json", "resources/stencil/closing.json"),
             report.findings.filter { it.code == CatalogValidationCodes.TEXT_OFFER_MISPLACED }.map { it.path.substringBefore(".resource") }.sorted(),
             report.findings.toString(),
         )
+    }
+
+    @Test
+    fun `an offer sits on a property the data contract names through properties and items only`() {
+        val offer = mapOf("\$ref" to TextFields.FIELD_SCHEMA, TextFields.TEXTS to mapOf("sources" to listOf(emptyMap<String, Any?>())))
+        fun misplaced(dataModel: Map<String, Any?>): List<String> {
+            val template = TemplateResource("letter", "Letter", dataModel = dataModel, templateModel = validDocument(), variants = emptyList())
+            return CatalogValidator.validate(
+                archive(
+                    manifest(resources = listOf(ResourceEntry("template", "letter", "Letter", detailUrl = "./resources/template/letter.json"))),
+                    mapOf("template/letter" to ResourceDetail(CURRENT_VERSION, template)),
+                ),
+            ).findings.filter { it.code == CatalogValidationCodes.TEXT_OFFER_MISPLACED }.map { it.path.substringAfter('#') }
+        }
+
+        assertEquals(emptyList(), misplaced(mapOf("type" to "object", "properties" to mapOf("notes" to mapOf("type" to "array", "items" to offer)))))
+        assertEquals(listOf("/allOf/0/properties/note"), misplaced(mapOf("type" to "object", "allOf" to listOf(mapOf("properties" to mapOf("note" to offer))))))
+        assertEquals(listOf("/\$defs/note"), misplaced(mapOf("type" to "object", "\$defs" to mapOf("note" to offer), "properties" to mapOf("note" to mapOf("\$ref" to "#/\$defs/note")))))
+        assertEquals(emptyList(), misplaced(mapOf("type" to "object", "properties" to mapOf(TextFields.TEXTS to mapOf("type" to "string")))), "a property may have that name")
+        assertEquals(listOf("/properties/choice/oneOf/0"), misplaced(mapOf("type" to "object", "properties" to mapOf("choice" to mapOf("oneOf" to listOf(offer, mapOf("type" to "null")))))))
     }
 
     private fun objectionCase(): DataTypeResource = DataTypeResource(

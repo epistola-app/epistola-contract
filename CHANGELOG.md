@@ -113,7 +113,9 @@ libraries.
   policy is shared across variants. `text-offer-v1.json`, generated TypeScript types and shared
   Kotlin/npm fixtures define its shape and matching rules. The validator checks text alternatives,
   data types and placeholders, and that a data example holds no expression a field does not allow.
-  Offers remain forbidden in data types and stencil parameters. `TextFields` exports the Kotlin rules
+  Offers remain forbidden in data types and stencil parameters, and in a template's data contract
+  anywhere but on a property it names through `properties` and `items` (not in `allOf`, `oneOf` or
+  `$defs`), at any depth. `TextFields` exports the Kotlin rules
   (`pick`, `ExpressionMode`); npm exports `textOfferProblems`, `textOfferTakes` and
   `narrowTextExpressions`. `DataContracts.dataTypeFields` locates typed subjects by identity,
   independent of aliases.

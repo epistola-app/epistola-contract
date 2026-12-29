@@ -155,6 +155,9 @@ object TextFields {
     const val MAX_TEXTS: Int = 500
     const val TAG_MAX_LENGTH: Int = 50
 
+    /** The keywords whose value maps names to schemas. */
+    private val NAME_MAPS = setOf("properties", "patternProperties", "\$defs", "definitions", "dependentSchemas")
+
     /** The scalar JSON types a placeholder can print. */
     private val SIMPLE_TYPES = setOf("string", "number", "integer", "boolean")
 
@@ -263,6 +266,36 @@ object TextFields {
 
     /** Every field in [schema], a data contract as written, in document order. */
     fun inSchema(schema: Map<String, Any?>): List<Field> = buildList { walk(schema, emptyList(), "", this) }
+
+    /** Every place in [schema] that carries [TEXTS], as JSON Pointers, at any depth and under any keyword. */
+    fun offersIn(schema: Map<String, Any?>): List<String> {
+        val found = mutableListOf<String>()
+
+        // A map of names to schemas holds no keywords: a property named x-epistola-texts is no offer.
+        fun visit(node: Any?, at: String, names: Boolean = false) {
+            when (node) {
+                is Map<*, *> -> {
+                    if (!names && node.containsKey(TEXTS)) found += at
+                    node.forEach { (key, value) ->
+                        if (names || key != TEXTS) visit(value, "$at/${escape(key.toString())}", !names && key in NAME_MAPS)
+                    }
+                }
+                is List<*> -> node.forEachIndexed { index, value -> visit(value, "$at/$index") }
+            }
+        }
+        visit(schema, "")
+        return found
+    }
+
+    /**
+     * Where [schema] carries [TEXTS] at a place [inSchema] does not reach ([offersIn]): inside `allOf`,
+     * `oneOf`, `$defs` or any keyword but `properties` and `items`. A consumer that reads the field
+     * view would see such an offer, so it is refused rather than left unchecked.
+     */
+    fun offersOutsideFields(schema: Map<String, Any?>): List<String> {
+        val reached = inSchema(schema).map { it.schemaPath }.toSet()
+        return offersIn(schema).filterNot { it in reached }
+    }
 
     /** The field at [dataPath] in [schema], if it is one ([inSchema]). */
     fun at(schema: Map<String, Any?>, dataPath: String): Field? = inSchema(schema).firstOrNull { it.dataPath == dataPath }

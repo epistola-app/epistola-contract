@@ -384,8 +384,10 @@ object CatalogValidationCodes {
     const val TEMPLATE_TEXT_FIELD_INVALID = "CATALOG_TEMPLATE_TEXT_FIELD_INVALID"
 
     /**
-     * An offer of texts ([TextFields.TEXTS]) is written where none is allowed: in a data type or in a
-     * stencil's parameters. Only a field of a template's own data contract offers texts (wire v9).
+     * An offer of texts ([TextFields.TEXTS]) is written where none is allowed: in a data type, in a
+     * stencil's parameters, or in a template's data contract anywhere but on a property it names
+     * through `properties` and `items` (inside `allOf`, `oneOf` or `$defs`, say). Only such a field of
+     * a template's own data contract offers texts (wire v9).
      */
     const val TEXT_OFFER_MISPLACED = "CATALOG_TEXT_OFFER_MISPLACED"
 
@@ -751,6 +753,13 @@ object ResourceValidator {
         path: String,
         findings: MutableList<CatalogValidationFinding>,
     ) {
+        TextFields.offersOutsideFields(dataModel).forEach { pointer ->
+            findings.error(
+                CatalogValidationCodes.TEXT_OFFER_MISPLACED,
+                "$path.dataModel#$pointer",
+                "${TextFields.TEXTS} sits on a property the data contract names through properties and items, not inside allOf, oneOf, \$defs or another keyword",
+            )
+        }
         TextFields.inSchema(dataModel).forEach { field ->
             val at = "$path.dataModel#${field.schemaPath}"
             field.problems.forEach { findings.error(CatalogValidationCodes.TEMPLATE_TEXT_FIELD_INVALID, at, it) }
@@ -791,10 +800,10 @@ object ResourceValidator {
         path: String,
         findings: MutableList<CatalogValidationFinding>,
     ) {
-        TextFields.inSchema(schema).filter { it.offer != null || it.problems.isNotEmpty() }.forEach { field ->
+        TextFields.offersIn(schema).forEach { pointer ->
             findings.error(
                 CatalogValidationCodes.TEXT_OFFER_MISPLACED,
-                "$path#${field.schemaPath}",
+                "$path#$pointer",
                 "${TextFields.TEXTS} is only allowed on a field of a template's own data contract",
             )
         }
