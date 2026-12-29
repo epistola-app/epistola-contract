@@ -11,8 +11,15 @@ records contract changes; this file records changes to the hand-written library 
 
 ### Changed
 
-- Raised package minimums within their majors: System.IdentityModel.Tokens.Jwt 8.25.0, Polly 8.9.1
+- Raised package minimums within their majors: System.IdentityModel.Tokens.Jwt 8.26.0, Polly 8.9.1
   and JsonSubTypes 2.2.0. None of them needs more of Newtonsoft.Json than 13.0.4, which stays.
+
+### Security
+
+- The client no longer brings in a `Microsoft.Bcl.Cryptography` with a known denial-of-service
+  vulnerability (CVE-2026-128145, GHSA-jhxf-6qff-p2jg): System.IdentityModel.Tokens.Jwt 8.26.0 needs
+  10.0.16, where 8.25.0 accepted 10.0.2. NuGet's audit reported it (NU1903) in projects that
+  use the client.
 
 ## [2.1.1] - 2026-11-20
 
