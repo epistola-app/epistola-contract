@@ -131,6 +131,16 @@ PreviewDocumentRequest:
         A server that does not support it may ignore it. One that does lists `preview-data-handling`
         in the `features` of an authenticated `ping`.
       example: null
+    expressions:
+      oneOf:
+        - $ref: '#/TextExpressionMode'
+        - type: 'null'
+      description: |
+        The most the preview's rich-text values may hold of expressions (suite standard texts): it
+        lowers, for every field, what the field's offer allows (`x-epistola-texts`), and never
+        raises it. A value that holds more than its field then allows is refused with
+        `validation-error`, code `text-expressions-not-allowed`, at that value's place in the data.
+        Omitted or null: what each field allows. A server before 2.2 ignores it.
 
 PreviewDataHandling:
   type: object
@@ -396,6 +406,16 @@ GenerateDocumentRequest:
       example:
         caseId: ZAAK-2026-0042
         notifyReference: 6f1c2a90
+    expressions:
+      oneOf:
+        - $ref: '#/TextExpressionMode'
+        - type: 'null'
+      description: |
+        The most the request's rich-text values may hold of expressions (suite standard texts): it
+        lowers, for every field, what the field's offer allows (`x-epistola-texts`), and never
+        raises it. A value that holds more than its field then allows is refused with
+        `validation-error`, code `text-expressions-not-allowed`, at that value's place in the data.
+        Omitted or null: what each field allows. A server before 2.2 ignores it.
 
 InteractiveGenerationRequest:
   type: object
@@ -723,6 +743,16 @@ BatchGenerationItem:
       example:
         caseId: ZAAK-2026-0042
         notifyReference: 6f1c2a90
+    expressions:
+      oneOf:
+        - $ref: '#/TextExpressionMode'
+        - type: 'null'
+      description: |
+        The most the request's rich-text values may hold of expressions (suite standard texts): it
+        lowers, for every field, what the field's offer allows (`x-epistola-texts`), and never
+        raises it. A value that holds more than its field then allows is refused with
+        `validation-error`, code `text-expressions-not-allowed`, at that value's place in the data.
+        Omitted or null: what each field allows. A server before 2.2 ignores it.
 
 GenerateBatchRequest:
   type: object
@@ -1394,6 +1424,15 @@ TextOptionsRequest:
       maximum: 500
       default: 100
       description: At most this many texts, by name. `total` says how many there are.
+    expressions:
+      oneOf:
+        - $ref: '#/TextExpressionMode'
+        - type: 'null'
+      description: |
+        Which expressions the texts may hold, at most what the field allows (`x-epistola-texts`).
+        `none` asks for the texts with their values as words. Asking for more than the field allows
+        is refused with `validation-error`, code `text-expressions-not-allowed`, on `expressions`.
+        Omitted or null: what the field allows.
 
 TextOptionsResponse:
   type: object
@@ -1410,6 +1449,7 @@ TextOptionsResponse:
   required:
     - variant
     - language
+    - expressions
     - total
     - texts
   properties:
@@ -1423,6 +1463,9 @@ TextOptionsResponse:
     language:
       type: string
       description: The letter's language in that variant, a BCP 47 tag; every text offered is worded in it.
+    expressions:
+      $ref: '#/TextExpressionMode'
+      description: Which expressions the texts hold, which is what the request asked for or else what the field allows.
     total:
       type: integer
       description: How many texts the field offers that pass `tags` and `query`; `texts` holds at most `limit` of them.
@@ -1435,16 +1478,16 @@ TextOptionsResponse:
 TextOption:
   type: object
   description: |
-    One text the field offers. Show `content`; to use the text, put `block` among the blocks of the
-    field's value. A person who changes the wording sends `block` with their version as its `content`,
-    keeping each `field` node they did not replace.
+    One text the field offers, ready to use: put the blocks of `content` in the field's value, as
+    they are or as the person changes them, and `reference` in the value's `attrs.texts` to count
+    its use.
   required:
     - key
     - name
     - tags
     - content
     - missing
-    - block
+    - reference
   properties:
     key:
       $ref: './identifiers.yaml#/ResourceKey'
@@ -1468,10 +1511,15 @@ TextOption:
     content:
       type: array
       description: |
-        The text's wording in the letter's language, filled in: the blocks of a `richtext-block-v2`
-        document. Each placeholder is a `field` node with the placeholder's `id`, its `label`, and its
-        `value` as the document would print it. A `field` node without a `value` was not filled in:
-        show its `label` as a placeholder. No node holds a path or an expression.
+        The text's wording in the letter's language and the variant's attributes, as rich-text blocks
+        for the field. With `expressions` `texts` or `any`, each placeholder that reads data is an
+        `expression` node of `richtext-block-v2`: the placeholder's expression and format as one
+        expression over the document's data, at the field's place in it (`decisions[1].appeal.date`),
+        with the placeholder's label as `label`. It is evaluated when the document is generated, so
+        the letter prints the data it is generated with. With `none` each such placeholder is its
+        value as the document would print it, as words. A blank, and with `none` a value the data
+        sent leaves out, is its label between square brackets, for the person to replace; `missing`
+        lists them.
       items:
         type: object
     missing:
@@ -1479,11 +1527,34 @@ TextOption:
       description: What the data sent leaves unfilled, in the order of the text. Empty when the text can be used as it is.
       items:
         $ref: '#/TextOptionMissing'
-    block:
-      type: object
-      description: |
-        The `standardText` block that names this text, to send as it is. It carries `catalog` and
-        `about` where they are needed.
+    reference:
+      $ref: '#/TextReference'
+
+TextReference:
+  type: object
+  description: |
+    A standard text a rich-text value was based on, as `richtext-block-v2` lists it in `attrs.texts`:
+    for counting only.
+  required:
+    - text
+  properties:
+    text:
+      $ref: './identifiers.yaml#/ResourceKey'
+    catalog:
+      type: [string, "null"]
+      description: The alias of the text's catalog; omitted or null for the template's own catalog.
+
+TextExpressionMode:
+  type: string
+  enum:
+    - none
+    - texts
+    - any
+  description: |
+    Which expressions a rich-text value may hold (suite standard texts): `none`, only those of the
+    texts its field offers (`texts`), or any that can be read (`any`). A field's offer
+    (`x-epistola-texts`) sets the most; a request may ask for less. Epistola Suite does not yet
+    allow `any`.
 
 TextOptionMissing:
   type: object
@@ -1495,7 +1566,7 @@ TextOptionMissing:
   properties:
     id:
       type: string
-      description: The placeholder's id, as its `field` node in `content` holds it.
+      description: The placeholder's id in the text.
     label:
       type: string
       description: What the placeholder is called.
@@ -1503,5 +1574,6 @@ TextOptionMissing:
       type: string
       enum: [missing, blank]
       description: |
-        `missing`: the data has no value for it, and the document is refused until it has. `blank`:
-        a person replaces it with words, and the document is refused while it is left.
+        `missing`: the data sent has no value for it and the placeholder is not optional; with
+        expressions, the letter prints nothing there unless the data it is generated with has one.
+        `blank`: a person replaces its label with words.

@@ -506,11 +506,14 @@ text-options:
       person. Select the template, release and variant as `generateDocument` does; generate with the
       `variant` and `release` the answer names.
 
-      A text reaches the client filled in: each placeholder is a `field` node that holds its `id` and
-      the value to show, and never a path or an expression. To use a text, the client puts the text's
-      `block` in the field's value. A person who changes the wording sends the block with their
-      version as its content, keeping the `field` nodes; the values are read again from the data when
-      the document is accepted.
+      A text reaches the client as rich text, ready to put in the field's value. In a
+      `richtext-block-v2` field each placeholder that reads data is an `expression` node over the
+      document's data, evaluated when the document is generated, so the letter prints the data it is
+      generated with; with `expressions` `none`, and in a `richtext-block-v1` field, it is the value
+      as words. A person may change the wording; a value with `texts` keeps only expressions of the
+      texts the field offers. The client lists the text's `reference` in the value's `attrs.texts`
+      to count its use.
+
     tags:
       - Generation
     x-required-permissions: [DOCUMENT_GENERATE]

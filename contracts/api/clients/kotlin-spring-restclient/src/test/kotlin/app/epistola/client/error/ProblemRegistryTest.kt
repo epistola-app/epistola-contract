@@ -64,7 +64,8 @@ class ProblemRegistryTest {
         assertEquals("catalog-data-type-missing", KnownValidationCodes.CATALOG_DATA_TYPE_MISSING)
         assertEquals("context-too-large", KnownValidationCodes.CONTEXT_TOO_LARGE)
         assertEquals("interactive-generation-unavailable", KnownValidationCodes.INTERACTIVE_GENERATION_UNAVAILABLE)
-        assertEquals(73, KnownValidationCodes.ALL.size)
+        assertEquals("text-expressions-not-allowed", KnownValidationCodes.TEXT_EXPRESSIONS_NOT_ALLOWED)
+        assertEquals(74, KnownValidationCodes.ALL.size)
         assertEquals(KnownValidationCodes.ALL.size, KnownValidationCodes.ALL.toSet().size)
     }
 

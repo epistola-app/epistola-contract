@@ -1320,6 +1320,10 @@ x-validation-codes:
       kind: domain
       description: >-
         A generation request's `context` is over 3072 bytes, counted as the UTF-8 bytes of its keys and values together.
+    - code: text-expressions-not-allowed
+      kind: domain
+      description: >-
+        A request asks for more expressions than a rich-text field allows (`x-epistola-texts`), or a rich-text value holds an expression its field, with what the request asked for, does not allow: any in a field that takes none, or with `texts` one that is not an expression of a text the field offers.
     - code: interactive-generation-unavailable
       kind: domain
       description: >-

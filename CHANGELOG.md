@@ -120,10 +120,20 @@ libraries.
   `narrowTextExpressions`. `DataContracts.dataTypeFields` locates typed subjects by identity,
   independent of aliases.
 - **`getTextOptions`** (`POST /tenants/{tenantKey}/documents/text-options`): resolves the source
-  policy, data-type compatibility and letter language on the server. Each option has filled content
-  with placeholder ids and displayed values, missing-value information, and the block to submit.
-  Clients neither resolve catalog selectors nor evaluate placeholders. The response names the
-  release and variant to use for generation; `tags`, `query` and `limit` narrow the answer.
+  policy, data-type compatibility and the letter's language and attributes on the server. Each
+  option is ready rich text for the field: in a `richtext-block-v2` field each placeholder that
+  reads data is an `expression` node over the document's data at the field's place in it, with the
+  placeholder's label, evaluated when the document is generated; with `expressions` `none`, and in
+  a `richtext-block-v1` field, it is the value as words. A blank is its label in square brackets.
+  `missing` lists what the data sent leaves unfilled, and `reference` is what to list in the value's
+  `attrs.texts`. The response names the release and variant to use for generation, and the
+  `expressions` mode it used; `tags`, `query` and `limit` narrow the answer.
+- **`expressions` on generation requests** (suite standard texts): `generateDocument`, each
+  `BatchGenerationItem`, `previewDocument` and `getTextOptions` take an optional `expressions`
+  (`TextExpressionMode`: `none`, `texts` or `any`) that lowers what each rich-text field allows,
+  and never raises it. A value that holds more than its field then allows, or a `getTextOptions`
+  request that asks for more than the field allows, is refused with `validation-error`, new code
+  `text-expressions-not-allowed`. Omitted: what each field allows. A server before 2.2 ignores it.
 - **Catalog wire v9: data types** (contract ADR 0009). A `dataType` resource holds one reusable JSON
   Schema that data contracts, stencil parameter schemas and other data types include with
   `$ref: epistola:dataType/{key}`, or `epistola:dataType/{alias}/{key}` for another catalog. An
