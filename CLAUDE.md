@@ -35,6 +35,7 @@ epistola-contract/
 │   ├── clients/dotnet-httpclient/         # Generated .NET client
 │   ├── clients/python-urllib3/            # Generated Python client
 │   ├── clients/nodejs-fetch/              # Generated Node.js client
+│   ├── clients/php/                       # Generated PHP client (being built, ADR 0016)
 │   └── server-stubs/kotlin-springboot4/   # Generated Spring server stubs
 ├── contracts/catalog/             # Portable catalog contract (Kotlin + npm)
 │   ├── schemas/                   # Versioned wire schemas (catalog-manifest-vN, resource-detail-vN)
@@ -54,6 +55,7 @@ make bundle        # Bundle spec into openapi.yaml
 make build         # Build every client, the server stubs and the catalog
 make build-jakarta # Build the Jakarta EE client only
 make build-node    # Build the Node.js client only
+make build-php     # Build the PHP client only
 make mock          # Start mock server on localhost:4010
 make conformance   # Check every client behaves identically on the wire
 make breaking      # Check for breaking changes vs main
@@ -445,6 +447,21 @@ read the same way as `build-logic/contract-spec-model.gradle.kts`, plus `CONTRAC
 which the client's request middleware uses to set the `Accept` header the generator never does.
 Both are gitignored. Tests are `node:test` against the compiled tree (`pnpm test`). Its
 conformance driver is `conformance/drivers/node/`.
+
+### The PHP client
+
+`contracts/api/clients/php/` is **being built** (contract ADR 0016, which lists what is left). It has no
+package dependencies, and none may be added: `require` holds PHP and its extensions only. Its own
+generator, `gen/generate.mjs`, writes the models, operations and contract constants to `generated/`
+(gitignored), and stops on a schema shape it does not know. It reads the registries through
+`contracts/api/scripts/spec-model.mjs`, which the Node.js client's generator shares: a change there
+affects both. `php.sh` runs PHP and Composer: the installed PHP when it is 8.5 or later, else the
+official image with Podman or Docker. Anything that takes a request, a response or a credential marks it
+`#[\SensitiveParameter]`; `ApiKeyTest` checks the trace.
+
+Until it is complete, `conformance/drivers/php/partial.json` lists the actions its driver has, and the
+harness skips the other scenarios. When a contract change adds an action the driver has, update it
+as for every client.
 
 ## Branching Strategy
 

@@ -1,4 +1,4 @@
-.PHONY: all lint license license-check conformance conformance-kotlin conformance-jakarta conformance-dotnet conformance-python conformance-node bundle build-protocol build-client build-jakarta build-server build-catalog build-epistola-catalog build-dotnet build-python build-node build clean publish-local sbom-dotnet breaking append-only mock validate-impl release docs help
+.PHONY: all lint license license-check conformance conformance-kotlin conformance-jakarta conformance-dotnet conformance-python conformance-node conformance-php bundle build-protocol build-client build-jakarta build-server build-catalog build-epistola-catalog build-dotnet build-python build-node build-php build clean publish-local sbom-dotnet breaking append-only mock validate-impl release docs help
 
 API_DIR := contracts/api
 API_SPEC := $(API_DIR)/openapi.yaml
@@ -42,7 +42,7 @@ bundle: $(REDOCLY)
 	@echo "==> Created $(API_BUNDLE)"
 
 # Build all modules
-build: build-protocol build-client build-jakarta build-server build-catalog build-dotnet build-python build-node
+build: build-protocol build-client build-jakarta build-server build-catalog build-dotnet build-python build-node build-php
 
 # Build the shared wire-protocol logic (consumed by both JVM clients and the server stubs)
 build-protocol:
@@ -92,6 +92,11 @@ build-node: bundle
 	@echo "==> Building Node.js client..."
 	cd $(API_DIR)/clients/nodejs-fetch && pnpm install --frozen-lockfile && ./generate.sh && pnpm build && pnpm test
 
+# Build PHP client (generates from the bundled spec, then analyses and tests)
+build-php: bundle
+	@echo "==> Building PHP client..."
+	cd $(API_DIR)/clients/php && ./generate.sh && ./php.sh composer install --no-interaction && ./php.sh composer analyse && ./php.sh composer test
+
 # Cross-client conformance: every client against one scripted server, one set of expectations
 CONFORMANCE_DIR := $(API_DIR)/conformance
 
@@ -99,7 +104,7 @@ $(CONFORMANCE_DIR)/node_modules: $(CONFORMANCE_DIR)/package.json $(CONFORMANCE_D
 	@echo "==> Installing conformance harness..."
 	pnpm -C $(CONFORMANCE_DIR) install --frozen-lockfile
 
-conformance: conformance-kotlin conformance-jakarta conformance-dotnet conformance-python conformance-node
+conformance: conformance-kotlin conformance-jakarta conformance-dotnet conformance-python conformance-node conformance-php
 
 conformance-kotlin: bundle $(CONFORMANCE_DIR)/node_modules
 	node $(CONFORMANCE_DIR)/src/run.mjs --client kotlin
@@ -115,6 +120,9 @@ conformance-python: bundle $(CONFORMANCE_DIR)/node_modules
 
 conformance-node: bundle $(CONFORMANCE_DIR)/node_modules
 	node $(CONFORMANCE_DIR)/src/run.mjs --client node
+
+conformance-php: bundle $(CONFORMANCE_DIR)/node_modules
+	node $(CONFORMANCE_DIR)/src/run.mjs --client php
 
 # Generate a CycloneDX SBOM for the .NET client's dependency closure
 sbom-dotnet:
@@ -135,6 +143,7 @@ clean:
 	cd $(API_DIR)/clients/dotnet-httpclient && rm -rf Generated src/Epistola.Client/Generated bin obj src/*/bin src/*/obj test/*/bin test/*/obj
 	cd $(API_DIR)/clients/python-urllib3 && rm -rf generated src/epistola_client/_generated dist build .venv .pytest_cache && find . -name __pycache__ -type d -prune -exec rm -rf {} +
 	cd $(API_DIR)/clients/nodejs-fetch && rm -rf src/generated dist build
+	cd $(API_DIR)/clients/php && rm -rf generated build vendor .phpunit.cache
 
 # Publish to local Maven repository (for testing)
 #
@@ -280,8 +289,9 @@ help:
 	@echo "  build-dotnet         - Build .NET client only"
 	@echo "  build-python         - Build Python client only"
 	@echo "  build-node           - Build Node.js client only"
-	@echo "  conformance          - Run the cross-client conformance suite (all five clients)"
-	@echo "  conformance-<client> - Run it for one client (kotlin|jakarta|dotnet|python|node)"
+	@echo "  build-php            - Build PHP client only (with PHP 8.5+, or Podman or Docker)"
+	@echo "  conformance          - Run the cross-client conformance suite (every client)"
+	@echo "  conformance-<client> - Run it for one client (kotlin|jakarta|dotnet|python|node|php)"
 	@echo "  sbom-dotnet          - Generate a CycloneDX SBOM for the .NET client"
 	@echo "  clean          - Clean all build artifacts"
 	@echo "  publish-local  - Publish every artifact locally at the spec version (override: VERSION=x.y.z)"

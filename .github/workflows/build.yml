@@ -314,6 +314,57 @@ jobs:
         working-directory: contracts/api/conformance
         run: node src/run.mjs --client node
 
+  # PHP client build. PHP comes from the official Composer image, through the client's php.sh: the
+  # runner's own is older than the client needs.
+  php-client:
+    name: PHP Client
+    needs: spec-validation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Download bundled spec
+        uses: actions/download-artifact@v7
+        with:
+          name: openapi-spec
+          path: contracts/api/build
+
+      - name: Setup tools
+        uses: ./.github/actions/setup-build-tools
+        with:
+          install-npm-deps: 'true'
+          npm-working-directory: contracts/api/tools
+
+      - name: Generate, analyse and test
+        working-directory: contracts/api/clients/php
+        run: |
+          ./generate.sh
+          ./php.sh composer validate --strict
+          ./php.sh composer install --no-interaction
+          ./php.sh composer analyse
+          ./php.sh composer test
+
+      # The newest PHP too. Its image has no mbstring, which PHPUnit needs and the client does not.
+      - name: Test with PHP 8.6
+        working-directory: contracts/api/clients/php
+        run: |
+          # With Podman, which php.sh prefers where both are installed, as here.
+          podman build -t localhost/php-8.6-mbstring - <<'DOCKERFILE'
+          FROM docker.io/library/php:8.6-cli
+          RUN apt-get update && apt-get install -y libonig-dev && docker-php-ext-install mbstring
+          DOCKERFILE
+          EPISTOLA_PHP_IMAGE=localhost/php-8.6-mbstring ./php.sh vendor/bin/phpunit
+
+      # The scenarios the client covers so far; the others show as skipped (drivers/php/partial.json).
+      - name: Install conformance harness
+        working-directory: contracts/api/conformance
+        run: pnpm install --frozen-lockfile
+
+      - name: Cross-client conformance
+        working-directory: contracts/api/conformance
+        run: node src/run.mjs --client php
+
 
   # Editor model build (no OpenAPI spec dependency)
   epistola-catalog:

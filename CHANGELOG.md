@@ -212,7 +212,9 @@ libraries.
 
 ### Docs
 
-- Proposal for a PHP client without package dependencies (contract ADR 0016, #163). There is no client yet.
+- Proposal for a PHP client without package dependencies (contract ADR 0016, #163). Its first part is in
+  `contracts/api/clients/php`: every operation that sends and receives JSON, API keys and problem details.
+  It is not published yet.
 - ADR 0009 accepted. Revised before acceptance: shared schemas are now **data types** (`dataType`,
   `epistola:dataType/{key}`), arriving in wire v9 with a contract minor; external URLs are refused
   except the built-in rich-text ids, now when a schema is saved too; a data type's examples hold

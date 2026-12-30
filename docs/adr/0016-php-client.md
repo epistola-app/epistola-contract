@@ -68,7 +68,8 @@ tests 8.5 and the newest release.
 ### 3. Our own generator, for models and operations
 
 `gen/generate.mjs`, in Node like the rest of the spec tooling. The reading of the spec
-in the Node.js client's `generate-derived.mjs` moves to a module both use, rather than being copied again.
+in the Node.js client's `generate-derived.mjs` moved to a module both use (`contracts/api/scripts/spec-model.mjs`),
+rather than being copied again.
 
 - **Models** are `final readonly` classes with named constructor arguments, required members first.
 - **Null means not sent.** The contract gives an omitted and a null member the same meaning, and no
@@ -87,7 +88,7 @@ in the Node.js client's `generate-derived.mjs` moves to a module both use, rathe
 $client = new EpistolaClient(
     baseUrl: 'https://epistola.example.com/api',
     credentials: new ApiKey($key),
-    identity: new ClientIdentity(nodeId: 'my-app', products: ['my-app/1.4.0']),
+    identity: new ClientIdentity(nodeId: 'my-app', products: ['my-app' => '1.4.0']),
 );
 
 $job = $client->generation()->generateDocument('acme', new GenerateDocumentRequest(
@@ -197,15 +198,19 @@ The source, tests and pull requests are in this repository, as for every client.
 ## To find out
 
 - [ ] Whether `packages.epistola.app` can serve Composer packages.
-- [ ] How PHP is installed for developers and CI: whether mise's PHP plugin is fast enough.
+- [x] How PHP is installed for developers and CI. mise's PHP plugin compiles PHP and needs a compiler and
+  libraries that are often missing. Instead `php.sh` uses the installed PHP when it is 8.5 or later, and
+  otherwise the official Composer image, with Podman or Docker.
 - [ ] Whether `PsrTransport` works with Guzzle 7 as it does with Guzzle 8. Only 8 was tried.
 
 ## Still to do
 
-1. [ ] The generator, the models, `CurlTransport`, identity, API key and problem details, with a
-   conformance driver for `ping` and the identity, media-type and problem scenarios.
-2. [ ] All operations, uploads and downloads, and every remaining scenario except collection.
+1. [x] The generator, the models, `CurlTransport`, identity, API key and problem details, with a
+   conformance driver for `ping` and the identity, media-type and problem scenarios. Every operation that
+   sends and receives JSON is generated already. Until the driver is complete,
+   `conformance/drivers/php/partial.json` lists what it has, and the harness shows the rest as skipped.
+2. [ ] The other operations (uploads and downloads), and every remaining scenario except collection.
 3. [ ] `ResultCollector`, partition routing, compression and JWT. From here every scenario passes.
-4. [ ] `PsrTransport`, tested with Guzzle 7 and 8; README; `make build-php` and `make conformance-php`;
-   build, snapshot and release workflows; PHP wherever the docs list the clients.
+4. [ ] `PsrTransport`, tested with Guzzle 7 and 8; the rest of the README; snapshot and
+   release workflows; PHP wherever the docs list the clients.
 5. [ ] The Nextcloud app moves to it (epistola-app/epistola-nextcloud-app#2).
