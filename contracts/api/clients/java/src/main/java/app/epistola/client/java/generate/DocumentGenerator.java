@@ -36,8 +36,8 @@ public final class DocumentGenerator {
 
     private static final Duration DEFAULT_TIMEOUT = Duration.ofSeconds(60);
 
-    /** From a quarter of a second between questions to two seconds. */
-    private static final PollBackoff BACKOFF = PollBackoff.of(250, 2_000, 2.0);
+    /** From a quarter to half a second between questions: someone is waiting, and the question is cheap. */
+    private static final PollBackoff BACKOFF = PollBackoff.of(250, 500, 2.0);
 
     private final GenerationApi generation;
     private final Duration timeout;
