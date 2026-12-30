@@ -82,8 +82,9 @@ openApiGenerate {
             // ApiException extends RuntimeException, matching the other clients' unchecked
             // failure model.
             "useRuntimeException" to "true",
-            // Nullness in the signatures, from the annotations the shared protocol package uses.
-            "useJspecify" to "true",
+            // `useJspecify` stays off. Its annotations are type annotations, and JDK 25's compiler
+            // looks those up when it reports a mistake in a call. Without the JSpecify jar, which this
+            // client does not bring, it crashes instead. DependencyHygieneTest checks there are none.
             // Without this an optional list starts out empty rather than unset, and goes out as
             // `[]`. That is a value: `attributes: []` next to a `variantKey` is refused.
             "containerDefaultToNull" to "true",
@@ -370,6 +371,7 @@ dependencies {
 
     // Annotations, read from the class file and never loaded: nothing for a consumer to resolve.
     compileOnly(libs.jakarta.annotation.api)
+    // For the shared protocol package only, whose classes no consumer calls.
     compileOnly(libs.jspecify)
 
     testImplementation(libs.junit.jupiter)
