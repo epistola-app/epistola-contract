@@ -12,7 +12,7 @@ a different generator. What must *not* differ is what the server sees. This suit
 
 ```bash
 pnpm install                       # once
-node src/run.mjs --client kotlin   # kotlin | jakarta | dotnet | python | node
+node src/run.mjs --client kotlin   # kotlin | kotlin-spring4 | jakarta | java | dotnet | python | node
 node src/run.mjs --list            # what the scenarios are
 node src/run.mjs --client python --scenario collect-backoff-floor
 ```
