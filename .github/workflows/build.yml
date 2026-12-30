@@ -314,8 +314,8 @@ jobs:
         working-directory: contracts/api/conformance
         run: node src/run.mjs --client node
 
-  # PHP client build. PHP comes from the official Composer image, through the client's php.sh: the
-  # runner's own is older than the client needs.
+  # PHP client build. The client's php.sh uses the runner's own PHP when it is 8.5 or later, and the
+  # official Composer image otherwise.
   php-client:
     name: PHP Client
     needs: spec-validation
