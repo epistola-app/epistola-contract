@@ -283,8 +283,52 @@ reads as `UNKNOWN_DEFAULT_OPEN_API`. Keep a `default` branch when switching on a
 What a client ignores it cannot send back. Edit template documents with a client at least as new as
 the server.
 
-A server may also be older, or ignore what it does not support. `ping` lists what it supports in
-`getDetails().getFeatures()`; no list means: rely on none.
+## What the server supports
+
+A server may be older than this client, and may ignore a request member it does not support, so check
+before relying on one: an authenticated `ping` lists what the server supports (contract ADR 0014). No
+list means the server does not report any, so rely on none. It says what the server supports, not what
+your tenant may use.
+
+```java
+PongDetailsDto details = epistola.api(SystemApi::new).ping(new PingRequest()).getDetails();
+if (details != null && details.getFeatures() != null
+        && details.getFeatures().contains(ServerFeature.INTERACTIVE_GENERATION)) {
+    // offer the form
+}
+```
+
+## A template's data contract as one JSON Schema
+
+`getTemplate` returns a template's data contract (`getDataModel()`) as stored, with its references to
+data types (`epistola:dataType/address`) left in, which is what an editor writes back.
+`getTemplateDataContract` returns it as one self-contained JSON Schema 2020-12 document, with every data
+type it reaches copied into `$defs`, for a validator or a code generator:
+
+```java
+Map<?, ?> schema = (Map<?, ?>) epistola.api(TemplatesApi::new)
+        .getTemplateDataContract("acme-corp", "~", "acme-corp", "letters", "1.4.0", "invoice");
+Map<?, ?> dataTypes = (Map<?, ?>) schema.get("$defs");   // address, …
+```
+
+Data types themselves are managed through `DataTypesApi`.
+
+## A theme that inherits from other themes
+
+A theme can name the themes it inherits from (`getInheritsFrom()`, contract ADR 0015), in its own catalog
+or in those its release depends on, and then holds only what differs. A later theme in the list wins over
+an earlier one, and the theme itself over all of them. `getTheme` returns it that way, which is what an
+editor writes back. `getResolvedTheme` returns it with everything it inherits, and says which theme each
+value came from:
+
+```java
+ResolvedThemeDto resolved = epistola.api(ThemesApi::new)
+        .getResolvedTheme("acme-corp", "~", "acme-corp", "letters", "1.4.0", "parks");
+ThemeChainEntryDto setBy = resolved.getChain().get(resolved.getSources().get("/documentStyles/fontFamily"));   // the theme that set the font
+```
+
+Epistola Suite may not support it yet, and a server without it ignores `inheritsFrom`, so first check
+that `ping` lists `ServerFeature.THEME_INHERITANCE`.
 
 ## Building
 
