@@ -7,7 +7,7 @@
  *
  *   node src/run.mjs --client kotlin [--scenario collect-backoff] [--list]
  *
- *   --client is one of kotlin, kotlin-spring4, jakarta, dotnet, python, node.
+ *   --client is one of kotlin, kotlin-spring4, jakarta, dotnet, python, node, php.
  *
  * For each scenario it starts a scripted server, runs that client's driver against it, and judges
  * the request journal. The driver is told what to do over HTTP, so the only thing a driver needs to
@@ -30,7 +30,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const REPO = resolve(ROOT, '..', '..', '..')
 const PRISM = join(REPO, 'contracts/api/tools/node_modules/.bin/prism')
 const BUNDLED_SPEC = join(REPO, 'contracts/api/build/openapi.yaml')
-const CLIENTS = ['kotlin', 'kotlin-spring4', 'jakarta', 'dotnet', 'python', 'node']
+const CLIENTS = ['kotlin', 'kotlin-spring4', 'jakarta', 'dotnet', 'python', 'node', 'php']
 const DRIVER_TIMEOUT_MS = 120_000
 
 const options = parseArgs(process.argv.slice(2))
@@ -128,7 +128,7 @@ async function startPrism() {
 }
 
 async function runScenario(scenario, client, prism) {
-  const skipReason = scenario.skip?.[client]
+  const skipReason = scenario.skip?.[client] ?? notYetDriven(scenario, client)
   if (skipReason) {
     console.log(`  SKIP  ${scenario.id}\n        ${skipReason}`)
     return { scenario, status: 'skipped', skipReason }
@@ -184,6 +184,20 @@ async function runScenario(scenario, client, prism) {
     console.log(`        ${failure.replace(/\n/g, '\n        ')}`)
   }
   return { scenario, status: 'failed', failures }
+}
+
+/**
+ * Why a client that is still being built cannot run a scenario, or undefined when it can. Such a client
+ * lists what its driver has in `drivers/<client>/partial.json`; the rest shows as skipped, never as passed.
+ */
+function notYetDriven(scenario, client) {
+  const file = join(ROOT, 'drivers', client, 'partial.json')
+  if (!existsSync(file)) return undefined
+  const { actions, auth } = JSON.parse(readFileSync(file, 'utf8'))
+  const { name, config } = scenario.action
+  if (!actions.includes(name)) return `the ${client} driver has no '${name}' yet`
+  if (config?.auth && !auth.includes(config.auth)) return `the ${client} client has no '${config.auth}' authentication yet`
+  return undefined
 }
 
 function withPublicKey(scenario, publicKeyPem) {

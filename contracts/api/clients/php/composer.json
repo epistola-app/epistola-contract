@@ -1,0 +1,37 @@
+{
+    "name": "epistola/client",
+    "description": "PHP client for the Epistola document generation API, without package dependencies. Generated from the Epistola OpenAPI contract.",
+    "type": "library",
+    "license": "EUPL-1.2",
+    "keywords": ["epistola", "openapi", "document-generation", "client", "api"],
+    "homepage": "https://github.com/epistola-app/epistola-contract",
+    "require": {
+        "php": "^8.5",
+        "ext-json": "*",
+        "ext-zlib": "*"
+    },
+    "require-dev": {
+        "phpstan/phpstan": "^2.1",
+        "phpunit/phpunit": "^13.0"
+    },
+    "suggest": {
+        "ext-curl": "To send requests without an HTTP client of your own (CurlTransport)"
+    },
+    "autoload": {
+        "psr-4": {
+            "Epistola\\Client\\": ["src/", "generated/"]
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Epistola\\Client\\Tests\\": "tests/"
+        }
+    },
+    "scripts": {
+        "analyse": "phpstan analyse --no-progress",
+        "test": "phpunit"
+    },
+    "config": {
+        "sort-packages": true
+    }
+}

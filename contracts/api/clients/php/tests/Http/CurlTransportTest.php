@@ -1,0 +1,137 @@
+<?php
+
+// SPDX-FileCopyrightText: Epistola Nederland B.V.
+//
+// SPDX-License-Identifier: EUPL-1.2
+
+declare(strict_types=1);
+
+namespace Epistola\Client\Tests\Http;
+
+use Epistola\Client\Exception\TransportException;
+use Epistola\Client\Http\CurlTransport;
+use Epistola\Client\Http\Request;
+use PHPUnit\Framework\TestCase;
+
+/** Against a real server, because what curl adds by itself is the part that goes wrong. */
+final class CurlTransportTest extends TestCase
+{
+    private const string ADDRESS = '127.0.0.1:18437';
+
+    /** @var resource */
+    private static $server;
+
+    public static function setUpBeforeClass(): void
+    {
+        $server = proc_open([PHP_BINARY, '-S', self::ADDRESS, __DIR__ . '/server.php'], [['file', '/dev/null', 'r'], ['file', '/dev/null', 'w'], ['file', '/dev/null', 'w']], $pipes);
+        self::assertIsResource($server);
+        self::$server = $server;
+        for ($i = 0; $i < 100; $i++) {
+            $socket = @stream_socket_client('tcp://' . self::ADDRESS, timeout: 1);
+            if ($socket !== false) {
+                fclose($socket);
+
+                return;
+            }
+            usleep(50_000);
+        }
+        self::fail('The test server did not start');
+    }
+
+    public static function tearDownAfterClass(): void
+    {
+        proc_terminate(self::$server);
+        proc_close(self::$server);
+    }
+
+    public function testSendsTheRequestAsGiven(): void
+    {
+        $headers = ['User-Agent' => 'epistola-contract/2.2.0', 'Accept' => 'application/problem+json', 'Content-Type' => 'application/vnd.epistola.v2+json'];
+        // Large enough for curl to ask for `100 Continue` first, if it were left to itself.
+        $body = str_repeat('é', 1024 * 1024);
+        $received = $this->received('PATCH', '/a%2Fb/~?q=%20', $headers, $body);
+
+        self::assertSame('PATCH', $received->method);
+        self::assertSame('/a%2Fb/~?q=%20', $received->uri);
+        self::assertSame($body, $received->body);
+        self::assertSame('epistola-contract/2.2.0', $received->headers->{'user-agent'});
+        self::assertSame('application/vnd.epistola.v2+json', $received->headers->{'content-type'});
+        self::assertObjectNotHasProperty('expect', $received->headers);
+    }
+
+    public function testAPostWithoutABodyClaimsNoContentType(): void
+    {
+        $received = $this->received('POST', '/', []);
+
+        self::assertSame('POST', $received->method);
+        self::assertSame('', $received->body);
+        self::assertObjectNotHasProperty('content-type', $received->headers);
+    }
+
+    public function testReusesTheHandleWithoutLeavingAnythingBehind(): void
+    {
+        $transport = new CurlTransport();
+        $transport->send(new Request('POST', $this->url('/'), ['X-First' => '1'], 'first'))->contents();
+        $second = json_decode($transport->send(new Request('GET', $this->url('/'), []))->contents());
+
+        self::assertSame('GET', $second->method);
+        self::assertSame('', $second->body);
+        self::assertObjectNotHasProperty('x-first', $second->headers);
+    }
+
+    public function testReturnsAnErrorAndARedirectAsResponses(): void
+    {
+        $missing = new CurlTransport()->send(new Request('GET', $this->url('/missing'), []));
+        self::assertSame(404, $missing->status);
+        self::assertSame('a, b', $missing->header('X-TWICE'));
+
+        $redirect = new CurlTransport()->send(new Request('GET', $this->url('/redirect'), []));
+        self::assertSame(302, $redirect->status);
+    }
+
+    public function testALargeResponseDoesNotStayInMemory(): void
+    {
+        memory_reset_peak_usage();
+        $before = memory_get_usage();
+        $response = new CurlTransport()->send(new Request('GET', $this->url('/large'), []));
+
+        self::assertSame(32 * 1024 * 1024, fstat($response->body)['size'] ?? 0);
+        self::assertLessThan(8 * 1024 * 1024, memory_get_peak_usage() - $before);
+    }
+
+    public function testAResponseThatWasCutOffIsAnException(): void
+    {
+        $this->expectException(TransportException::class);
+        new CurlTransport()->send(new Request('GET', $this->url('/cut-off'), []));
+    }
+
+    public function testGivesUpOnASilentServer(): void
+    {
+        $this->expectException(TransportException::class);
+        new CurlTransport(idleTimeoutSeconds: 1)->send(new Request('GET', $this->url('/silent'), []));
+    }
+
+    public function testOnlySpeaksHttp(): void
+    {
+        $this->expectException(TransportException::class);
+        new CurlTransport()->send(new Request('GET', 'file:///etc/hosts', []));
+    }
+
+    /**
+     * @param non-empty-string $method
+     * @param array<string, string> $headers
+     */
+    private function received(string $method, string $path, array $headers, ?string $body = null): \stdClass
+    {
+        $received = json_decode(new CurlTransport()->send(new Request($method, $this->url($path), $headers, $body))->contents());
+        self::assertInstanceOf(\stdClass::class, $received);
+
+        return $received;
+    }
+
+    /** @return non-empty-string */
+    private function url(string $path): string
+    {
+        return 'http://' . self::ADDRESS . $path;
+    }
+}

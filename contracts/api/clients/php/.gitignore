@@ -1,0 +1,6 @@
+# The generated client: regenerated from the spec by generate.sh.
+/generated/
+
+/build/
+/vendor/
+/.phpunit.cache/

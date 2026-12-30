@@ -1,0 +1,15 @@
+# SPDX-FileCopyrightText: Epistola Nederland B.V.
+#
+# SPDX-License-Identifier: EUPL-1.2
+
+parameters:
+    level: 8
+    paths:
+        - src
+        - generated
+        - tests
+    phpVersion:
+        min: 80500
+        max: 80600
+    # Kept between runs, also when php.sh runs PHP in a container: a second run takes seconds.
+    tmpDir: build/phpstan
