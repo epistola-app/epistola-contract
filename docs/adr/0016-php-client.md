@@ -186,19 +186,26 @@ The source, tests and pull requests are in this repository, as for every client.
 - The other clients still repeat their acknowledgement on every poll. Whether to change them is a
   separate question for epistola-suite#1610.
 
-## Steps
+## To decide
 
-1. The generator, the models, `CurlTransport`, identity, API key and problem details, with a
+- [ ] **The package name** `epistola/client`. Hard to change once published.
+- [ ] **When to go to Packagist**, and with it the second repository (decision 7).
+- [ ] **PHP 8.5 as the minimum** (decision 2). The Nextcloud app allows 8.3 today and would have to raise its own.
+- [ ] **No checking of model constraints before sending** (decision 6), which other clients offer.
+- [ ] **Acknowledging once** (decision 4). Should the other clients, which repeat it on every poll, change too?
+
+## To find out
+
+- [ ] Whether `packages.epistola.app` can serve Composer packages.
+- [ ] How PHP is installed for developers and CI: whether mise's PHP plugin is fast enough.
+- [ ] Whether `PsrTransport` works with Guzzle 7 as it does with Guzzle 8. Only 8 was tried.
+
+## Still to do
+
+1. [ ] The generator, the models, `CurlTransport`, identity, API key and problem details, with a
    conformance driver for `ping` and the identity, media-type and problem scenarios.
-2. All operations, uploads and downloads, and every remaining scenario except collection.
-3. `ResultCollector`, partition routing, compression and JWT. From here every scenario passes.
-4. `PsrTransport`, tested with Guzzle 7 and 8; README; build, snapshot and release workflows.
-5. The Nextcloud app moves to it.
-
-## Open
-
-- **The package name** `epistola/client`, which is hard to change once published.
-- **When to go to Packagist**, and with it the second repository.
-- **Whether `packages.epistola.app` can serve Composer packages.** Not checked yet.
-- **How PHP is installed** for developers and CI. mise has a PHP plugin; whether it is fast enough
-  has to be tried in step 1.
+2. [ ] All operations, uploads and downloads, and every remaining scenario except collection.
+3. [ ] `ResultCollector`, partition routing, compression and JWT. From here every scenario passes.
+4. [ ] `PsrTransport`, tested with Guzzle 7 and 8; README; `make build-php` and `make conformance-php`;
+   build, snapshot and release workflows; PHP wherever the docs list the clients.
+5. [ ] The Nextcloud app moves to it (epistola-app/epistola-nextcloud-app#2).
