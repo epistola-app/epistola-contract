@@ -106,6 +106,31 @@ $job = $client->generation()->generateDocument('acme', new GenerateDocumentReque
 - `drain(maxSeconds:)`: polls until nothing is waiting or the time is up. For cron.
 - `run()`: polls with the shared backoff policy until `stop()`. For a permanent worker.
 
+The server keeps the results and the acknowledged position, so a collector does not have to stay
+alive. The Nextcloud app already works this way, from a background job.
+
+| Setup | |
+| --- | --- |
+| One scheduled collector, `drain()` | the default, and the first example in the README |
+| One permanent worker, `run()` | for results within seconds |
+| Several permanent workers | supported by the protocol, documented as advanced |
+| Several collectors on cron | advised against |
+
+A node that has not polled for a while (60 seconds by default, set on the server) loses its partitions to
+the others. For one collector that does not matter: it gets them all back on its next poll. Several on
+cron would keep taking over each other's share, which exposes them to epistola-suite#1610. A permanent
+worker that handles a batch for longer than that loses its share too, because PHP does not poll
+meanwhile: use smaller batches, or hand slow work to a queue.
+
+What the README asks of the caller:
+
+1. Use one fixed node id.
+2. Do not let runs overlap. The lock is the host's, because the right one depends on the host.
+3. Expect that a result can arrive twice, as with every client.
+
+Someone waiting on screen is not served by the collector: the request checks that one job with
+`getGenerationJobStatus` and downloads the document when it is done.
+
 Rules:
 
 - `drain()` **ends by acknowledging** what was handled. The other clients acknowledge on the next poll,
@@ -116,8 +141,7 @@ Rules:
   (epistola-suite#1610).
 - A batch is read whole before the first result is handled. One **without its meta line** was cut off:
   that is an error, and nothing of it is handled or acknowledged.
-- The node id must be **given**, not made up per process. A new id on every run makes the server move
-  partitions each time.
+- The node id must be **given**, not made up per process: a new id on every run is a new node each time.
 
 Partition routing uses PHP's own `hash('murmur3a', …)`, which gave the same values as the Node.js
 client's implementation. Compression is gzip, with zstd and lz4 only where their extensions are
@@ -139,17 +163,19 @@ a JWT needs. A download shorter than its `Content-Length` is an error.
 
 Checking model constraints before sending, which the other clients can do, is left out: the server checks them.
 
-### 7. Published as `epistola/client`, from a repository of its own
+### 7. Published in two stages, as `epistola/client`
 
-Packagist reads `composer.json` from the root of a repository, and installs what is in git. Our
-generated code is not in git. So a plain split of the subfolder would publish a client without its
-models. Instead the release job builds and tests the client, then commits **the built package** to
-`epistola-app/epistola-client-php` and tags it. Nobody edits that repository by hand.
+The source, tests and pull requests are in this repository, as for every client. The PHP namespace is
+`Epistola\Client`.
 
-- The job uses a deploy key that can write to that one repository and nothing else.
-- Pre-releases are not pushed there, because Packagist publishes every tag. They are a zip on the
-  GitHub release, as for npm, NuGet and PyPI.
-- The PHP namespace is `Epistola\Client`.
+1. **With the first release:** the built package is a signed zip on the GitHub release, like the packages
+   of the other clients. Our own registry can serve it if it supports Composer packages.
+2. **When outside PHP developers are to use it:** Packagist. Packagist has no upload. It reads
+   `composer.json` from the root of a git repository and installs what is in git, and our generated code
+   is not in git. So the release job commits the built package to a second repository, such as
+   `epistola-app/epistola-client-php`, and tags it. Nobody works in that repository. The job uses a
+   deploy key that can write there and nowhere else. Pre-releases are not pushed to it, because
+   Packagist publishes every tag.
 
 ## Consequences
 
@@ -171,6 +197,8 @@ models. Instead the release job builds and tests the client, then commits **the 
 
 ## Open
 
-- **Create `epistola-app/epistola-client-php`** and register `epistola/client` on Packagist. Needed for step 4 only.
+- **The package name** `epistola/client`, which is hard to change once published.
+- **When to go to Packagist**, and with it the second repository.
+- **Whether `packages.epistola.app` can serve Composer packages.** Not checked yet.
 - **How PHP is installed** for developers and CI. mise has a PHP plugin; whether it is fast enough
   has to be tried in step 1.
