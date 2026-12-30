@@ -51,6 +51,7 @@ from epistola_client import (
     PingRequest,
     PreviewDataHandling,
     PreviewDocumentRequest,
+    TextOptionsRequest,
     PublishReleaseToRegistryRequest,
     ProblemDetailException,
     ReleaseCatalogDraftRequest,
@@ -102,6 +103,7 @@ def main() -> int:
         "update-consumer": _update_consumer,
         "download-document": _download_document,
         "preview-document": _preview_document,
+        "get-text-options": _get_text_options,
         "list-documents": _list_documents,
         "get-generation-job-status": _get_generation_job_status,
         "list-generation-job-items": _list_generation_job_items,
@@ -515,6 +517,64 @@ def _preview_document(base_url: str, config: dict) -> None:
         ),
     )
     _report_bytes(base_url, bytes(content))
+
+
+def _get_text_options(base_url: str, config: dict) -> None:
+    """Asks for the standard texts a rich-text field offers, sending only the members the scenario
+    sets, and reports what the client parsed: each text's placeholders and summary, and the
+    ``value`` and ``blank`` nodes it finds anywhere in its free-form ``content``."""
+    optional = {name: config[name] for name in ("versionRange", "data", "tags", "query", "limit") if name in config}
+    answer = GenerationApi(_client(base_url, config)).get_text_options(
+        config["tenantKey"],
+        TextOptionsRequest(
+            namespace=config["namespace"],
+            catalogKey=config["catalogKey"],
+            templateKey=config["templateKey"],
+            field=config["field"],
+            **optional,
+        ),
+    )
+    values: list[str] = []
+    blanks: list[str] = []
+    for text in answer.texts:
+        for node in text.content:
+            _text_nodes(node, values, blanks)
+    _report(
+        base_url,
+        {
+            "release": _show(answer.release),
+            "variant": answer.variant,
+            "language": answer.language,
+            "total": answer.total,
+            "textKeys": ",".join(text.key for text in answer.texts),
+            "textCatalogs": ",".join(_show(text.catalog) for text in answer.texts),
+            "textDescriptions": "|".join(_show(text.description) for text in answer.texts),
+            "placeholders": ",".join(
+                f"{text.key}/{placeholder.id}:{_enum(placeholder.status)}" for text in answer.texts for placeholder in text.placeholders
+            ),
+            "placeholderValues": "|".join(_show(placeholder.value) for text in answer.texts for placeholder in text.placeholders),
+            "summaries": ",".join(
+                f"{text.key}={text.summary.found}+{text.summary.missing}+{text.summary.blanks}" for text in answer.texts
+            ),
+            "references": ",".join(f"{text.reference.text}@{_show(text.reference.catalog)}" for text in answer.texts),
+            "contentValues": ",".join(values),
+            "contentBlanks": "|".join(blanks),
+        },
+    )
+
+
+def _text_nodes(node, values: list[str], blanks: list[str]) -> None:
+    """Walks rich text depth first: each ``value`` node as ``text/id:marks``, each ``blank`` node's label."""
+    if not isinstance(node, dict):
+        return
+    attrs = node.get("attrs") or {}
+    if node.get("type") == "value":
+        marks = "+".join(mark["type"] for mark in node.get("marks") or []) or "none"
+        values.append(f"{attrs.get('text')}/{attrs.get('id')}:{marks}")
+    elif node.get("type") == "blank":
+        blanks.append(str(attrs.get("label")))
+    for child in node.get("content") or []:
+        _text_nodes(child, values, blanks)
 
 
 def _get_generation_job_status(base_url: str, config: dict) -> None:

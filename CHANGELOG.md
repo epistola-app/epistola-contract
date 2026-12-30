@@ -131,7 +131,9 @@ libraries.
   of the text are `blank` nodes. `placeholders` lists each with its `status` (`found`, `missing`,
   `unmapped`, `blank`) and, where the data sent has one, the `value` for display; `summary` counts
   them; `reference` is what to list in the value's `attrs.texts`. The response names the release
-  and variant to use for generation; `tags`, `query` and `limit` narrow the answer.
+  and variant to use for generation; `tags`, `query` and `limit` narrow the answer. Conformance
+  scenarios 420 to 422 hold every client to sending only the members it sets and to reading every
+  placeholder status and the `value` and `blank` nodes nested in `content`.
 - **Standard-text codes on generation**: a rich-text value that holds a `blank` node is refused with
   `validation-error`, new code `text-blank-unfilled`; one whose `value` node must have a value and
   gets none from the data, with new code `text-value-missing`; one whose `value` node the release

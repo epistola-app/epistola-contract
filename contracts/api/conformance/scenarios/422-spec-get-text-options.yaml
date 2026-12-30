@@ -1,0 +1,36 @@
+# SPDX-FileCopyrightText: Epistola Nederland B.V.
+#
+# SPDX-License-Identifier: EUPL-1.2
+
+id: spec-get-text-options
+title: A request for a field's texts satisfies the schema it is generated from
+why: >
+  The scripted scenarios check the members they list. Prism checks the whole body against the
+  schema: the required template and field, the key patterns, `limit` within 1 to 500, and `tags`
+  and `data` of the types the contract gives them.
+
+backend: prism
+
+action:
+  name: get-text-options
+  config:
+    nodeId: conformance-node-1
+    auth: api-key
+    apiKey: epk_conformance_0123456789
+    tenantKey: acme-corp
+    namespace: acme-corp
+    catalogKey: letters
+    templateKey: objection-decision
+    versionRange: '^1.4'
+    field: decisions[1].note
+    data:
+      case: { reference: BZ-2026-0142 }
+    tags: [decision]
+    query: objection
+    limit: 2
+
+expect:
+  requestCount: 1
+  requests:
+    - method: POST
+      path: /api/tenants/acme-corp/documents/text-options

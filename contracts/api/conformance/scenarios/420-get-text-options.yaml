@@ -1,0 +1,131 @@
+# SPDX-FileCopyrightText: Epistola Nederland B.V.
+#
+# SPDX-License-Identifier: EUPL-1.2
+
+id: get-text-options
+title: A client asks for a field's standard texts and reads every placeholder and node it is given
+why: >
+  `getTextOptions` (suite standard texts) answers with texts ready to put in a rich-text field. Two
+  parts of it are where a generated client can lose what the server said. Each text's `content` is
+  `richtext-block-v2` blocks typed only as `type: object`, so a generator that turns a free-form
+  object into an empty class drops the `value` and `blank` nodes nested in it, with their marks,
+  and the client inserts a text with holes it cannot see. And a placeholder's `status` is an enum
+  with four values, `unmapped` among them, which a client must keep apart from `blank` and
+  `missing` to tell a person what is left to write.
+
+  The request names a field inside a list and narrows by tags, words and a limit; the members it
+  does not set stay off the wire, because `variantKey` and `attributes` exclude each other and
+  `environmentKey` changes which release answers. The second text is in a declared catalog, so its
+  `catalog` and its `reference` name it, where the first leaves both null for the template's own.
+
+action:
+  name: get-text-options
+  config:
+    nodeId: conformance-node-1
+    auth: api-key
+    apiKey: epk_conformance_0123456789
+    tenantKey: acme-corp
+    namespace: acme-corp
+    catalogKey: letters
+    templateKey: objection-decision
+    versionRange: '^1.4'
+    field: decisions[1].note
+    data:
+      case:
+        reference: BZ-2026-0142
+        receivedOn: '2026-10-02'
+    tags: [decision]
+    query: objection
+    limit: 2
+
+script:
+  - status: 200
+    contentType: application/vnd.epistola.v2+json
+    body:
+      release: 1.4.0
+      variant: default
+      language: en
+      total: 3
+      texts:
+        - key: objection-rejected
+          catalog: null
+          name: Objection rejected
+          description: When the assessment stands
+          tags: [objection, decision]
+          content:
+            - type: paragraph
+              content:
+                - { type: text, text: 'We received your objection on ' }
+                - type: value
+                  attrs: { text: objection-rejected, id: received-on, label: Received on }
+                  marks: [{ type: strong }]
+                - { type: text, text: ' and decide on it on ' }
+                - type: value
+                  attrs: { text: objection-rejected, id: decided-on, label: Decided on }
+                - { type: text, text: '. Dear ' }
+                - type: blank
+                  attrs: { label: Applicant }
+            - type: bullet_list
+              content:
+                - type: list_item
+                  content:
+                    - type: paragraph
+                      content:
+                        - type: blank
+                          attrs: { label: What was checked again }
+          placeholders:
+            - { id: received-on, label: Received on, status: found, value: 2 October 2026 }
+            - { id: decided-on, label: Decided on, status: missing }
+            - { id: applicant, label: Applicant, status: unmapped }
+            - { id: checked, label: What was checked again, status: blank, value: null }
+          summary: { found: 1, missing: 1, blanks: 2 }
+          reference: { text: objection-rejected }
+        - key: closing-standard
+          catalog: shared
+          name: Standard closing
+          description: null
+          tags: [closing, decision]
+          content:
+            - type: paragraph
+              content: [{ type: text, text: Kind regards. }]
+          placeholders: []
+          summary: { found: 0, missing: 0, blanks: 0 }
+          reference: { text: closing-standard, catalog: shared }
+
+expect:
+  requestCount: 1
+  requests:
+    - method: POST
+      path: /api/tenants/acme-corp/documents/text-options
+      headers:
+        Content-Type:
+          matches: '^application/vnd\.epistola\.v2\+json(;.*)?$'
+      body:
+        json:
+          namespace: acme-corp
+          catalogKey: letters
+          templateKey: objection-decision
+          versionRange: '^1.4'
+          field: decisions[1].note
+          data:
+            case:
+              reference: BZ-2026-0142
+              receivedOn: '2026-10-02'
+          tags: [decision]
+          query: objection
+          limit: 2
+        jsonAbsent: [registry, variantKey, attributes, environmentKey]
+  report:
+    release: 1.4.0
+    variant: default
+    language: en
+    total: 3
+    textKeys: objection-rejected,closing-standard
+    textCatalogs: null,shared
+    textDescriptions: When the assessment stands|null
+    placeholders: objection-rejected/received-on:found,objection-rejected/decided-on:missing,objection-rejected/applicant:unmapped,objection-rejected/checked:blank
+    placeholderValues: 2 October 2026|null|null|null
+    summaries: objection-rejected=1+1+2,closing-standard=0+0+0
+    references: objection-rejected@null,closing-standard@shared
+    contentValues: objection-rejected/received-on:strong,objection-rejected/decided-on:none
+    contentBlanks: Applicant|What was checked again

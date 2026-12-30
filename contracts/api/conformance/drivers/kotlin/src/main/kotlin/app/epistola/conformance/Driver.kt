@@ -58,6 +58,7 @@ import app.epistola.client.model.PublishReleaseToRegistryRequest
 import app.epistola.client.model.ReleaseCatalogDraftRequest
 import app.epistola.client.model.ServerFeature
 import app.epistola.client.model.TemplateDocument
+import app.epistola.client.model.TextOptionsRequest
 import app.epistola.client.model.CreateDataTypeRequest
 import app.epistola.client.model.DataTypeDto
 import app.epistola.client.model.DataTypeExampleDto
@@ -133,6 +134,7 @@ object Driver {
                 "update-consumer" -> updateConsumer(baseUrl, config)
                 "download-document" -> downloadDocument(baseUrl, config)
                 "preview-document" -> previewDocument(baseUrl, config)
+                "get-text-options" -> getTextOptions(baseUrl, config)
                 "list-documents" -> listDocuments(baseUrl, config)
                 "get-generation-job-status" -> getGenerationJobStatus(baseUrl, config)
                 "list-generation-job-items" -> listGenerationJobItems(baseUrl, config)
@@ -690,6 +692,63 @@ object Driver {
         val resource = GenerationApi(restClient(baseUrl, config))
             .downloadDocument(config["tenantKey"].asText(), UUID.fromString(config["documentId"].asText()))
         reportBytes(baseUrl, resource.inputStream.use { it.readBytes() })
+    }
+
+    /**
+     * Asks for the standard texts a rich-text field offers, sending only the members the scenario
+     * sets, and reports what the client parsed: each text's placeholders and summary, and the
+     * `value` and `blank` nodes it finds anywhere in its free-form `content`.
+     */
+    private fun getTextOptions(baseUrl: String, config: ObjectNode) {
+        val answer = GenerationApi(restClient(baseUrl, config)).getTextOptions(
+            config["tenantKey"].asText(),
+            TextOptionsRequest(
+                namespace = config["namespace"].asText(),
+                catalogKey = config["catalogKey"].asText(),
+                templateKey = config["templateKey"].asText(),
+                `field` = config["field"].asText(),
+                versionRange = config.optionalText("versionRange"),
+                `data` = config["data"]?.takeUnless { it.isNull }?.let { mapper.convertValue(it, Map::class.java) },
+                tags = config["tags"]?.takeUnless { it.isNull }?.map { it.asText() },
+                query = config.optionalText("query"),
+                limit = config.get("limit")?.takeUnless { it.isNull }?.asInt(),
+            ),
+        )
+        val values = mutableListOf<String>()
+        val blanks = mutableListOf<String>()
+        answer.texts.forEach { text -> text.content.forEach { textNodes(it, values, blanks) } }
+        report(
+            baseUrl,
+            mapOf(
+                "release" to (answer.release ?: "null"),
+                "variant" to answer.variant,
+                "language" to answer.language,
+                "total" to answer.total,
+                "textKeys" to answer.texts.joinToString(",") { it.key },
+                "textCatalogs" to answer.texts.joinToString(",") { it.catalog ?: "null" },
+                "textDescriptions" to answer.texts.joinToString("|") { it.description ?: "null" },
+                "placeholders" to answer.texts.flatMap { text -> text.placeholders.map { "${text.key}/${it.id}:${it.status.value}" } }.joinToString(","),
+                "placeholderValues" to answer.texts.flatMap { text -> text.placeholders.map { it.`value` ?: "null" } }.joinToString("|"),
+                "summaries" to answer.texts.joinToString(",") { "${it.key}=${it.summary.found}+${it.summary.missing}+${it.summary.blanks}" },
+                "references" to answer.texts.joinToString(",") { "${it.reference.text}@${it.reference.catalog ?: "null"}" },
+                "contentValues" to values.joinToString(","),
+                "contentBlanks" to blanks.joinToString("|"),
+            ),
+        )
+    }
+
+    /** Walks rich text depth first: each `value` node as `text/id:marks`, each `blank` node's label. */
+    private fun textNodes(node: Any?, values: MutableList<String>, blanks: MutableList<String>) {
+        val map = node as? Map<*, *> ?: return
+        val attrs = map["attrs"] as? Map<*, *>
+        when (map["type"]) {
+            "value" -> {
+                val marks = (map["marks"] as? List<*>).orEmpty().map { (it as Map<*, *>)["type"].toString() }
+                values += "${attrs?.get("text")}/${attrs?.get("id")}:${marks.joinToString("+").ifEmpty { "none" }}"
+            }
+            "blank" -> blanks += attrs?.get("label").toString()
+        }
+        (map["content"] as? List<*>)?.forEach { textNodes(it, values, blanks) }
     }
 
     /**

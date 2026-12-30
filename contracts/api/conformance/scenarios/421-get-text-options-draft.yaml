@@ -1,0 +1,55 @@
+# SPDX-FileCopyrightText: Epistola Nederland B.V.
+#
+# SPDX-License-Identifier: EUPL-1.2
+
+id: get-text-options-draft
+title: A request for a field's texts sends only what it names, and a draft answers with no release
+why: >
+  Only the template and the field are required; everything else narrows or selects, and a member
+  sent as null or as an empty list is a different request from one left out (an empty `tags` would
+  be refused, a `limit` of null is not a number; the default `limit` of 100 may go out). The answer comes from a draft, which has no
+  release, so `release` is null and the client must not invent one, and the field offers no text
+  in this variant's language, so `texts` is empty with `total` 0.
+
+action:
+  name: get-text-options
+  config:
+    nodeId: conformance-node-1
+    auth: api-key
+    apiKey: epk_conformance_0123456789
+    tenantKey: acme-corp
+    namespace: acme-corp
+    catalogKey: letters
+    templateKey: objection-decision
+    field: explanation
+
+script:
+  - status: 200
+    contentType: application/vnd.epistola.v2+json
+    body:
+      release: null
+      variant: default
+      language: nl
+      total: 0
+      texts: []
+
+expect:
+  requestCount: 1
+  requests:
+    - method: POST
+      path: /api/tenants/acme-corp/documents/text-options
+      body:
+        json:
+          namespace: acme-corp
+          catalogKey: letters
+          templateKey: objection-decision
+          field: explanation
+          # A generator may send the schema's default; never a null, which is not an integer.
+          limit: { whenPresent: { equals: 100 } }
+        jsonAbsent: [registry, variantKey, attributes, versionRange, environmentKey, data, tags, query]
+  report:
+    release: 'null'
+    variant: default
+    language: nl
+    total: 0
+    textKeys: ''
