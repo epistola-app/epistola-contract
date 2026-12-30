@@ -459,9 +459,8 @@ affects both. `php.sh` runs PHP and Composer: the installed PHP when it is 8.5 o
 official image with Podman or Docker. Anything that takes a request, a response or a credential marks it
 `#[\SensitiveParameter]`; `ApiKeyTest` checks the trace.
 
-Until it is complete, `conformance/drivers/php/partial.json` lists the actions its driver has, and the
-harness skips the other scenarios. When a contract change adds an action the driver has, update it
-as for every client.
+Until it is complete, `conformance/drivers/php/partial.json` lists what its driver lacks, and the harness
+skips the scenarios that need it. A contract change updates this client and its driver as every other.
 
 ## Branching Strategy
 

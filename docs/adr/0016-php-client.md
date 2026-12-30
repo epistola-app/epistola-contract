@@ -162,6 +162,9 @@ server with an interface for a local validator, and the experimental self-signed
 `ext-openssl` (`suggest`), which returns ES256 signatures as DER, so they are converted to the form
 a JWT needs. A download shorter than its `Content-Length` is an error.
 
+An upload is held in memory while it is sent, so that a transport only has to send a string. A catalog
+archive of tens of megabytes needs a memory limit that allows it.
+
 Checking model constraints before sending, which the other clients can do, is left out: the server checks them.
 
 ### 7. Published in two stages, as `epistola/client`
@@ -206,10 +209,10 @@ The source, tests and pull requests are in this repository, as for every client.
 ## Still to do
 
 1. [x] The generator, the models, `CurlTransport`, identity, API key and problem details, with a
-   conformance driver for `ping` and the identity, media-type and problem scenarios. Every operation that
-   sends and receives JSON is generated already. Until the driver is complete,
-   `conformance/drivers/php/partial.json` lists what it has, and the harness shows the rest as skipped.
-2. [ ] The other operations (uploads and downloads), and every remaining scenario except collection.
+   conformance driver for `ping` and the identity, media-type and problem scenarios. Until the client is
+   complete, `conformance/drivers/php/partial.json` lists what it lacks, and the harness shows those
+   scenarios as skipped.
+2. [x] The other operations (uploads and downloads), and every remaining scenario except collection.
 3. [ ] `ResultCollector`, partition routing, compression and JWT. From here every scenario passes.
 4. [ ] `PsrTransport`, tested with Guzzle 7 and 8; the rest of the README; snapshot and
    release workflows; PHP wherever the docs list the clients.

@@ -3,8 +3,8 @@
 PHP client for the [Epistola](https://github.com/epistola-app/epistola-contract) document generation
 API, generated from the Epistola OpenAPI contract.
 
-> **Being built, not released yet.** Collecting results, uploads and downloads, self-signed JWT and an
-> adapter for PSR-18 clients are still to come. The design and what is left are in
+> **Being built, not released yet.** Collecting results, self-signed JWT and an adapter for PSR-18 clients
+> are still to come. The design and what is left are in
 > [ADR 0016](../../../../docs/adr/0016-php-client.md).
 
 - **No packages.** It needs PHP 8.5 and the `json` and `zlib` extensions, so it cannot clash with what the
@@ -60,6 +60,38 @@ parameters.
 - Free-form JSON, such as `data`, may be an array or a `\stdClass`. In a response it is always a
   `\stdClass`. Inside your own data, write an empty JSON object as `new \stdClass()`: PHP sends `[]` as an
   empty list.
+
+## Downloads and uploads
+
+A download can be saved, copied to a stream, or read into memory. Each of these throws a
+`TransportException` when part of the file is missing, and `saveTo()` never leaves half a file at the path.
+
+```php
+$document = $epistola->generation()->downloadDocument('acme', $documentId);
+$document->saveTo('/var/letters/welcome.pdf');
+
+header("Content-Type: $document->contentType");
+$document->writeTo(fopen('php://output', 'wb')); // straight to the browser
+```
+
+An upload is held in memory while it is sent:
+
+```php
+$epistola->images()->uploadImage('acme', '~', 'acme-corp', 'letters', $draft, FileUpload::fromPath('logo.png', 'image/png'));
+```
+
+## Checking data before asking for a document
+
+```php
+$validator = new ServerTemplateDataValidator($epistola, environmentKey: 'production');
+foreach ($validator->validate('acme', '~', 'acme-corp', 'letters', 'welcome', $data) as $failure) {
+    echo "$failure->path $failure->message\n"; // /customer/email must be a valid email address
+}
+```
+
+You need not do this first: a generation request checks the data too, and
+`ValidationFailure::fromProblem($e)` gives the same list from its refusal. To check without a request,
+implement `TemplateDataValidator` with a JSON Schema library of your choice.
 
 ## Errors
 

@@ -20,6 +20,16 @@ if ($_SERVER['REQUEST_URI'] === '/large') {
 
     return;
 }
+if ($_SERVER['REQUEST_URI'] === '/form') {
+    // As PHP itself reads a form: an independent judge of what the client writes.
+    echo json_encode(['fields' => $_POST, 'files' => array_map(static fn (array $file): array => [
+        'name' => $file['name'],
+        'type' => $file['type'],
+        'sha256' => hash_file('sha256', $file['tmp_name']),
+    ], $_FILES)]);
+
+    return;
+}
 if ($_SERVER['REQUEST_URI'] === '/cut-off') {
     header('Content-Length: 100');
     echo 'short';

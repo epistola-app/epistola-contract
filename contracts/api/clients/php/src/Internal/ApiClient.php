@@ -13,6 +13,7 @@ use Epistola\Client\Exception\ApiException;
 use Epistola\Client\Exception\ProblemDetailException;
 use Epistola\Client\Exception\TransportException;
 use Epistola\Client\Exception\UnexpectedResponseException;
+use Epistola\Client\Http\FileUpload;
 use Epistola\Client\Http\Request;
 use Epistola\Client\Http\Response;
 use Epistola\Client\Http\Transport;
@@ -49,6 +50,7 @@ final readonly class ApiClient
      * @param array<string, string|int|float|bool|\BackedEnum> $path
      * @param array<string, string|int|float|bool|\BackedEnum|null> $query null leaves a parameter out
      * @param array<string, string|int|float|bool|\BackedEnum|null> $headers null leaves a header out
+     * @param array<string, FileUpload|string|null> $form the fields of a form; null leaves a field out
      *
      * @throws TransportException when there was no response
      * @throws ApiException when the response is an error
@@ -63,6 +65,7 @@ final readonly class ApiClient
         array $headers = [],
         #[\SensitiveParameter] ?\JsonSerializable $body = null,
         ?string $contentType = null,
+        #[\SensitiveParameter] array $form = [],
     ): Response {
         $sent = $this->identity->headers();
         if ($accept !== '') {
@@ -76,10 +79,15 @@ final readonly class ApiClient
                 $sent[$name] = self::text($value);
             }
         }
-        $json = null;
+        $content = null;
         if ($body !== null && $contentType !== null) {
             $sent['Content-Type'] = $contentType;
-            $json = self::encode($operation, $body);
+            $content = self::encode($operation, $body);
+        } elseif ($form !== []) {
+            // Random, so it is not in a file that is sent.
+            $boundary = 'epistola-' . bin2hex(random_bytes(16));
+            $sent['Content-Type'] = "multipart/form-data; boundary=$boundary";
+            $content = self::form($boundary, $form);
         }
         foreach ($sent as $name => $value) {
             if (preg_match('/[\x00-\x08\x0a-\x1f\x7f]/', $value) === 1) {
@@ -87,7 +95,7 @@ final readonly class ApiClient
             }
         }
 
-        $response = $this->transport->send(new Request($method, $this->baseUrl . self::path($template, $path) . self::query($query), $sent, $json));
+        $response = $this->transport->send(new Request($method, $this->baseUrl . self::path($template, $path) . self::query($query), $sent, $content));
         if ($response->status < 200 || $response->status > 299) {
             $contents = $response->contents();
 
@@ -135,6 +143,25 @@ final readonly class ApiClient
         } catch (\JsonException $e) {
             throw new \InvalidArgumentException("The request for $operation cannot be written as JSON: {$e->getMessage()}");
         }
+    }
+
+    /** @param array<string, FileUpload|string|null> $fields */
+    private static function form(string $boundary, #[\SensitiveParameter] array $fields): string
+    {
+        // Quotes and line breaks as browsers write them (the HTML standard, multipart/form-data).
+        $quote = static fn (string $text): string => '"' . strtr($text, ['"' => '%22', "\r" => '%0D', "\n" => '%0A']) . '"';
+        $content = '';
+        foreach ($fields as $name => $value) {
+            if ($value === null) {
+                continue;
+            }
+            $content .= "--$boundary\r\nContent-Disposition: form-data; name=" . $quote($name);
+            $content .= $value instanceof FileUpload
+                ? '; filename=' . $quote($value->filename) . "\r\nContent-Type: $value->contentType\r\n\r\n$value->contents\r\n"
+                : "\r\n\r\n$value\r\n";
+        }
+
+        return "$content--$boundary--\r\n";
     }
 
     /** @param array<string, string|int|float|bool|\BackedEnum> $parameters */

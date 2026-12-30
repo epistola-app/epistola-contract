@@ -32,8 +32,8 @@ const HEADER = `<?php
 declare(strict_types=1);
 `
 
-/** Operations the generator leaves out for now: they carry files or a stream, not one JSON document. */
-const NOT_YET = new Set(['uploadImage', 'importCatalog', 'downloadImageContent', 'previewDocument', 'downloadDocument', 'collectGenerationResults'])
+/** Operations the generator leaves out for now: this one answers with a stream of lines, not one JSON document. */
+const NOT_YET = new Set(['collectGenerationResults'])
 
 /** Words PHP does not allow as a class name, as far as a schema could plausibly be called one. */
 const RESERVED = new Set(['abstract', 'array', 'bool', 'callable', 'class', 'default', 'enum', 'false', 'float', 'function', 'int', 'interface', 'iterable', 'list', 'mixed', 'namespace', 'never', 'null', 'object', 'parent', 'readonly', 'self', 'static', 'string', 'switch', 'trait', 'true', 'void'])
@@ -302,8 +302,7 @@ function generateOperations() {
     if (!/^[A-Z]\w*$/.test(tag)) fail(`tag '${tag}' is not usable as a PHP class name`)
     write('Api', `${tag}Api`, `namespace ${NAMESPACE}\\Api;
 
-use ${NAMESPACE}\\Http\\ApiResponse;
-use ${NAMESPACE}\\Internal\\ApiClient;
+${['ApiResponse', 'Download', 'FileUpload'].filter((used) => group.methods.some((m) => new RegExp(`\\b${used}\\b`).test(m))).map((used) => `use ${NAMESPACE}\\Http\\${used};\n`).join('')}use ${NAMESPACE}\\Internal\\ApiClient;
 use ${NAMESPACE}\\Model;
 
 ${doc([group.description])}
@@ -315,7 +314,7 @@ final readonly class ${tag}Api
     }
 
 ${group.methods.join('\n')}}
-`.replace(/use [^;]+Http\\ApiResponse;\n/, (use) => (group.methods.some((m) => m.includes('ApiResponse')) ? use : '')))
+`)
   }
 
   write('Api', 'ApiGroups', `namespace ${NAMESPACE}\\Api;
@@ -348,7 +347,11 @@ function operationMethods(operation, item, declared) {
 
   const requestBody = declared.requestBody && resolveRef(root, declared.requestBody)
   let body
-  if (requestBody) {
+  let form = []
+  if (requestBody?.content['multipart/form-data']) {
+    if (Object.keys(requestBody.content).length !== 1) fail(`${id} takes a form and something else, which this generator does not know`)
+    form = formFields(id, requestBody.content['multipart/form-data'].schema)
+  } else if (requestBody) {
     const mediaTypes = Object.keys(requestBody.content)
     if (mediaTypes.length !== 1 || !/\+json$/.test(mediaTypes[0])) fail(`${id} takes ${mediaTypes.join(', ')}, which this generator does not know`)
     const type = modelType(typeOf(requestBody.content[mediaTypes[0]].schema, `${id} request`))
@@ -364,6 +367,8 @@ function operationMethods(operation, item, declared) {
     ...path.map((p) => argument(p, true)),
     ...others.filter((p) => p.required).map((p) => argument(p, true)),
     ...(body ? [{ ...argument(body, body.required), sensitive: true }] : []),
+    ...form.filter((f) => f.required).map((f) => ({ ...argument(f, true), sensitive: true })),
+    ...form.filter((f) => !f.required).map((f) => argument(f, false)),
     ...others.filter((p) => !p.required).map((p) => argument(p, false)),
   ]
   if (new Set(signature.map((a) => a.variable)).size !== signature.length) fail(`${id} has two parameters of the same name`)
@@ -383,7 +388,7 @@ function operationMethods(operation, item, declared) {
             query: ${entries(others.filter((p) => p.in === 'query'))},
             headers: ${entries(others.filter((p) => p.in === 'header'))},
             body: ${body ? `$${body.variable}` : 'null'},
-            contentType: ${body ? str(body.mediaType) : 'null'},
+            contentType: ${body ? str(body.mediaType) : 'null'},${form.length > 0 ? `\n            form: ${entries(form)},` : ''}
         )`
   if (others.some((p) => !['query', 'header'].includes(p.in))) fail(`${id} has a parameter in a place this generator does not know`)
 
@@ -391,7 +396,10 @@ function operationMethods(operation, item, declared) {
   const params = signature.map((a) => `@param ${a.doc} $${a.variable}${a.description ? ` ${a.description.trim()}` : ''}`)
   const throws = '@throws \\Epistola\\Client\\Exception\\EpistolaException when the request fails: see its implementations'
   const args = signature.length === 0 ? '()' : `(\n${signature.map((a) => `        ${a.sensitive ? '#[\\SensitiveParameter] ' : ''}${a.php} $${a.variable}${a.optional ? ' = null' : ''},`).join('\n')}\n    )`
-  const decode = (value) => (result ? `$this->client->decode(${str(id)}, ${value}, ${result.reader})` : undefined)
+  const decode = (value) => {
+    if (!result) return undefined
+    return result.reader ? `$this->client->decode(${str(id)}, ${value}, ${result.reader})` : `new Download(${value})`
+  }
 
   const methods = [`${doc([...description, [...params, ...(result ? [`@return ${result.doc}`] : []), throws].join('\n')], '    ')}
     public function ${id}${args}: ${result ? result.php : 'void'}${signature.length === 0 ? '\n    {' : ' {'}
@@ -413,6 +421,17 @@ function operationMethods(operation, item, declared) {
   return methods
 }
 
+/** The fields of a form: files, and text. */
+function formFields(id, schema) {
+  const { properties, required } = members(resolveRef(root, schema))
+  return Object.entries(properties).map(([name, property]) => {
+    const file = property.type === 'string' && property.format === 'binary'
+    const type = file ? { php: 'FileUpload', doc: 'FileUpload' } : typeOf(property, `${id} form (${name})`)
+    if (!['FileUpload', 'string'].includes(type.php)) fail(`${id} takes the form field '${name}' as ${type.php}, which this generator does not know`)
+    return { name, type, variable: variableName(name), required: required.has(name), description: property.description }
+  })
+}
+
 function argument(parameter, required) {
   const { type } = parameter
   const nullable = type.php.includes('|') ? `${type.php}|null` : `?${type.php}`
@@ -427,6 +446,9 @@ function argument(parameter, required) {
 function responseType(id, response) {
   const mediaTypes = Object.keys(response.content ?? {})
   if (mediaTypes.length === 0) return undefined
+  if (Object.values(response.content).every(({ schema }) => schema.type === 'string' && schema.format === 'binary')) {
+    return { php: 'Download', doc: 'Download' }
+  }
   if (mediaTypes.length !== 1 || !/\+json$/.test(mediaTypes[0])) fail(`${id} answers ${mediaTypes.join(', ')}, which this generator does not know`)
   const type = typeOf(response.content[mediaTypes[0]].schema, `${id} response`)
   if (type.freeForm) return { php: '\\stdClass', doc: '\\stdClass', reader: 'static fn (\\stdClass $json): \\stdClass => $json' }

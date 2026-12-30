@@ -13,3 +13,6 @@ contract changes; this file records changes to the library around the generated 
 
 - The first part of the client, not released yet: every model, every operation that sends and receives
   JSON, client identity, API keys, problem details as typed exceptions, and `CurlTransport`.
+- Uploads (`FileUpload`) and downloads (`Download`), which check that a file arrived whole.
+- `ServerTemplateDataValidator`, which asks the server whether data fits a template, and the
+  `TemplateDataValidator` interface for a check of your own.

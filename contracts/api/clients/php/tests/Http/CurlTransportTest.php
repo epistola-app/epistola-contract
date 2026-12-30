@@ -8,9 +8,15 @@ declare(strict_types=1);
 
 namespace Epistola\Client\Tests\Http;
 
+use Epistola\Client\EpistolaClient;
+use Epistola\Client\Exception\ApiException;
 use Epistola\Client\Exception\TransportException;
 use Epistola\Client\Http\CurlTransport;
+use Epistola\Client\Http\FileUpload;
 use Epistola\Client\Http\Request;
+use Epistola\Client\Http\Response;
+use Epistola\Client\Http\Transport;
+use Epistola\Client\Identity\ClientIdentity;
 use PHPUnit\Framework\TestCase;
 
 /** Against a real server, because what curl adds by itself is the part that goes wrong. */
@@ -109,6 +115,36 @@ final class CurlTransportTest extends TestCase
     {
         $this->expectException(TransportException::class);
         new CurlTransport(idleTimeoutSeconds: 1)->send(new Request('GET', $this->url('/silent'), []));
+    }
+
+    public function testAServerReadsAnUploadAsTheFileThatWasSent(): void
+    {
+        $bytes = "\x89PNG\r\n\x1a\n--" . implode('', array_map(chr(...), range(0, 255))) . "\r\n";
+        $transport = new class (new CurlTransport(), $this->url('/form')) implements Transport {
+            public ?\stdClass $received = null;
+
+            /** @param non-empty-string $url */
+            public function __construct(private readonly Transport $transport, private readonly string $url)
+            {
+            }
+
+            public function send(#[\SensitiveParameter] Request $request): Response
+            {
+                $received = json_decode($this->transport->send(new Request('POST', $this->url, $request->headers, $request->body))->contents());
+                $this->received = $received instanceof \stdClass ? $received : null;
+
+                return Response::fromString(500, [], '');
+            }
+        };
+        try {
+            new EpistolaClient('https://e.example/api', new ClientIdentity('n'), transport: $transport)->images()
+                ->uploadImage('acme', '~', 'ns', 'cat', 'draft', new FileUpload($bytes, 'gemeente "Één".png', 'image/png'), name: "Één\r\nregel");
+        } catch (ApiException) {
+        }
+
+        self::assertNotNull($transport->received);
+        self::assertEquals((object) ['name' => "Één\r\nregel"], $transport->received->fields);
+        self::assertEquals((object) ['file' => (object) ['name' => 'gemeente %22Één%22.png', 'type' => 'image/png', 'sha256' => hash('sha256', $bytes)]], $transport->received->files);
     }
 
     public function testOnlySpeaksHttp(): void

@@ -13,6 +13,7 @@ use Epistola\Client\EpistolaClient;
 use Epistola\Client\Exception\ApiException;
 use Epistola\Client\Exception\EpistolaException;
 use Epistola\Client\Exception\TransportException;
+use Epistola\Client\Http\FileUpload;
 use Epistola\Client\Http\Request;
 use Epistola\Client\Http\Response;
 use Epistola\Client\Http\Transport;
@@ -81,6 +82,25 @@ final class ApiKeyTest extends TestCase
                     }
                     self::assertGreaterThan(1, $checked);
                     self::assertNull($e->getPrevious());
+                }
+            }
+        } finally {
+            ini_set('zend.exception_ignore_args', '1');
+        }
+    }
+
+    public function testAnUploadStaysOutOfATrace(): void
+    {
+        ini_set('zend.exception_ignore_args', '0');
+        try {
+            new EpistolaClient('https://e.example/api', new ClientIdentity('n'), new ApiKey(self::KEY), new FakeTransport(500))
+                ->catalogs()->importCatalog('acme', new FileUpload('personal-data', 'a.zip', 'application/zip'));
+            self::fail('no exception');
+        } catch (ApiException $e) {
+            foreach ($e->getTrace() as $frame) {
+                if (str_starts_with($frame['class'] ?? '', 'Epistola\\Client\\Api\\') || str_starts_with($frame['class'] ?? '', 'Epistola\\Client\\Internal\\')) {
+                    // The upload itself hides its contents only when dumped, so it must not be in the trace at all.
+                    self::assertStringNotContainsString('FileUpload', print_r($frame['args'] ?? self::fail('no arguments'), true));
                 }
             }
         } finally {

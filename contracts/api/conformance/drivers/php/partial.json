@@ -1,5 +1,5 @@
 {
-  "why": "The PHP client is being built (contract ADR 0016): no collection, JWT or file transfers yet, and the driver has only these actions. Remove this file when every action is there.",
-  "actions": ["ping", "list-templates", "problem"],
-  "auth": ["api-key"]
+  "why": "The PHP client is being built (contract ADR 0016): it does not collect results or sign JWTs yet. Remove this file when it does.",
+  "missingActions": ["collect", "routing"],
+  "missingAuth": ["jwt"]
 }
