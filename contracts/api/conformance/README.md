@@ -6,7 +6,7 @@ SPDX-License-Identifier: EUPL-1.2
 
 # Client conformance suite
 
-Five clients — Kotlin/Spring, Jakarta EE, .NET, Python, Node.js — talk to one server. Their
+Six clients — Kotlin/Spring, Jakarta EE, Java, .NET, Python, Node.js — talk to one server. Their
 internals differ and should: each is idiomatic for its platform, and each generates its models with
 a different generator. What must *not* differ is what the server sees. This suite pins that.
 
@@ -17,16 +17,16 @@ node src/run.mjs --list            # what the scenarios are
 node src/run.mjs --client python --scenario collect-backoff-floor
 ```
 
-Or `make conformance` from the repository root, which runs all five.
+Or `make conformance` from the repository root, which runs all six.
 
 ## How it works
 
 ```
-scenarios/*.yaml   the expectations — one file per behaviour, shared by all five clients
+scenarios/*.yaml   the expectations — one file per behaviour, shared by all clients
 src/server.mjs     a scripted Epistola API that records every request it is sent (and can proxy)
 src/expect.mjs     the judge: evaluates a scenario's `expect` against that record
 src/run.mjs        the harness: per scenario, start the server, run a driver, judge, report
-drivers/<client>/  a thin executable per client
+drivers/<client>/  a thin executable per client; the two Java clients share its source
 ```
 
 For each scenario the harness starts a server on a loopback port, plays the scenario's scripted
@@ -35,7 +35,7 @@ arrival time. When the driver finishes, the journal is judged against the scenar
 
 **The drivers assert nothing.** A driver asks the server what to do, does it with the published
 client, and says when it is done. Every expectation lives in `scenarios/`, so adding one holds all
-five clients to it at once — the thing five separate test suites cannot do, because they drift.
+clients to it at once — the thing separate test suites cannot do, because they drift.
 
 ## The driver contract
 
@@ -241,8 +241,8 @@ skipped with the reason rather than passing quietly.
 ## Fixtures are contract-shaped, and checked
 
 Scripted responses are validated against the spec's response schema when the scenario loads, before
-anything is built or run. A wrong fixture does not fail honestly otherwise — it surfaces as five
-different clients failing to deserialize, in five dialects, minutes into a run. That happened three
+anything is built or run. A wrong fixture does not fail honestly otherwise — it surfaces as six
+different clients failing to deserialize, in as many dialects, minutes into a run. That happened three
 times while these scenarios were being written, and the check found twenty-seven more: every collect
 fixture was missing `templateId` and `completedAt` on its result lines and `lastSequence` on its
 meta line, which the clients parse leniently enough to have never noticed.

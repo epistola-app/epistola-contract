@@ -35,6 +35,11 @@ libraries.
 
 ### Added
 
+- **A Java client without a framework**, `app.epistola.contract:client-java` (#166), for tools, plugins
+  and applications without Spring or a Jakarta EE server. It uses the JDK's own HTTP client, needs
+  Java 17, and brings Jackson 2 and nothing else. It has the conventions of the other clients and passes
+  the same conformance scenarios, and adds `DocumentGenerator`, which generates one document and waits
+  for it. See its [README](contracts/api/clients/java/README.md).
 - The README says how to check that a package comes from us, with the fingerprint of our signing key.
 - **A theme can inherit from other themes** (contract ADR 0015, epistola-suite#1550). `inheritsFrom` lists
   themes of the same catalog, or of a declared dependency by its alias; the theme then holds only what

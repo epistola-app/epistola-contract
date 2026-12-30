@@ -45,6 +45,7 @@ jobs:
       protocol: ${{ steps.filter.outputs.protocol }}
       client: ${{ steps.filter.outputs.client }}
       jakarta: ${{ steps.filter.outputs.jakarta }}
+      java: ${{ steps.filter.outputs.java }}
       server: ${{ steps.filter.outputs.server }}
       epistola-catalog: ${{ steps.filter.outputs.epistola-catalog }}
       dotnet: ${{ steps.filter.outputs.dotnet }}
@@ -82,6 +83,17 @@ jobs:
               - 'contracts/api/components/**'
               - 'contracts/catalog/schemas/**'
               - 'contracts/api/clients/jakarta/**'
+              - 'contracts/api/build-logic/**'
+            # Part of its source is client-jakarta's.
+            java:
+              - 'contracts/api/openapi.yaml'
+              - 'contracts/api/protocol-java/**'
+              - 'contracts/api/paths/**'
+              - 'contracts/api/components/**'
+              - 'contracts/catalog/schemas/**'
+              - 'contracts/api/clients/java/**'
+              - 'contracts/api/clients/jakarta/**'
+              - 'contracts/api/build-logic/**'
             server:
               - 'contracts/api/openapi.yaml'
               - 'contracts/api/protocol-java/**'
@@ -131,6 +143,9 @@ jobs:
             needs_spec: true
           - module: contracts/api/clients/jakarta
             filter: jakarta
+            needs_spec: true
+          - module: contracts/api/clients/java
+            filter: java
             needs_spec: true
           - module: contracts/api/server-stubs/kotlin-springboot4
             filter: server
@@ -194,6 +209,10 @@ jobs:
           - module: contracts/api/clients/jakarta
             artifact_id: client-jakarta
             filter: jakarta
+            needs_spec: true
+          - module: contracts/api/clients/java
+            artifact_id: client-java
+            filter: java
             needs_spec: true
           - module: contracts/api/server-stubs/kotlin-springboot4
             artifact_id: server-kotlin-springboot4

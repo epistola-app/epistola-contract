@@ -24,7 +24,7 @@ It adds, on top of the stock generated client:
   `validate<Model>` helpers for the contract's own constraints.
 
 The package version tracks the Epistola contract version (`info.version`) and releases in lockstep
-with the Kotlin, Jakarta EE, .NET and Python clients. It needs Node.js 22.12 or later and ships as
+with the Kotlin, Jakarta EE, Java, .NET and Python clients. It needs Node.js 22.12 or later and ships as
 an ES module (which Node's `require()` can load as well).
 
 It has **no runtime dependencies and no optional ones**: HTTP is the platform's `fetch`, JWT signing
