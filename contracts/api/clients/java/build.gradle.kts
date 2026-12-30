@@ -85,8 +85,10 @@ openApiGenerate {
             // `useJspecify` stays off. Its annotations are type annotations, and JDK 25's compiler
             // looks those up when it reports a mistake in a call. Without the JSpecify jar, which this
             // client does not bring, it crashes instead. DependencyHygieneTest checks there are none.
-            // Without this an optional list starts out empty rather than unset, and goes out as
-            // `[]`. That is a value: `attributes: []` next to a `variantKey` is refused.
+            //
+            // `containerDefaultToNull`: without it an optional list starts out empty rather than
+            // unset, and goes out as `[]`. That is a value: `attributes: []` next to a `variantKey`
+            // is refused.
             "containerDefaultToNull" to "true",
             // A minor version may add an enum value. Without this a response carrying one fails to
             // parse; with it every generated enum gains UNKNOWN_DEFAULT_OPEN_API, which `fromValue`
