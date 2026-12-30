@@ -1157,7 +1157,7 @@
       "additionalProperties": false
     },
     "TextResource": {
-      "description": "A standard text (wire v9): rich text with placeholders, written against a data type, which a template offers for a rich-text field of its data contract (x-epistola-texts). Epistola hands it out filled in as rich text, and from then on it is the letter's own text. The text defines its placeholders once; its alternatives hold the wording per set of attributes, the language among them.",
+      "description": "A standard text (wire v9, suite ADR 0059): rich text with placeholders, which a template offers for a rich-text field of its data contract (x-epistola-texts). A text names the roles it is about, each an object of a data type, and keeps its own expressions over them; the template binds each role to a place in its data. The text defines its placeholders once; its alternatives hold the wording per set of attributes, the language among them.",
       "type": "object",
       "properties": {
         "type": {
@@ -1189,19 +1189,17 @@
         "metadata": {
           "$ref": "#/$defs/ProducerMetadata"
         },
-        "dataType": {
-          "description": "The data type the text is written against: its placeholders' expressions read it. epistola:dataType/{key} for one of the text's own catalog, epistola:dataType/{alias}/{key} for one of a catalog it declares. Left out for a text without expressions, which fits every field.",
+        "roles": {
+          "description": "What the text is about, by name: each role an object of a data type that its placeholders read. A template that offers the text binds each role to a place in its data (x-epistola-texts roles); a placeholder of a role it does not bind is a blank there. Left out for a text without roles, which has only fixed words and blanks.",
           "type": "object",
-          "properties": {
-            "$ref": {
-              "type": "string",
-              "pattern": "^epistola:dataType/"
-            }
+          "maxProperties": 20,
+          "propertyNames": {
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+            "maxLength": 50
           },
-          "required": [
-            "$ref"
-          ],
-          "additionalProperties": false
+          "additionalProperties": {
+            "$ref": "#/$defs/TextRole"
+          }
         },
         "placeholders": {
           "description": "The text's placeholders, each id once. Its wording names them by id. Left out when there are none.",
@@ -1227,6 +1225,38 @@
         "name",
         "alternatives"
       ],
+      "additionalProperties": false
+    },
+    "TextRole": {
+      "description": "One role of a text: what it is called, and the data type of the object its placeholders read. The type describes what the text expects, for writing the text and for suggesting a binding; a binding to an object with the fields the expressions read works whatever its type.",
+      "type": "object",
+      "required": [
+        "label",
+        "type"
+      ],
+      "properties": {
+        "label": {
+          "description": "What a person sees for it, such as 'The applicant'.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "pattern": "\\S"
+        },
+        "type": {
+          "description": "epistola:dataType/{key} for a data type of the text's own catalog, epistola:dataType/{alias}/{key} for one of a catalog it declares.",
+          "type": "object",
+          "properties": {
+            "$ref": {
+              "type": "string",
+              "pattern": "^epistola:dataType/"
+            }
+          },
+          "required": [
+            "$ref"
+          ],
+          "additionalProperties": false
+        }
+      },
       "additionalProperties": false
     },
     "TextAlternative": {
@@ -1270,7 +1300,7 @@
       "additionalProperties": false
     },
     "TextPlaceholder": {
-      "description": "One placeholder: an expression over the text's data type, printed with its format, or without an expression a blank that the person who writes the letter fills in.",
+      "description": "One placeholder: an expression over one of the text's roles, printed with its format, or without a role and an expression a blank that the person who writes the letter fills in.",
       "type": "object",
       "required": [
         "id",
@@ -1290,7 +1320,7 @@
           "pattern": "\\S"
         },
         "expression": {
-          "description": "JSONata over the text's data type; its result is printed as text.",
+          "description": "JSONata over the role's object; its result is printed as text.",
           "type": "string",
           "minLength": 1,
           "maxLength": 2000
@@ -1347,6 +1377,12 @@
         "optional": {
           "description": "Whether an empty result is no missing value. Omitted or false: a value is expected.",
           "type": "boolean"
+        },
+        "role": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+          "maxLength": 50,
+          "description": "The role whose object the expression reads. Required with an expression; a placeholder without one is a blank."
         }
       },
       "allOf": [
@@ -1385,7 +1421,15 @@
           }
         }
       ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "dependentRequired": {
+        "expression": [
+          "role"
+        ],
+        "role": [
+          "expression"
+        ]
+      }
     }
   }
 }

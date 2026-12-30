@@ -367,19 +367,19 @@ object CatalogValidationCodes {
     /** Two alternatives of a text could both be the one a document gets, with nothing to choose between them (wire v9). */
     const val TEXT_ALTERNATIVE_AMBIGUOUS = "CATALOG_TEXT_ALTERNATIVE_AMBIGUOUS"
 
-    /** A text's data type is not a data type reference, `epistola:dataType/[{alias}/]{key}` (wire v9). */
-    const val TEXT_DATA_TYPE_INVALID = "CATALOG_TEXT_DATA_TYPE_INVALID"
+    /** A text's role is not of a data type reference, `epistola:dataType/[{alias}/]{key}` (wire v9). */
+    const val TEXT_ROLE_TYPE_INVALID = "CATALOG_TEXT_ROLE_TYPE_INVALID"
 
     /**
-     * A text's placeholders do not hold together: an id defined twice, one its wording names but does
-     * not define, an expression that cannot be read, or an expression in a text without a data type
-     * (wire v9).
+     * A text's roles and placeholders do not hold together: a role name that is no id, a placeholder id
+     * defined twice, one its wording names but does not define, a role a placeholder reads that the
+     * text does not name, an expression without a role, or one that cannot be read (wire v9).
      */
     const val TEXT_PLACEHOLDER_INVALID = "CATALOG_TEXT_PLACEHOLDER_INVALID"
 
     /**
-     * A data contract field's offer of texts ([TextFields.TEXTS]) is malformed, sits on a field that is
-     * not rich text, or asks for expressions in a `richtext-block-v1` field (wire v9).
+     * A data contract field's offer of texts ([TextFields.TEXTS]) is malformed, binds a role to an
+     * expression that cannot be read, or sits on a field that is not `richtext-block-v2` (wire v9).
      */
     const val TEMPLATE_TEXT_FIELD_INVALID = "CATALOG_TEMPLATE_TEXT_FIELD_INVALID"
 
@@ -391,10 +391,7 @@ object CatalogValidationCodes {
      */
     const val TEXT_OFFER_MISPLACED = "CATALOG_TEXT_OFFER_MISPLACED"
 
-    /**
-     * A data example holds an expression in a rich-text field whose mode allows none, one that
-     * cannot be read, or a blank no one filled in (wire v9).
-     */
+    /** A data example holds a blank no one filled in (wire v9). */
     const val TEMPLATE_TEXT_VALUE_INVALID = "CATALOG_TEMPLATE_TEXT_VALUE_INVALID"
 
     /** The reference findings of contract ADR 0009, which [SchemaFindingCodes] owns, listed here as well. */
@@ -696,8 +693,9 @@ object ResourceValidator {
     /**
      * A text (wire v9, suite standard texts): each alternative's content a `text-content-v1` document
      * and its attributes well formed, with a language, and no two that one document could both get
-     * ([TextFields.alternativeProblems]); its data type one the catalog can reach; and its placeholders
-     * defined once and readable, each one the wording names defined ([TextFields.placeholderProblems]).
+     * ([TextFields.alternativeProblems]); the data type of each role one the catalog can reach; and its
+     * placeholders defined once and readable, each on a role it names, each one the wording names
+     * defined ([TextFields.placeholderProblems]).
      */
     private fun validateText(
         resource: TextResource,
@@ -720,31 +718,34 @@ object ResourceValidator {
         if (resource.placeholders.size > TextResource.MAX_PLACEHOLDERS) {
             findings.error(CatalogValidationCodes.TEXT_PLACEHOLDER_INVALID, "$path.placeholders", "a text has at most ${TextResource.MAX_PLACEHOLDERS} placeholders")
         }
-        validateTextDataType(resource, context, path, findings)
+        validateTextRoles(resource, context, path, findings)
         TextFields.placeholderProblems(resource).forEach { problem ->
             findings.error(CatalogValidationCodes.TEXT_PLACEHOLDER_INVALID, "$path.placeholders", problem)
         }
     }
 
-    private fun validateTextDataType(
+    private fun validateTextRoles(
         resource: TextResource,
         context: ResourceValidationContext,
         path: String,
         findings: MutableList<CatalogValidationFinding>,
     ) {
-        val dataType = resource.dataType ?: return
-        val reference = dataType.reference as? SchemaReference.DataType ?: run {
-            findings.error(CatalogValidationCodes.TEXT_DATA_TYPE_INVALID, "$path.dataType", "'${dataType.ref}' is not a data type reference epistola:dataType/[{alias}/]{key}")
-            return
+        resource.roles.forEach { (name, role) ->
+            val at = "$path.roles.$name.type"
+            val reference = role.type.reference as? SchemaReference.DataType
+            if (reference == null) {
+                findings.error(CatalogValidationCodes.TEXT_ROLE_TYPE_INVALID, at, "'${role.type.ref}' is not a data type reference epistola:dataType/[{alias}/]{key}")
+            } else {
+                validateReference(CatalogResourceReference("dataType", reference.key, reference.alias), context, at, findings)
+            }
         }
-        validateReference(CatalogResourceReference("dataType", reference.key, reference.alias), context, "$path.dataType", findings)
     }
 
     /**
-     * The fields of a template's data contract that offer standard texts or may hold expressions
-     * ([TextFields]): each offer well formed and on a rich-text field, each text it lists by key one the
-     * catalog can reach, and in each data example no expression in a field whose mode allows none,
-     * none that cannot be read, and no blank.
+     * The fields of a template's data contract that offer standard texts or hold their values
+     * ([TextFields]): each offer well formed, its role bindings readable and on a `richtext-block-v2`
+     * field, each text it lists by key one the catalog can reach, and in each data example every
+     * `value` node naming a text the catalog can reach, and no blank.
      */
     private fun validateTextFields(
         dataModel: Map<String, Any?>,
@@ -782,12 +783,9 @@ object ResourceValidator {
             examples.forEachIndexed { index, example ->
                 TextFields.valuesAt(example.data, field.dataPath).forEach { (dataPath, value) ->
                     val where = "$path.dataExamples[$index].data.$dataPath"
-                    val expressions = TextFields.expressionsIn(value).filterNotNull()
-                    if (expressions.isNotEmpty() && field.expressions == TextFields.ExpressionMode.NONE) {
-                        findings.error(CatalogValidationCodes.TEMPLATE_TEXT_VALUE_INVALID, where, "holds an expression, but field '${field.dataPath}' takes none")
-                    }
-                    expressions.forEach { expression ->
-                        TextFields.readProblem(expression)?.let { findings.error(CatalogValidationCodes.TEMPLATE_TEXT_VALUE_INVALID, where, "an expression cannot be read: $it") }
+                    // The schema checks a value node's shape; the text it names must be one the catalog reaches.
+                    TextFields.valuesIn(value).mapNotNull { node -> node.text?.let { it to node.catalog } }.distinct().forEach { (text, catalog) ->
+                        validateReference(CatalogResourceReference("text", text, catalog), context, where, findings)
                     }
                     TextFields.blanksIn(value).forEach { label ->
                         findings.error(CatalogValidationCodes.TEMPLATE_TEXT_VALUE_INVALID, where, "holds the blank '$label', which a document cannot be generated with: fill it in")

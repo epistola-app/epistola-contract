@@ -2,7 +2,7 @@
     "$id": "https://epistola.app/schemas/text-content-v1.json",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "title": "TextContent",
-    "description": "Authored standard text: rich text whose field nodes name a placeholder of the text by its id. The text defines its placeholders once (an expression over its data type, or a blank); its wording uses each as often as it needs. Not a schema for data: a data contract cannot refer to it.",
+    "description": "Authored standard text: rich text whose field nodes name a placeholder of the text by its id. The text defines its placeholders once (an expression over one of its roles, or a blank); its wording uses each as often as it needs. Not a schema for data: a data contract cannot refer to it.",
     "type": "object",
     "required": [
         "type",

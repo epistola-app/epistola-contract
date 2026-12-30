@@ -67,9 +67,10 @@ public class ProblemRegistryTest
         Assert.Equal("catalog-data-type-missing", KnownValidationCodes.CATALOG_DATA_TYPE_MISSING);
         Assert.Equal("context-too-large", KnownValidationCodes.CONTEXT_TOO_LARGE);
         Assert.Equal("interactive-generation-unavailable", KnownValidationCodes.INTERACTIVE_GENERATION_UNAVAILABLE);
-        Assert.Equal("text-expressions-not-allowed", KnownValidationCodes.TEXT_EXPRESSIONS_NOT_ALLOWED);
+        Assert.Equal("text-value-missing", KnownValidationCodes.TEXT_VALUE_MISSING);
+        Assert.Equal("text-value-unknown", KnownValidationCodes.TEXT_VALUE_UNKNOWN);
         Assert.Equal("text-blank-unfilled", KnownValidationCodes.TEXT_BLANK_UNFILLED);
-        Assert.Equal(75, KnownValidationCodes.All.Count);
+        Assert.Equal(76, KnownValidationCodes.All.Count);
         Assert.Equal(KnownValidationCodes.All.Count, KnownValidationCodes.All.Distinct().Count());
     }
 }

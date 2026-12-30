@@ -79,66 +79,64 @@ libraries.
   whole, or on the generated document. The Kotlin, .NET and Python result collectors read it
   (`context`, `Context`), as the Jakarta and Node.js ones do through the generated model; three
   conformance scenarios hold all five clients to sending it as given and reading it back.
-- **Built-in schema `richtext-block-v2`**: v1 plus expressions (suite ADR 0059). An inline
-  `expression` node holds JSONata (`attrs.expression`) that is evaluated against the document's
-  data when it is generated, and an optional `label` for a screen to show. An inline `blank` node,
-  with a `label`, is a place a person still has to fill in; a value that holds one is refused when
-  the document is generated, and in a data example. Text is printed as written: `{{…}}` in a text node is never evaluated in v2. An optional `attrs.texts` on the document
-  lists the standard texts the value was based on (`text`, and `catalog` for another catalog's), for
-  counting only: it is never refused and names no reference. Every v1 value is a v2 value; v1 is
-  unchanged.
+- **Built-in schema `richtext-block-v2`**: v1 plus the values and blanks of standard texts (suite
+  ADR 0059). An inline `value` node (`text`, optional `catalog`, `id`, `label`) names a placeholder
+  of a standard text; the server fills it in when the document is generated, from the text at the
+  version the template's release pins, the role binding of the field's offer and the document's
+  data. It holds no expression: no code travels in the data. An inline `blank` node, with a `label`,
+  is a place a person still has to fill in; a value that holds one is refused when the document is
+  generated, and in a data example. Text is printed as written: `{{…}}` in a text node is never
+  evaluated in v2. An optional `attrs.texts` on the document lists the standard texts the value was
+  based on (`text`, and `catalog` for another catalog's), for counting only: it is never refused and
+  names no reference. Every v1 value is a v2 value; v1 is unchanged.
 - **Schema `text-content-v1`**: the wording of a standard text. Rich text whose inline `field` node
   names a placeholder of the text by its `id`, as often as the wording needs. It is not a schema for
   data: a data contract cannot refer to it. A test holds the definitions it shares with
   `richtext-block-v1`, as it does for `richtext-block-v2`, equal to v1's.
-- **Standard texts** (wire v9, additive). A `text` resource is written against a data type
-  (`dataType: { "$ref": "epistola:dataType/…" }`, optional for a text of words and blanks only). It
-  defines its `placeholders` once: each an `id` and `label`, and an `expression` over the data type
-  with explicit `optional` and `format` (an object with a `type`: date, date-time, number, boolean,
-  uppercase, lowercase or capitalized, and an optional date/number `pattern`), or without an
-  expression a blank for the person who writes the letter. Its `alternatives` hold the wording per
-  set of `attributes`, keyed as a variant's are, `system.locale` always among them, and `content`, a
-  `text-content-v1` document. A document gets the alternative whose attributes it all has, its
-  language the document's or a prefix of it (`nl` fits `nl-NL`); of several, the one with the most
-  attributes, then the longer language. Two alternatives one document could both get as well are
-  refused (`CATALOG_TEXT_ALTERNATIVE_AMBIGUOUS`). A field of a template's data contract typed
-  `richtext-block-v2` or `richtext-block-v1` offers texts with `x-epistola-texts: { "sources": [...],
-  "expressions": … }`. Each source names a declared `catalog` alias (omitted for the own catalog, `*`
-  for own plus all declared dependencies), explicit `texts` keys and/or `tags`. A wildcard never
-  searches unrelated tenant catalogs. Keys and tags are additive; neither selector means every
-  eligible text in that source. Sources are unioned without implicitly including the own catalog.
-  Empty selectors and malformed sources are refused, and listed keys must exist even without
-  examples. The offer is a suggestion: a value may hold a text the field does not offer. Its
-  `expressions` is the most the field's value may hold: `none`, `texts` (only the expressions of the
-  texts it offers) or `any`; `texts` when left out on a v2 field, and a v1 field holds none. The
-  policy is shared across variants. `text-offer-v1.json`, generated TypeScript types and shared
-  Kotlin/npm fixtures define its shape and matching rules. The validator checks text alternatives,
-  data types and placeholders, and that a data example holds no expression a field does not allow.
+- **Standard texts** (wire v9, additive). A `text` resource names the `roles` it is about, each a
+  `label` and the data type of its object (`type: { "$ref": "epistola:dataType/…" }`); a text of
+  words and blanks only names none. It defines its `placeholders` once: each an `id` and `label`, and
+  either an `expression` over one `role`'s object, with explicit `optional` and `format` (an object
+  with a `type`: date, date-time, number, boolean, uppercase, lowercase or capitalized, and an
+  optional date/number `pattern`), or neither, a blank for the person who writes the letter. Its
+  `alternatives` hold the wording per set of `attributes`, keyed as a variant's are, `system.locale`
+  always among them, and `content`, a `text-content-v1` document. A document gets the alternative
+  whose attributes it all has, its language the document's or a prefix of it (`nl` fits `nl-NL`);
+  of several, the one with the most attributes, then the longer language. Two alternatives one
+  document could both get as well are refused (`CATALOG_TEXT_ALTERNATIVE_AMBIGUOUS`). A field of a
+  template's data contract typed `richtext-block-v2` offers texts with
+  `x-epistola-texts: { "sources": [...], "roles": { … } }`. Each source names a declared `catalog`
+  alias (omitted for the own catalog, `*` for own plus all declared dependencies), explicit `texts`
+  keys and/or `tags`. A wildcard never searches unrelated tenant catalogs. Keys and tags are
+  additive; neither selector means every eligible text in that source. Sources are unioned without
+  implicitly including the own catalog. Empty selectors and malformed sources are refused, and
+  listed keys must exist even without examples. The offer is a suggestion: a value may hold a text
+  the field does not offer. `roles` binds a role name to a JSONata expression read from the object
+  that holds the field (`$$` is the document's data), once for every text the field offers; a role
+  it does not bind makes that role's placeholders blanks. The policy is shared across variants.
+  `text-offer-v1.json`, generated TypeScript types and shared Kotlin/npm fixtures define its shape
+  and matching rules. The validator checks text alternatives, roles and placeholders, that a
+  binding can be read, and that a data example holds no blank and names texts the catalog reaches.
   Offers remain forbidden in data types and stencil parameters, and in a template's data contract
   anywhere but on a property it names through `properties` and `items` (not in `allOf`, `oneOf` or
-  `$defs`), at any depth. `TextFields` exports the Kotlin rules
-  (`pick`, `ExpressionMode`); npm exports `textOfferProblems`, `textOfferTakes` and
-  `narrowTextExpressions`. `DataContracts.dataTypeFields` locates typed subjects by identity,
-  independent of aliases.
+  `$defs`), at any depth. `TextFields` exports the Kotlin rules (`pick`, `valuesIn`, `blanksIn`);
+  npm exports `textOfferProblems`, `textOfferTakes` and `textOfferCovers`.
+  `DataContracts.dataTypeFields` locates the fields of a data type by identity, independent of
+  aliases, for suggesting a binding.
 - **`getTextOptions`** (`POST /tenants/{tenantKey}/documents/text-options`): resolves the source
-  policy, data-type compatibility and the letter's language and attributes on the server. Each
-  option is ready rich text for the field: in a `richtext-block-v2` field each placeholder that
-  reads data is an `expression` node over the document's data at the field's place in it, with the
-  placeholder's label, evaluated when the document is generated; with `expressions` `none`, and in
-  a `richtext-block-v1` field, it is the value as words. A blank, and with `none` a value the data
-  sent leaves out, is a `blank` node; only a `richtext-block-v1` field has its label in square
-  brackets instead.
-  `missing` lists what the data sent leaves unfilled, and `reference` is what to list in the value's
-  `attrs.texts`. The response names the release and variant to use for generation, and the
-  `expressions` mode it used; `tags`, `query` and `limit` narrow the answer.
-- **`expressions` on generation requests** (suite standard texts): `generateDocument`, each
-  `BatchGenerationItem`, `previewDocument` and `getTextOptions` take an optional `expressions`
-  (`TextExpressionMode`: `none`, `texts` or `any`) that lowers what each rich-text field allows,
-  and never raises it. A value that holds more than its field then allows, or a `getTextOptions`
-  request that asks for more than the field allows, is refused with `validation-error`, new code
-  `text-expressions-not-allowed`. Omitted: what each field allows. A server before 2.2 ignores it.
-  A rich-text value that holds a `blank` node is refused, whatever the mode, with new code
-  `text-blank-unfilled`.
+  policy and the letter's language and attributes on the server, and decides per placeholder what
+  the template's data can fill in before anyone picks a text. Each option is ready
+  `richtext-block-v2` content for the field: a placeholder the template can give is a `value` node,
+  one it can never give (its role not bound, or the bound object without such a field) and a blank
+  of the text are `blank` nodes. `placeholders` lists each with its `status` (`found`, `missing`,
+  `unmapped`, `blank`) and, where the data sent has one, the `value` for display; `summary` counts
+  them; `reference` is what to list in the value's `attrs.texts`. The response names the release
+  and variant to use for generation; `tags`, `query` and `limit` narrow the answer.
+- **Standard-text codes on generation**: a rich-text value that holds a `blank` node is refused with
+  `validation-error`, new code `text-blank-unfilled`; one whose `value` node must have a value and
+  gets none from the data, with new code `text-value-missing`; one whose `value` node the release
+  cannot fill in (its text or placeholder not there, or its role not bound), with new code
+  `text-value-unknown`.
 - **Catalog wire v9: data types** (contract ADR 0009). A `dataType` resource holds one reusable JSON
   Schema that data contracts, stencil parameter schemas and other data types include with
   `$ref: epistola:dataType/{key}`, or `epistola:dataType/{alias}/{key}` for another catalog. An

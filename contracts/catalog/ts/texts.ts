@@ -10,30 +10,24 @@ export const MAX_TEXT_SOURCES = 20
 export const MAX_TEXT_SOURCE_TAGS = 50
 export const MAX_TEXT_SOURCE_KEYS = 500
 export const MAX_TEXT_SOURCE_TAG_LENGTH = 50
-
-/**
- * Which expressions a rich-text field's value may hold, from least to most. The field's mode is the
- * most a request may ask for.
- */
-export const TEXT_EXPRESSION_MODES = ['none', 'texts', 'any'] as const
-export type TextExpressionMode = (typeof TEXT_EXPRESSION_MODES)[number]
-
-/** [requested] when [ceiling] allows it, else null; undefined keeps the ceiling. */
-export function narrowTextExpressions(ceiling: TextExpressionMode, requested?: TextExpressionMode): TextExpressionMode | null {
-  if (requested === undefined) return ceiling
-  return TEXT_EXPRESSION_MODES.indexOf(requested) <= TEXT_EXPRESSION_MODES.indexOf(ceiling) ? requested : null
-}
+export const MAX_TEXT_ROLE_BINDINGS = 50
+export const MAX_TEXT_ROLE_BINDING_LENGTH = 1000
+export const TEXT_ROLE_NAME_PATTERN = '^[a-z0-9]+(-[a-z0-9]+)*$'
+export const MAX_TEXT_ROLE_NAME_LENGTH = 50
 
 function object(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
 
-/** Shape errors in x-epistola-texts. Catalog resolution and text eligibility remain server concerns. */
+/**
+ * Shape errors in x-epistola-texts. Catalog resolution, text eligibility and whether a role binding
+ * can be read as JSONata remain server concerns.
+ */
 export function textOfferProblems(raw: unknown): string[] {
   const problems: string[] = []
   if (!object(raw)) return ['an offer is an object with sources']
-  if (Object.keys(raw).some((key) => key !== 'sources' && key !== 'expressions')) problems.push('an offer has only sources and expressions')
-  if ('expressions' in raw && !(TEXT_EXPRESSION_MODES as readonly unknown[]).includes(raw.expressions)) problems.push('expressions is none, texts or any')
+  if (Object.keys(raw).some((key) => key !== 'sources' && key !== 'roles')) problems.push('an offer has only sources and roles')
+  if ('roles' in raw) problems.push(...roleBindingProblems(raw.roles))
   if (!Array.isArray(raw.sources) || raw.sources.length === 0 || raw.sources.length > MAX_TEXT_SOURCES) {
     return [...problems, `sources lists 1 to ${MAX_TEXT_SOURCES} sources`]
   }
@@ -58,6 +52,20 @@ export function textOfferProblems(raw: unknown): string[] {
     const identity = JSON.stringify(Object.fromEntries(Object.entries(source).sort(([a], [b]) => a.localeCompare(b))))
     if (seen.has(identity)) problems.push('a source is repeated')
     seen.add(identity)
+  }
+  return problems
+}
+
+/** Shape errors in an offer's roles: role names bound to expressions of 1 to 1000 characters. */
+function roleBindingProblems(roles: unknown): string[] {
+  if (!object(roles)) return ['roles maps role names to expressions']
+  const problems: string[] = []
+  const names = Object.keys(roles)
+  if (names.length > MAX_TEXT_ROLE_BINDINGS) problems.push(`roles binds at most ${MAX_TEXT_ROLE_BINDINGS} roles`)
+  for (const name of names) {
+    if (name.length > MAX_TEXT_ROLE_NAME_LENGTH || !new RegExp(TEXT_ROLE_NAME_PATTERN).test(name)) problems.push(`'${name}' is not a role name`)
+    const binding = roles[name]
+    if (typeof binding !== 'string' || binding.length === 0 || binding.length > MAX_TEXT_ROLE_BINDING_LENGTH) problems.push(`roles.${name} is an expression of 1 to ${MAX_TEXT_ROLE_BINDING_LENGTH} characters`)
   }
   return problems
 }

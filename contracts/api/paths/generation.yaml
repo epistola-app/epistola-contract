@@ -502,18 +502,17 @@ text-options:
     summary: The standard texts a rich-text field of a template offers
     description: |
       The standard texts one of a template's rich-text fields offers in the selected variant's
-      language (suite standard texts), each filled in from the data sent, for a client to show a
-      person. Select the template, release and variant as `generateDocument` does; generate with the
-      `variant` and `release` the answer names.
+      language (suite standard texts), for a client to show a person. Select the template, release
+      and variant as `generateDocument` does; generate with the `variant` and `release` the answer
+      names.
 
-      A text reaches the client as rich text, ready to put in the field's value. In a
-      `richtext-block-v2` field each placeholder that reads data is an `expression` node over the
-      document's data, evaluated when the document is generated, so the letter prints the data it is
-      generated with; with `expressions` `none`, and in a `richtext-block-v1` field, it is the value
-      as words. A blank, which a person fills in, is a `blank` node: a value that still holds one is
-      refused when the document is generated (`text-blank-unfilled`). A person may change the
-      wording; a value with `texts` keeps only expressions of the texts the field offers. The client lists the text's `reference` in the value's `attrs.texts`
-      to count its use.
+      A text reaches the client as `richtext-block-v2` rich text, ready to put in the field's value.
+      What can and cannot be filled in is decided before anyone picks it: a placeholder the
+      template's data can give is a `value` node, filled in when the document is generated from the
+      data it is generated with; one it can never give, and a blank of the text, is a `blank` node
+      the person replaces with words. `placeholders` says which is which, with the value for display
+      where the data sent has one, and `summary` counts them. No expression travels in the data. The
+      client lists the text's `reference` in the value's `attrs.texts` to count its use.
 
     tags:
       - Generation

@@ -68,9 +68,10 @@ test('the validation codes are generated with their documented values', () => {
   const all = Object.values(KnownValidationCodes)
   assert.equal(KnownValidationCodes.CONTEXT_TOO_LARGE, 'context-too-large')
   assert.equal(KnownValidationCodes.INTERACTIVE_GENERATION_UNAVAILABLE, 'interactive-generation-unavailable')
-  assert.equal(KnownValidationCodes.TEXT_EXPRESSIONS_NOT_ALLOWED, 'text-expressions-not-allowed')
+  assert.equal(KnownValidationCodes.TEXT_VALUE_MISSING, 'text-value-missing')
+  assert.equal(KnownValidationCodes.TEXT_VALUE_UNKNOWN, 'text-value-unknown')
   assert.equal(KnownValidationCodes.TEXT_BLANK_UNFILLED, 'text-blank-unfilled')
-  assert.equal(all.length, 75)
+  assert.equal(all.length, 76)
   assert.equal(new Set(all).size, all.length)
 })
 

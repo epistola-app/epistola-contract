@@ -8,8 +8,6 @@ import app.epistola.catalog.protocol.DataTypeResource
 import app.epistola.catalog.protocol.TextFields
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
-import kotlin.test.assertTrue
 
 class DataTypeFieldsTest {
     private val person = DataTypeResource("person", "Person", schema = mapOf("type" to "object", "properties" to mapOf("name" to mapOf("type" to "string"))))
@@ -58,7 +56,7 @@ class DataTypeFieldsTest {
     }
 
     @Test
-    fun `simple fields carry title, type, format and whether they are required, and a field reaches its own list item`() {
+    fun `simple fields carry title, type, format and whether they are required`() {
         val view = DataContracts.fieldView(
             mapOf(
                 "type" to "object",
@@ -84,9 +82,5 @@ class DataTypeFieldsTest {
         )
         assertEquals(listOf("case.applicant.name", "case.reference", "date"), TextFields.simpleFields(view, throughLists = false).map { it.path })
         assertEquals("name", simple.first().label)
-        assertTrue(TextFields.reaches("decisions[].note", "decisions[].term"))
-        assertTrue(TextFields.reaches("decisions[].note", "date"))
-        assertFalse(TextFields.reaches("note", "decisions[].term"))
-        assertFalse(TextFields.reaches("decisions[].items[].note", "decisionsX[].term"))
     }
 }

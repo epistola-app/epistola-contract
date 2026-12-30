@@ -131,18 +131,6 @@ PreviewDocumentRequest:
         A server that does not support it may ignore it. One that does lists `preview-data-handling`
         in the `features` of an authenticated `ping`.
       example: null
-    expressions:
-      oneOf:
-        - $ref: '#/TextExpressionMode'
-        - type: 'null'
-      description: |
-        The most the preview's rich-text values may hold of expressions (suite standard texts): it
-        lowers, for every field, what the field's offer allows (`x-epistola-texts`), and never
-        raises it. A value that holds more than its field then allows is refused with
-        `validation-error`, code `text-expressions-not-allowed`, at that value's place in the data.
-        A value that holds a `blank` node is refused, whatever the mode, with code
-        `text-blank-unfilled`.
-        Omitted or null: what each field allows. A server before 2.2 ignores it.
 
 PreviewDataHandling:
   type: object
@@ -408,18 +396,6 @@ GenerateDocumentRequest:
       example:
         caseId: ZAAK-2026-0042
         notifyReference: 6f1c2a90
-    expressions:
-      oneOf:
-        - $ref: '#/TextExpressionMode'
-        - type: 'null'
-      description: |
-        The most the request's rich-text values may hold of expressions (suite standard texts): it
-        lowers, for every field, what the field's offer allows (`x-epistola-texts`), and never
-        raises it. A value that holds more than its field then allows is refused with
-        `validation-error`, code `text-expressions-not-allowed`, at that value's place in the data.
-        A value that holds a `blank` node is refused, whatever the mode, with code
-        `text-blank-unfilled`.
-        Omitted or null: what each field allows. A server before 2.2 ignores it.
 
 InteractiveGenerationRequest:
   type: object
@@ -747,18 +723,6 @@ BatchGenerationItem:
       example:
         caseId: ZAAK-2026-0042
         notifyReference: 6f1c2a90
-    expressions:
-      oneOf:
-        - $ref: '#/TextExpressionMode'
-        - type: 'null'
-      description: |
-        The most the request's rich-text values may hold of expressions (suite standard texts): it
-        lowers, for every field, what the field's offer allows (`x-epistola-texts`), and never
-        raises it. A value that holds more than its field then allows is refused with
-        `validation-error`, code `text-expressions-not-allowed`, at that value's place in the data.
-        A value that holds a `blank` node is refused, whatever the mode, with code
-        `text-blank-unfilled`.
-        Omitted or null: what each field allows. A server before 2.2 ignores it.
 
 GenerateBatchRequest:
   type: object
@@ -1358,9 +1322,9 @@ TextOptionsRequest:
   type: object
   description: |
     What a client asks a template for: the standard texts one of its rich-text fields offers (suite
-    standard texts), filled in from the data sent. The template, release and variant are selected as
-    `generateDocument` selects them; the answer names the release and variant it used, so the client
-    generates with the same ones.
+    standard texts), with what the template's data can and cannot fill in already decided. The
+    template, release and variant are selected as `generateDocument` selects them; the answer names
+    the release and variant it used, so the client generates with the same ones.
   required:
     - namespace
     - catalogKey
@@ -1410,8 +1374,8 @@ TextOptionsRequest:
     data:
       type: [object, "null"]
       description: |
-        The data the document will have, which the texts are filled in from. Not validated. Without
-        it every placeholder is unfilled.
+        The data the document will have. Not validated. It decides which placeholders are `found`
+        and which `missing`; without it no placeholder is `found`.
     tags:
       type: array
       maxItems: 50
@@ -1430,48 +1394,36 @@ TextOptionsRequest:
       maximum: 500
       default: 100
       description: At most this many texts, by name. `total` says how many there are.
-    expressions:
-      oneOf:
-        - $ref: '#/TextExpressionMode'
-        - type: 'null'
-      description: |
-        Which expressions the texts may hold, at most what the field allows (`x-epistola-texts`).
-        `none` asks for the texts with their values as words. Asking for more than the field allows
-        is refused with `validation-error`, code `text-expressions-not-allowed`, on `expressions`.
-        Omitted or null: what the field allows.
 
 TextOptionsResponse:
   type: object
   description: |
-    The texts a rich-text field offers in the release and variant the request selects, each filled in
-    from the data sent. A text is offered when it matches one of the field's sources: a declared
-    catalog alias (the own catalog when omitted, or own plus all declared dependencies for `*`),
-    with an explicit text key or any matching tag; neither selector means all texts of that source.
-    A wildcard never searches unrelated tenant catalogs. Sources are unioned, with no implicit own
-    catalog, and options are deduplicated by resolved catalog, text and subject. A text must also
-    have wording in the letter's language and have no data type or a matching field in the
-    template's data contract. The source policy is shared by every variant; clients ask this
-    endpoint rather than evaluating it.
+    The texts a rich-text field offers in the release and variant the request selects. A text is
+    offered when it matches one of the field's sources: a declared catalog alias (the own catalog
+    when omitted, or own plus all declared dependencies for `*`), with an explicit text key or any
+    matching tag; neither selector means all texts of that source. A wildcard never searches
+    unrelated tenant catalogs. Sources are unioned, with no implicit own catalog, and options are
+    deduplicated by resolved catalog and text. A text must also have wording in the letter's
+    language and attributes. Whether the field binds its roles does not decide whether it is
+    offered: a placeholder that cannot be filled in arrives as a blank. The source policy is shared
+    by every variant; clients ask this endpoint rather than evaluating it.
   required:
     - variant
     - language
-    - expressions
     - total
     - texts
   properties:
     release:
       type: [string, "null"]
       description: |
-        The release the answer comes from; generate with it as `versionRange`. Null for a draft,
-        which the same `environmentKey` selects again.
+        The release the answer comes from; generate with it as `versionRange`, so that the values
+        are filled in from the same texts and bindings. Null for a draft, which the same
+        `environmentKey` selects again.
     variant:
       $ref: './identifiers.yaml#/ResourceKey'
     language:
       type: string
       description: The letter's language in that variant, a BCP 47 tag; every text offered is worded in it.
-    expressions:
-      $ref: '#/TextExpressionMode'
-      description: Which expressions the texts hold, which is what the request asked for or else what the field allows.
     total:
       type: integer
       description: How many texts the field offers that pass `tags` and `query`; `texts` holds at most `limit` of them.
@@ -1492,7 +1444,8 @@ TextOption:
     - name
     - tags
     - content
-    - missing
+    - placeholders
+    - summary
     - reference
   properties:
     key:
@@ -1500,12 +1453,6 @@ TextOption:
     catalog:
       type: [string, "null"]
       description: The alias of the catalog the text is in, null for the template's own catalog.
-    about:
-      type: [string, "null"]
-      description: |
-        The field of the text's data type it was filled in from (`case`), an empty string for a data
-        contract based on that type, null for a text without a data type. A text is offered once for
-        each field of its data type the contract has.
     name:
       type: string
     description:
@@ -1517,26 +1464,70 @@ TextOption:
     content:
       type: array
       description: |
-        The text's wording in the letter's language and the variant's attributes, as rich-text blocks
-        for the field. With `expressions` `texts` or `any`, each placeholder that reads data is an
-        `expression` node of `richtext-block-v2`: the placeholder's expression and format as one
-        expression over the document's data, at the field's place in it (`decisions[1].appeal.date`),
-        with the placeholder's label as `label`. It is evaluated when the document is generated, so
-        the letter prints the data it is generated with. With `none` each such placeholder is its
-        value as the document would print it, as words. A blank, and with `none` a value the data
-        sent leaves out, is a `blank` node with the placeholder's label, for the person to replace: a
-        value that still holds one is refused when the document is generated. In a
-        `richtext-block-v1` field, which has no blank nodes, it is its label between square brackets,
-        which nothing refuses. `missing` lists them.
+        The text's wording in the letter's language and the variant's attributes, as
+        `richtext-block-v2` blocks for the field. A placeholder the template's data can fill in is a
+        `value` node naming the text and the placeholder; Epistola fills it in when the document is
+        generated, from the data it is generated with. A placeholder it can never fill in, because
+        the field does not bind its role or the bound object has no such field, and a blank of the
+        text, is a `blank` node with the placeholder's label, for the person to replace: a value that
+        still holds one is refused when the document is generated (`text-blank-unfilled`).
       items:
         type: object
-    missing:
+    placeholders:
       type: array
-      description: What the data sent leaves unfilled, in the order of the text. Empty when the text can be used as it is.
+      description: Every placeholder of the text, in the order of its wording, with what it is in `content`.
       items:
-        $ref: '#/TextOptionMissing'
+        $ref: '#/TextOptionPlaceholder'
+    summary:
+      $ref: '#/TextOptionSummary'
     reference:
       $ref: '#/TextReference'
+
+TextOptionPlaceholder:
+  type: object
+  description: One placeholder of a text, and what the template and the data sent make of it.
+  required:
+    - id
+    - label
+    - status
+  properties:
+    id:
+      type: string
+      description: The placeholder's id in the text.
+    label:
+      type: string
+      description: What the placeholder is called.
+    status:
+      type: string
+      enum: [found, missing, unmapped, blank]
+      description: |
+        `found`: a `value` node, and the data sent gives a value, in `value`. `missing`: a `value`
+        node, but the data sent gives none and the placeholder must have one; it is filled in when
+        the document is generated if that data has it, and otherwise the document is refused
+        (`text-value-missing`). `unmapped`: a `blank` node, because the template cannot give it: the
+        field does not bind the placeholder's role, or the bound object has no such field.
+        `blank`: a `blank` node, because the text leaves it to the person.
+    value:
+      type: [string, "null"]
+      description: With `found`, the value as the document would print it, for display only.
+
+TextOptionSummary:
+  type: object
+  description: How many of a text's placeholders are of each kind, for a picker to show.
+  required:
+    - found
+    - missing
+    - blanks
+  properties:
+    found:
+      type: integer
+      description: Placeholders the data sent gives a value for.
+    missing:
+      type: integer
+      description: Placeholders the template can fill in, for which the data sent gives no value that must be there.
+    blanks:
+      type: integer
+      description: Placeholders the person must write, `unmapped` and `blank` together.
 
 TextReference:
   type: object
@@ -1551,37 +1542,3 @@ TextReference:
     catalog:
       type: [string, "null"]
       description: The alias of the text's catalog; omitted or null for the template's own catalog.
-
-TextExpressionMode:
-  type: string
-  enum:
-    - none
-    - texts
-    - any
-  description: |
-    Which expressions a rich-text value may hold (suite standard texts): `none`, only those of the
-    texts its field offers (`texts`), or any that can be read (`any`). A field's offer
-    (`x-epistola-texts`) sets the most; a request may ask for less. Epistola Suite does not yet
-    allow `any`.
-
-TextOptionMissing:
-  type: object
-  description: One placeholder of a text that the data sent does not fill.
-  required:
-    - id
-    - label
-    - reason
-  properties:
-    id:
-      type: string
-      description: The placeholder's id in the text.
-    label:
-      type: string
-      description: What the placeholder is called.
-    reason:
-      type: string
-      enum: [missing, blank]
-      description: |
-        `missing`: the data sent has no value for it and the placeholder is not optional; with
-        expressions, the letter prints nothing there unless the data it is generated with has one.
-        `blank`: a person replaces it with words.

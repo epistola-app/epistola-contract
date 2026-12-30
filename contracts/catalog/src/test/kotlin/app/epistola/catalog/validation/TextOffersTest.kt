@@ -135,7 +135,7 @@ class TextOffersTest {
         val v1 = defs("richtext-block-v1.json")
         // Each schema's own definitions, and those of them that are inline nodes.
         mapOf(
-            "richtext-block-v2.json" to (listOf("expression", "blank", "usedText") to listOf("expression", "blank")),
+            "richtext-block-v2.json" to (listOf("value", "blank", "usedText") to listOf("value", "blank")),
             "text-content-v1.json" to (listOf("field") to listOf("field")),
         ).forEach { (schema, own) ->
             val (added, inlineAdded) = own

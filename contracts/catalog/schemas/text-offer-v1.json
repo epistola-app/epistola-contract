@@ -2,7 +2,7 @@
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "$id": "https://epistola.app/schemas/text-offer-v1.json",
     "title": "TextOffer",
-    "description": "The standard texts a rich-text field offers a person to pick, shared by every template variant, and the most the field's value may hold of expressions. Sources are unioned, with no implicit own catalog. An omitted catalog means own only; * means own plus all declared dependencies. Within each source, explicit text keys and any matching tag are additive. With neither selector, all eligible texts of that source are offered. Eligibility also requires the data type and applicable wording. Results are deduplicated by resolved catalog, text and subject. A value may hold a text the field does not offer: the field is rich text. expressions is none, texts (only those of the texts the field offers) or any; texts when left out on a richtext-block-v2 field. A richtext-block-v1 field holds none.",
+    "description": "The standard texts a rich-text field offers a person to pick, shared by every template variant, and where in the template's data each role of those texts is. Sources are unioned, with no implicit own catalog. An omitted catalog means own only; * means own plus all declared dependencies. Within each source, explicit text keys and any matching tag are additive. With neither selector, all texts of that source are offered that have wording for the letter's language and attributes. Results are deduplicated by resolved catalog and text. roles binds a role name to a JSONata expression read from the object that holds the field ($$ is the document's data); every offered text that names the role reads that object, and a role left unbound makes its placeholders blanks. A value may hold a text the field does not offer: the field is rich text.",
     "type": "object",
     "required": [
         "sources"
@@ -17,13 +17,19 @@
                 "$ref": "#/$defs/TextSource"
             }
         },
-        "expressions": {
-            "description": "Which expressions the field's value may hold, at most: none, texts (those of the texts the field offers) or any. A request may ask for less, never for more.",
-            "enum": [
-                "none",
-                "texts",
-                "any"
-            ]
+        "roles": {
+            "description": "Where each role of the offered texts is in the template's data, by role name: a JSONata expression read from the object that holds the field, so a field in a list item reads its own item. $$ is the document's data. A role an offered text names that is not bound here makes that text's placeholders of the role blanks.",
+            "type": "object",
+            "maxProperties": 50,
+            "propertyNames": {
+                "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+                "maxLength": 50
+            },
+            "additionalProperties": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1000
+            }
         }
     },
     "additionalProperties": false,

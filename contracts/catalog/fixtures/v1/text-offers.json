@@ -1872,52 +1872,107 @@
       "valid": false
     },
     {
-      "name": "expressions none",
+      "name": "roles bound to expressions",
       "offer": {
         "sources": [
           {}
         ],
-        "expressions": "none"
+        "roles": {
+          "case": "case",
+          "applicant": "case.applicant"
+        }
       },
       "valid": true
     },
     {
-      "name": "expressions texts",
+      "name": "a binding may read the document's data",
+      "offer": {
+        "sources": [
+          {}
+        ],
+        "roles": {
+          "applicant": "$$.case.applicant"
+        }
+      },
+      "valid": true
+    },
+    {
+      "name": "no roles bound",
+      "offer": {
+        "sources": [
+          {}
+        ],
+        "roles": {}
+      },
+      "valid": true
+    },
+    {
+      "name": "a role name is an id",
+      "offer": {
+        "sources": [
+          {}
+        ],
+        "roles": {
+          "The Case": "case"
+        }
+      },
+      "valid": false
+    },
+    {
+      "name": "a binding is not empty",
+      "offer": {
+        "sources": [
+          {}
+        ],
+        "roles": {
+          "case": ""
+        }
+      },
+      "valid": false
+    },
+    {
+      "name": "a binding is a string",
+      "offer": {
+        "sources": [
+          {}
+        ],
+        "roles": {
+          "case": true
+        }
+      },
+      "valid": false
+    },
+    {
+      "name": "roles is an object",
+      "offer": {
+        "sources": [
+          {}
+        ],
+        "roles": [
+          "case"
+        ]
+      },
+      "valid": false
+    },
+    {
+      "name": "a binding has at most 1000 characters",
+      "offer": {
+        "sources": [
+          {}
+        ],
+        "roles": {
+          "case": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      },
+      "valid": false
+    },
+    {
+      "name": "expression modes are gone",
       "offer": {
         "sources": [
           {}
         ],
         "expressions": "texts"
-      },
-      "valid": true
-    },
-    {
-      "name": "expressions any",
-      "offer": {
-        "sources": [
-          {}
-        ],
-        "expressions": "any"
-      },
-      "valid": true
-    },
-    {
-      "name": "expressions is a known mode",
-      "offer": {
-        "sources": [
-          {}
-        ],
-        "expressions": "all"
-      },
-      "valid": false
-    },
-    {
-      "name": "expressions is a string",
-      "offer": {
-        "sources": [
-          {}
-        ],
-        "expressions": true
       },
       "valid": false
     }

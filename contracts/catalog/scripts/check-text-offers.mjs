@@ -21,6 +21,11 @@ assert.equal(source.texts.items.maxLength, catalog.MAX_CATALOG_RESOURCE_KEY_LENG
 assert.equal(source.catalog.anyOf[1].pattern, catalog.CATALOG_ALIAS_PATTERN);
 assert.equal(source.catalog.anyOf[1].minLength, catalog.MIN_CATALOG_ALIAS_LENGTH);
 assert.equal(source.catalog.anyOf[1].maxLength, catalog.MAX_CATALOG_ALIAS_LENGTH);
+const roles = schema.properties.roles;
+assert.equal(roles.maxProperties, catalog.MAX_TEXT_ROLE_BINDINGS);
+assert.equal(roles.additionalProperties.maxLength, catalog.MAX_TEXT_ROLE_BINDING_LENGTH);
+assert.equal(roles.propertyNames.pattern, catalog.TEXT_ROLE_NAME_PATTERN);
+assert.equal(roles.propertyNames.maxLength, catalog.MAX_TEXT_ROLE_NAME_LENGTH);
 for (const c of cases) {
   assert.equal(validate(c.offer), c.valid, `schema: ${c.name}: ${JSON.stringify(validate.errors)}`);
   assert.equal(catalog.textOfferProblems(c.offer).length === 0, c.valid, `npm: ${c.name}`);

@@ -30,6 +30,7 @@ import app.epistola.template.model.ThemeRefOverride
  * | a template's or data type's data example (wire v9) | an `$epistolaExample` `epistola:dataType/{alias}/{key}#{exampleKey}` |
  * | a template's data contract field that offers texts (wire v9) | `x-epistola-texts.sources[].catalog` and `texts[]` |
  * | a text's alternative (wire v9) | the attribute key `<alias>.<key>` |
+ * | a text's role (wire v9) | `roles.{name}.type` `epistola:dataType/{alias}/{key}` |
  *
  * The manifest's own references (`catalog.defaultTheme`, `catalog.quality`, the `dependencies` index) are checked where
  * the manifest is. A reference to the catalog itself names no alias; one that names the catalog's own
@@ -92,7 +93,7 @@ internal object CatalogReferences {
                 binding.catalogKey?.let { references += Reference("codeList", binding.key, it, "$path.codeListBinding.catalogKey") }
             }
             is TextResource -> {
-                resource.dataType?.let { inSchema(mapOf("\$ref" to it.ref), "$path.dataType", references) }
+                resource.roles.forEach { (name, role) -> inSchema(mapOf("\$ref" to role.type.ref), "$path.roles.$name.type", references) }
                 resource.alternatives.forEachIndexed { index, alternative -> inAttributeKeys(alternative.attributes.keys, "$path.alternatives[$index].attributes", references) }
             }
             is CodeListResource, is ImageResource, is FontResource, is QualityProfileResource -> Unit

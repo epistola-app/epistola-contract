@@ -1320,10 +1320,14 @@ x-validation-codes:
       kind: domain
       description: >-
         A generation request's `context` is over 3072 bytes, counted as the UTF-8 bytes of its keys and values together.
-    - code: text-expressions-not-allowed
+    - code: text-value-missing
       kind: domain
       description: >-
-        A request asks for more expressions than a rich-text field allows (`x-epistola-texts`), or a rich-text value holds an expression its field, with what the request asked for, does not allow: any in a field that takes none, or with `texts` one that is not an expression of a text the field offers.
+        A rich-text value holds a `value` node of a standard text whose placeholder must have a value, and the data the document is generated with gives none. Send the data, or replace the node with words.
+    - code: text-value-unknown
+      kind: domain
+      description: >-
+        A rich-text value holds a `value` node that the release the document is generated with cannot fill in: its text or placeholder is not there, or the field's offer does not bind the placeholder's role. Generate with the release the text was picked from, or replace the node with words.
     - code: text-blank-unfilled
       kind: domain
       description: >-

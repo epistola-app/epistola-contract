@@ -163,7 +163,8 @@
       "placeholder": {
         "id": "name",
         "label": "Name",
-        "expression": "applicant.name"
+        "expression": "applicant.name",
+        "role": "case"
       }
     },
     {
@@ -181,7 +182,8 @@
         "id": "name",
         "label": "Name",
         "expression": "applicant.name",
-        "optional": true
+        "optional": true,
+        "role": "case"
       }
     },
     {
@@ -194,7 +196,8 @@
         "format": {
           "type": "date",
           "pattern": "d MMMM"
-        }
+        },
+        "role": "case"
       }
     },
     {
@@ -207,7 +210,8 @@
         "format": {
           "type": "number",
           "pattern": "#,##0.00"
-        }
+        },
+        "role": "case"
       }
     },
     {
@@ -215,7 +219,8 @@
       "valid": false,
       "placeholder": {
         "id": "name",
-        "expression": "name"
+        "expression": "name",
+        "role": "case"
       }
     },
     {
@@ -224,7 +229,8 @@
       "placeholder": {
         "id": "name",
         "label": " ",
-        "expression": "applicant.name"
+        "expression": "applicant.name",
+        "role": "case"
       }
     },
     {
@@ -234,7 +240,8 @@
         "id": "name",
         "label": "Name",
         "expression": "applicant.name",
-        "format": "uppercase"
+        "format": "uppercase",
+        "role": "case"
       }
     },
     {
@@ -258,7 +265,8 @@
         "format": {
           "type": "uppercase",
           "pattern": "x"
-        }
+        },
+        "role": "case"
       }
     },
     {
@@ -268,6 +276,34 @@
         "id": "reason",
         "label": "Reason",
         "optional": true
+      }
+    },
+    {
+      "name": "an expression names its role",
+      "valid": false,
+      "placeholder": {
+        "id": "name",
+        "label": "Name",
+        "expression": "applicant.name"
+      }
+    },
+    {
+      "name": "a role comes with an expression",
+      "valid": false,
+      "placeholder": {
+        "id": "name",
+        "label": "Name",
+        "role": "case"
+      }
+    },
+    {
+      "name": "a role is an id",
+      "valid": false,
+      "placeholder": {
+        "id": "name",
+        "label": "Name",
+        "expression": "applicant.name",
+        "role": "The Case"
       }
     }
   ]
