@@ -109,6 +109,7 @@ jobs:
               - 'contracts/api/components/**'
               - 'contracts/catalog/schemas/**'
               - 'contracts/api/clients/nodejs-fetch/**'
+              - 'contracts/api/scripts/spec-model.mjs'
 
   # Build and test modules in parallel before publishing.
   # This prevents half-releases where one module publishes but the other fails.
