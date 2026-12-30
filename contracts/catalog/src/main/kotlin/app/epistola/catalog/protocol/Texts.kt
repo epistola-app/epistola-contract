@@ -176,6 +176,15 @@ object TextFields {
     const val TAG_MAX_LENGTH: Int = 50
     const val MAX_BINDINGS: Int = 50
     const val BINDING_MAX_LENGTH: Int = 1000
+    const val LABEL_MAX_LENGTH: Int = 200
+    const val EXPRESSION_MAX_LENGTH: Int = 2000
+    const val PATTERN_MAX_LENGTH: Int = 50
+
+    /** How a placeholder's value may be printed (`format.type`). */
+    val FORMAT_TYPES: Set<String> = setOf("date", "date-time", "number", "boolean", "uppercase", "lowercase", "capitalized")
+
+    /** The formats that take a `pattern`. */
+    val PATTERNED_FORMATS: Set<String> = setOf("date", "date-time", "number")
 
     /** The keywords whose value maps names to schemas. */
     private val NAME_MAPS = setOf("properties", "patternProperties", "\$defs", "definitions", "dependentSchemas")
@@ -321,10 +330,12 @@ object TextFields {
     }
 
     /**
-     * What is wrong with [text]'s roles and placeholders that its schema cannot say: a role name that
-     * is no id, more than [TextResource.MAX_ROLES] roles, a placeholder id defined twice, one its
-     * wording names but does not define, a role a placeholder reads that the text does not name, an
-     * expression without a role or a role without an expression, and an expression that cannot be read.
+     * What is wrong with [text]'s roles and placeholders: what its wire schema says too, so a text
+     * saved is one that can be exported (a role name or placeholder id that is no id, a blank label,
+     * a format the schema does not allow, a blank with a format or optionality, too many of either),
+     * and what the schema cannot say: a placeholder id defined twice, one its wording names but does
+     * not define, a role a placeholder reads that the text does not name, an expression without a
+     * role or a role without an expression, and an expression that cannot be read.
      */
     fun placeholderProblems(text: TextResource): List<String> {
         val problems = mutableListOf<String>()
@@ -333,14 +344,24 @@ object TextFields {
             if (!isId(name)) problems += "role '$name' is not a name of lowercase letters, digits and dashes"
             if (role.label.isBlank()) problems += "role '$name' has a label"
         }
+        if (text.placeholders.size > TextResource.MAX_PLACEHOLDERS) problems += "a text has at most ${TextResource.MAX_PLACEHOLDERS} placeholders"
         val ids = mutableSetOf<String>()
         text.placeholders.forEach { placeholder ->
             val id = placeholder.id
             if (!ids.add(id)) problems += "placeholder id '$id' is defined twice"
+            if (!isId(id)) problems += "placeholder id '$id' is not a name of lowercase letters, digits and dashes"
+            if (placeholder.label.isBlank() || placeholder.label.length > LABEL_MAX_LENGTH) problems += "placeholder '$id' has a label of 1 to $LABEL_MAX_LENGTH characters"
             val role = placeholder.role
             val expression = placeholder.expression
+            if (role != null && !isId(role)) problems += "placeholder '$id' reads role '$role', which is not a name of lowercase letters, digits and dashes"
+            if (expression != null && (expression.isEmpty() || expression.length > EXPRESSION_MAX_LENGTH)) problems += "placeholder '$id' has an expression of 1 to $EXPRESSION_MAX_LENGTH characters"
+            formatProblem(placeholder.format)?.let { problems += "placeholder '$id' $it" }
             when {
-                role == null && expression == null -> return@forEach
+                role == null && expression == null -> {
+                    if (placeholder.format != null) problems += "placeholder '$id' is a blank, which has no format"
+                    if (placeholder.optional != null) problems += "placeholder '$id' is a blank, which the person always fills in"
+                    return@forEach
+                }
                 role == null -> problems += "placeholder '$id' is an expression, but names no role to read"
                 expression == null -> problems += "placeholder '$id' names role '$role', but has no expression"
                 role !in text.roles -> problems += "placeholder '$id' reads role '$role', which the text does not name"
@@ -353,6 +374,25 @@ object TextFields {
             }
         }
         return problems
+    }
+
+    /**
+     * What is wrong with [format], a placeholder's format, as the wire schema says it: a `type` of
+     * [FORMAT_TYPES], and a `pattern` of 1 to [PATTERN_MAX_LENGTH] characters only for dates and
+     * numbers. Null when nothing is.
+     */
+    private fun formatProblem(format: Map<String, Any?>?): String? {
+        format ?: return null
+        val type = format["type"]
+        val pattern = format["pattern"]
+        return when {
+            type !in FORMAT_TYPES -> "has a format whose type is one of ${FORMAT_TYPES.joinToString()}"
+            (format.keys - setOf("type", "pattern")).isNotEmpty() -> "has a format with only a type and a pattern"
+            pattern == null -> null
+            type !in PATTERNED_FORMATS -> "has a $type format, which takes no pattern"
+            pattern !is String || pattern.isEmpty() || pattern.length > PATTERN_MAX_LENGTH -> "has a format pattern of 1 to $PATTERN_MAX_LENGTH characters"
+            else -> null
+        }
     }
 
     /** Why [expression] cannot be read as JSONata, or null when it can. */

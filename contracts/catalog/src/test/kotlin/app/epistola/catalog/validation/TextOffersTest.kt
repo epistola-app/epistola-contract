@@ -9,10 +9,16 @@ import app.epistola.catalog.protocol.CatalogDependency
 import app.epistola.catalog.protocol.CatalogReferences
 import app.epistola.catalog.protocol.ResourceDetail
 import app.epistola.catalog.protocol.TemplateResource
+import app.epistola.catalog.protocol.TextAlternative
+import app.epistola.catalog.protocol.TextDataType
 import app.epistola.catalog.protocol.TextFields
+import app.epistola.catalog.protocol.TextPlaceholder
+import app.epistola.catalog.protocol.TextResource
+import app.epistola.catalog.protocol.TextRole
 import app.epistola.template.model.Node
 import app.epistola.template.model.Slot
 import app.epistola.template.model.TemplateDocument
+import tools.jackson.module.kotlin.jacksonObjectMapper
 import tools.jackson.module.kotlin.jsonMapper
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -22,6 +28,7 @@ import kotlin.test.assertTrue
 /** Same source selection cases as npm and the published configuration schema. */
 class TextOffersTest {
     private val mapper = jsonMapper()
+    private val kotlinMapper = jacksonObjectMapper()
     private fun read(path: String) = requireNotNull(javaClass.getResourceAsStream("/META-INF/epistola-catalog/$path")).use(mapper::readTree)
 
     @Test
@@ -123,6 +130,25 @@ class TextOffersTest {
         placeholders["placeholders"].forEach { case ->
             assertEquals(case["valid"].asBoolean(), PortableJsonSchema.validate(mapper.convertValue(case["placeholder"], Any::class.java), placeholderSchema).isEmpty(), case["name"].asString())
         }
+    }
+
+    @Test
+    fun `saving checks a placeholder as the wire schema does, for every placeholder that parses`() {
+        var checked = 0
+        read("fixtures/v1/text-placeholders.json")["placeholders"].forEach { case ->
+            val placeholder = runCatching { kotlinMapper.convertValue(case["placeholder"], TextPlaceholder::class.java) }.onFailure { if (case["valid"].asBoolean()) throw it }.getOrNull() ?: return@forEach
+            checked++
+            val text = TextResource(
+                key = "t",
+                name = "T",
+                roles = mapOf("case" to TextRole("Case", TextDataType("epistola:dataType/case"))),
+                placeholders = listOf(placeholder),
+                alternatives = listOf(TextAlternative(mapOf(TextFields.LOCALE to "en"), mapOf("type" to "doc", "content" to emptyList<Any>()))),
+            )
+            val problems = TextFields.placeholderProblems(text).filterNot { "which the text does not name" in it }
+            assertEquals(case["valid"].asBoolean(), problems.isEmpty(), "${case["name"].asString()}: $problems")
+        }
+        assertTrue(checked >= 10, "the fixture's placeholders parse: $checked did")
     }
 
     @Test
