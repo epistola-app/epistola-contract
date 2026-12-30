@@ -434,6 +434,20 @@ tasks.javadoc {
     }
 }
 
+// The EUPL asks that a copy of the licence goes with every copy of the work, and an application that
+// bundles the jar passes one on.
+val licenceText = file("$rootDir/../../../../LICENSE")
+
+require(licenceText.isFile) {
+    "licence not found at $licenceText"
+}
+
+tasks.withType<Jar>().configureEach {
+    from(licenceText) {
+        into("META-INF")
+    }
+}
+
 // The vanniktech plugin's jar tasks need the generated sources to exist first.
 tasks.matching { it.name == "javadocJar" || it.name == "sourcesJar" || it.name == "plainJavadocJar" }.configureEach {
     dependsOn(tasks.openApiGenerate, codeGeneration, "generateContractVersionResource")
