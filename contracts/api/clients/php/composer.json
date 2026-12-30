@@ -15,7 +15,8 @@
         "phpunit/phpunit": "^13.0"
     },
     "suggest": {
-        "ext-curl": "To send requests without an HTTP client of your own (CurlTransport)"
+        "ext-curl": "To send requests without an HTTP client of your own (CurlTransport)",
+        "ext-openssl": "To sign in with a consumer's own key (SelfSignedJwt, experimental)"
     },
     "autoload": {
         "psr-4": {

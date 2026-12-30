@@ -356,7 +356,6 @@ jobs:
           DOCKERFILE
           EPISTOLA_PHP_IMAGE=localhost/php-8.6-mbstring ./php.sh vendor/bin/phpunit
 
-      # The scenarios the client covers so far; the others show as skipped (drivers/php/partial.json).
       - name: Install conformance harness
         working-directory: contracts/api/conformance
         run: pnpm install --frozen-lockfile

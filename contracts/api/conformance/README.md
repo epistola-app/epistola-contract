@@ -238,10 +238,6 @@ Two more are worth knowing about:
 Use `skip: {<client>: "reason"}` when a scenario genuinely does not apply to a client. It reports as
 skipped with the reason rather than passing quietly.
 
-A client that is **still being built** has a `drivers/<client>/partial.json` with the actions and the
-authentication it lacks. Scenarios that need one are skipped with that reason. Only the PHP
-client has one; it goes when the client is complete, and no finished client may get one.
-
 ## Fixtures are contract-shaped, and checked
 
 Scripted responses are validated against the spec's response schema when the scenario loads, before

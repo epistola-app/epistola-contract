@@ -3,8 +3,7 @@
 PHP client for the [Epistola](https://github.com/epistola-app/epistola-contract) document generation
 API, generated from the Epistola OpenAPI contract.
 
-> **Being built, not released yet.** Collecting results, self-signed JWT and an adapter for PSR-18 clients
-> are still to come. The design and what is left are in
+> **Being built, not released yet.** An adapter for PSR-18 clients and the first release are still to come. The design and what is left are in
 > [ADR 0016](../../../../docs/adr/0016-php-client.md).
 
 - **No packages.** It needs PHP 8.5 and the `json` and `zlib` extensions, so it cannot clash with what the
@@ -36,11 +35,58 @@ $job = $epistola->generation()->generateDocument('acme', new GenerateDocumentReq
 $status = $epistola->generation()->getGenerationJobStatus('acme', $job->requestId)->status;
 ```
 
+When someone is waiting for the document, check that one job as above until it is done. To take in the
+results of many, [collect them](#collecting-results).
+
 There is one method per group of operations (`templates()`, `catalogs()`, `environments()`, …), and one
 method in it per operation, named as in the contract. Use **named arguments** for models and for optional
 parameters.
 
 `nodeId` names this installation of your application. Keep it the same from one run to the next.
+
+## Collecting results
+
+Epistola keeps the result of every request until you have taken it. A collector asks for what is waiting
+and gives it to your handler, one result at a time. With **cron**, every minute or less often:
+
+```php
+$handler = function (#[\SensitiveParameter] GenerationResult $result) use ($epistola): void {
+    match ($result->status) {
+        'completed' => $epistola->generation()->downloadDocument('acme', $result->documentId)->saveTo("/var/letters/$result->requestId.pdf"),
+        default => error_log("$result->requestId: $result->status $result->error"),
+    };
+};
+
+$epistola->resultCollector('acme', $handler)->drain(maxSeconds: 50);
+```
+
+`drain()` returns when nothing is waiting or the time is up, and tells Epistola what you handled.
+
+1. **A result can arrive twice**, for instance when the handler throws: the whole batch then comes again.
+   Recognise one by its `requestId`. Above, the same file is simply written again.
+2. **Do not let two runs overlap**, or both get the same results. Use the lock your platform has, such as
+   `flock` in a crontab.
+3. **Keep the `nodeId` the same** from one run to the next.
+4. When the handler is slow, ask for less at a time (`batchSize:`, 100 by default). `drain()` finishes a
+   batch it has begun, also when that takes longer than `maxSeconds`.
+
+As a **permanent worker**, for results within seconds:
+
+```php
+$collector = $epistola->resultCollector('acme', $handler);
+pcntl_async_signals(true);
+pcntl_signal(SIGTERM, fn () => $collector->stop()); // finishes its batch first
+$collector->run(onError: fn (\Throwable $e) => error_log($e->getMessage()), maxSeconds: 3600);
+```
+
+`run()` waits longer while there is nothing, up to 30 seconds. What fails is passed to `onError` and tried
+again. Several workers can share the work when each has a `nodeId` of its own. Epistola divides the
+results among them, and gives the share of one that has not polled for 60 seconds to the others. A worker
+that takes longer than that over one batch is such a one, so give it smaller batches. Do not do this with
+cron: runs that come and go would keep taking over each other's share.
+
+With several workers, `$collector->routingKeyToMe($key)` gives a `routingKey` for a request whose result
+is to come back to this worker. It is known after the first poll.
 
 ## Models
 
@@ -121,6 +167,11 @@ try {
 `$e->isTransient()` tells whether trying again later can help. API keys and request data are kept out of
 stack traces, also when your application logs the arguments of every call. `rawBody` is the answer as
 received, so mind where you log it.
+
+## Signing in without an API key
+
+**Experimental**, and not for production: Epistola Suite may not accept it yet. `new SelfSignedJwt($consumerId,
+$privateKeyPem)` as `credentials:` signs a token for every request. It needs the `openssl` extension.
 
 ## Updating without overwriting
 

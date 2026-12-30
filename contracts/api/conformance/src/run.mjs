@@ -128,7 +128,7 @@ async function startPrism() {
 }
 
 async function runScenario(scenario, client, prism) {
-  const skipReason = scenario.skip?.[client] ?? notYetDriven(scenario, client)
+  const skipReason = scenario.skip?.[client]
   if (skipReason) {
     console.log(`  SKIP  ${scenario.id}\n        ${skipReason}`)
     return { scenario, status: 'skipped', skipReason }
@@ -184,21 +184,6 @@ async function runScenario(scenario, client, prism) {
     console.log(`        ${failure.replace(/\n/g, '\n        ')}`)
   }
   return { scenario, status: 'failed', failures }
-}
-
-/**
- * Why a client that is still being built cannot run a scenario, or undefined when it can. Such a client
- * lists what its driver lacks in `drivers/<client>/partial.json`; that shows as skipped, never as passed.
- * An action that is in neither fails, so a new one cannot be forgotten.
- */
-function notYetDriven(scenario, client) {
-  const file = join(ROOT, 'drivers', client, 'partial.json')
-  if (!existsSync(file)) return undefined
-  const { missingActions, missingAuth } = JSON.parse(readFileSync(file, 'utf8'))
-  const { name, config } = scenario.action
-  if (missingActions.includes(name)) return `the ${client} driver has no '${name}' yet`
-  if (missingAuth.includes(config?.auth)) return `the ${client} client has no '${config.auth}' authentication yet`
-  return undefined
 }
 
 function withPublicKey(scenario, publicKeyPem) {

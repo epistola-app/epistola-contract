@@ -14,6 +14,7 @@ declare(strict_types=1);
  */
 
 use Epistola\Client\Auth\ApiKey;
+use Epistola\Client\Auth\SelfSignedJwt;
 use Epistola\Client\EpistolaClient;
 use Epistola\Client\Exception\ProblemDetailException;
 use Epistola\Client\Http\ApiResponse;
@@ -115,6 +116,52 @@ function validateTemplateData(string $baseUrl, stdClass $config): void
     report($baseUrl, [
         'validationFailurePaths' => $failures === [] ? '<accepted>' : join_($failures, fn ($f) => $f->path),
         'validationFailureKeywords' => $failures === [] ? '<accepted>' : join_($failures, fn ($f) => $f->keyword),
+    ]);
+}
+
+// --- Collecting ---
+
+function collect(string $baseUrl, stdClass $config): void
+{
+    $handled = [];
+    $collector = client($baseUrl, $config)->resultCollector($config->tenantKey, function (Model\GenerationResult $result) use (&$handled, $config) {
+        $handled[] = $result;
+        if ($result->sequence === ($config->failHandlerOnSequence ?? null)) {
+            throw new RuntimeException('conformance: deliberate handler failure');
+        }
+    }, $config->batchSize);
+    $collector->run(
+        // Otherwise a poll that fails would reach the harness as one the client chose not to make.
+        onError: fn (Throwable $e) => fwrite(STDERR, "$e\n"),
+        maxSeconds: $config->runForMs / 1000,
+        minIntervalMs: $config->minIntervalMs,
+        maxIntervalMs: $config->maxIntervalMs,
+        backoffMultiplier: $config->multiplier,
+    );
+    report($baseUrl, [
+        'resultsHandled' => count($handled),
+        'statuses' => join_($handled, fn ($r) => $r->status),
+        'correlationIds' => join_($handled, fn ($r) => $r->correlationId ?? ''),
+        'handledSequences' => join_($handled, fn ($r) => $r->sequence),
+        'partitionTotal' => $collector->partitionAssignment->total ?? -1,
+        'releases' => join_($handled, fn ($r) => catalog($r) . '@' . show($r->version) . '#' . show($r->releaseId) . ':' . show($r->releaseName)),
+        ...enteredDataFields($handled),
+        'contexts' => join_($handled, fn ($r) => contextOf($r->context), ';'),
+    ]);
+}
+
+/** One poll to learn the partitions, then what the client says of each key. The harness knows the answers. */
+function routing(string $baseUrl, stdClass $config): void
+{
+    $collector = client($baseUrl, $config)->resultCollector($config->tenantKey, fn () => null);
+    $collector->collectOnce();
+    $routed = array_map($collector->routingKeyToMe(...), $config->keys);
+    report($baseUrl, [
+        'partitionTotal' => $collector->partitionAssignment->total ?? -1,
+        'partitions' => join_($config->keys, fn ($key) => "$key:" . show($collector->partitionFor($key))),
+        'routed' => join_($config->keys, fn ($key) => "$key=" . show($collector->routingKeyToMe($key))),
+        'routedPartitions' => join_($routed, fn ($key) => $key === null ? null : $collector->partitionFor($key)),
+        'mineFlags' => join_($config->keys, $collector->isMyPartition(...)),
     ]);
 }
 
@@ -1222,6 +1269,7 @@ function client(string $baseUrl, stdClass $config): EpistolaClient
         credentials: match ($auth) {
             'none' => null,
             'api-key' => new ApiKey($config->apiKey),
+            'jwt' => new SelfSignedJwt($config->consumerId, $config->privateKeyPem, $config->tokenLifetimeSeconds),
         },
     );
 }

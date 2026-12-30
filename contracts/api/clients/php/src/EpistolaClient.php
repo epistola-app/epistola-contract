@@ -10,10 +10,12 @@ namespace Epistola\Client;
 
 use Epistola\Client\Api\ApiGroups;
 use Epistola\Client\Auth\Credentials;
+use Epistola\Client\Collect\ResultCollector;
 use Epistola\Client\Http\CurlTransport;
 use Epistola\Client\Http\Transport;
 use Epistola\Client\Identity\ClientIdentity;
 use Epistola\Client\Internal\ApiClient;
+use Epistola\Client\Model\GenerationResult;
 
 /**
  * The Epistola API, one group of operations per method:
@@ -48,6 +50,18 @@ final readonly class EpistolaClient
         ?Transport $transport = null,
     ) {
         $this->apiClient = new ApiClient($baseUrl, $identity, $credentials, $transport ?? new CurlTransport());
+    }
+
+    /**
+     * Collects the results of the generation requests made in a tenant.
+     *
+     * @param callable(GenerationResult): mixed $handler takes one result. When it throws, the whole batch
+     *     comes again, so it must be able to take a result twice
+     * @param int $batchSize how many results to ask for at a time, at most 10000. They are in memory together
+     */
+    public function resultCollector(string $tenantKey, callable $handler, int $batchSize = 100): ResultCollector
+    {
+        return new ResultCollector($this->apiClient, $tenantKey, $handler(...), $batchSize);
     }
 
     private function apiClient(): ApiClient

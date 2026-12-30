@@ -1,5 +1,0 @@
-{
-  "why": "The PHP client is being built (contract ADR 0016): it does not collect results or sign JWTs yet. Remove this file when it does.",
-  "missingActions": ["collect", "routing"],
-  "missingAuth": ["jwt"]
-}

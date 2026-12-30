@@ -32,8 +32,8 @@ const HEADER = `<?php
 declare(strict_types=1);
 `
 
-/** Operations the generator leaves out for now: this one answers with a stream of lines, not one JSON document. */
-const NOT_YET = new Set(['collectGenerationResults'])
+/** Operations the library does by hand: this one answers with a stream of lines, and is ResultCollector's. */
+const BY_HAND = new Set(['collectGenerationResults'])
 
 /** Words PHP does not allow as a class name, as far as a schema could plausibly be called one. */
 const RESERVED = new Set(['abstract', 'array', 'bool', 'callable', 'class', 'default', 'enum', 'false', 'float', 'function', 'int', 'interface', 'iterable', 'list', 'mixed', 'namespace', 'never', 'null', 'object', 'parent', 'readonly', 'self', 'static', 'string', 'switch', 'trait', 'true', 'void'])
@@ -283,10 +283,10 @@ function describe(schema) {
 
 function generateOperations() {
   const groups = new Map((root.tags ?? []).map((tag) => [tag.name, { description: tag.description, methods: [] }]))
-  const later = []
+  const byHand = []
   for (const operation of contract.operations) {
-    if (NOT_YET.has(operation.operationId)) {
-      later.push(operation.operationId)
+    if (BY_HAND.has(operation.operationId)) {
+      byHand.push(operation.operationId)
       continue
     }
     const item = root.paths[operation.path]
@@ -295,7 +295,7 @@ function generateOperations() {
     if (!group) fail(`${operation.operationId} has no tag the spec declares`)
     group.methods.push(...operationMethods(operation, item, declared))
   }
-  if (later.length !== NOT_YET.size) fail('NOT_YET names an operation the contract does not have')
+  if (byHand.length !== BY_HAND.size) fail('BY_HAND names an operation the contract does not have')
 
   const used = [...groups].filter(([, group]) => group.methods.length > 0)
   for (const [tag, group] of used) {
@@ -332,7 +332,7 @@ ${used.map(([tag]) => `    public function ${tag[0].toLowerCase()}${tag.slice(1)
     }
 `).join('\n')}}
 `)
-  console.log(`    ${contract.operations.length - later.length} operations in ${used.length} groups; not yet: ${later.join(', ')}`)
+  console.log(`    ${contract.operations.length - byHand.length} operations in ${used.length} groups; by hand: ${byHand.join(', ')}`)
 }
 
 function operationMethods(operation, item, declared) {

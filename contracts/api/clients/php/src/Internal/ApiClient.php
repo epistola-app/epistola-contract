@@ -128,11 +128,7 @@ final readonly class ApiClient
         try {
             return $read($json);
         } catch (\TypeError | \UnexpectedValueException $e) {
-            // Its message names the member and the types, never a value. The exception itself is not
-            // passed on, because its trace holds the response.
-            $reason = preg_replace('/, called in .*$/s', '', $e->getMessage());
-
-            throw new UnexpectedResponseException("The response to $operation is not what the contract describes: $reason");
+            throw UnexpectedResponseException::because($operation, $e);
         }
     }
 

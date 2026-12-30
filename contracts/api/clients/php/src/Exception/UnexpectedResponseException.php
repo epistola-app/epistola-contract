@@ -15,4 +15,17 @@ final class UnexpectedResponseException extends \RuntimeException implements Epi
     {
         parent::__construct($message);
     }
+
+    /**
+     * Its reason names a member and types, never a value. The exception is not passed on as the previous
+     * one, because its trace holds the response.
+     *
+     * @internal
+     */
+    public static function because(string $operation, #[\SensitiveParameter] \Throwable $e): self
+    {
+        $reason = $e instanceof \JsonException ? 'it is not JSON' : preg_replace('/, called in .*$/s', '', $e->getMessage());
+
+        return new self("The response to $operation is not what the contract describes: $reason");
+    }
 }

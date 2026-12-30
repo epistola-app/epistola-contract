@@ -105,7 +105,8 @@ $job = $client->generation()->generateDocument('acme', new GenerateDocumentReque
 
 - `collectOnce()`: one poll.
 - `drain(maxSeconds:)`: polls until nothing is waiting or the time is up. For cron.
-- `run()`: polls with the shared backoff policy until `stop()`. For a permanent worker.
+- `run(onError:)`: polls with the shared backoff policy until `stop()`, or until `maxSeconds:`. For a
+  permanent worker. `onError` is required, so that a worker cannot fail in silence.
 
 The server keeps the results and the acknowledged position, so a collector does not have to stay
 alive. The Nextcloud app already works this way, from a background job.
@@ -138,6 +139,7 @@ Rules:
   and in a cron job there is none: every run would receive the last batch again. When the time is up,
   the closing poll asks for one result (`limit: 1`, the minimum) and does not handle it, so it comes
   again next time.
+- `run()` ends by acknowledging too, so a worker that is restarted does not get its last batch again.
 - An acknowledgement is sent **once**. It is repeated only when the poll carrying it failed
   (epistola-suite#1610).
 - A batch is read whole before the first result is handled. One **without its meta line** was cut off:
@@ -145,8 +147,8 @@ Rules:
 - The node id must be **given**, not made up per process: a new id on every run is a new node each time.
 
 Partition routing uses PHP's own `hash('murmur3a', …)`, which gave the same values as the Node.js
-client's implementation. Compression is gzip, with zstd and lz4 only where their extensions are
-installed. The codec is recognised from the first bytes, because some transports decompress and some
+client's implementation. Compression is gzip only, which every server offers: zstd and lz4 need extensions
+that few installations have. The codec is recognised from the first bytes, because some transports decompress and some
 do not (curl did not, Guzzle did).
 
 ### 5. Secrets stay out of traces
@@ -196,7 +198,8 @@ The source, tests and pull requests are in this repository, as for every client.
 - [ ] **When to go to Packagist**, and with it the second repository (decision 7).
 - [ ] **PHP 8.5 as the minimum** (decision 2). The Nextcloud app allows 8.3 today and would have to raise its own.
 - [ ] **No checking of model constraints before sending** (decision 6), which other clients offer.
-- [ ] **Acknowledging once** (decision 4). Should the other clients, which repeat it on every poll, change too?
+- [ ] **Acknowledging once** (decision 4) is what the PHP client does. Should the other clients, which
+  repeat it on every poll, change too?
 
 ## To find out
 
@@ -209,11 +212,9 @@ The source, tests and pull requests are in this repository, as for every client.
 ## Still to do
 
 1. [x] The generator, the models, `CurlTransport`, identity, API key and problem details, with a
-   conformance driver for `ping` and the identity, media-type and problem scenarios. Until the client is
-   complete, `conformance/drivers/php/partial.json` lists what it lacks, and the harness shows those
-   scenarios as skipped.
+   conformance driver for `ping` and the identity, media-type and problem scenarios.
 2. [x] The other operations (uploads and downloads), and every remaining scenario except collection.
-3. [ ] `ResultCollector`, partition routing, compression and JWT. From here every scenario passes.
+3. [x] `ResultCollector`, partition routing, compression and JWT. From here every scenario passes.
 4. [ ] `PsrTransport`, tested with Guzzle 7 and 8; the rest of the README; snapshot and
    release workflows; PHP wherever the docs list the clients.
 5. [ ] The Nextcloud app moves to it (epistola-app/epistola-nextcloud-app#2).
