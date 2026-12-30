@@ -100,7 +100,9 @@ async function startPrism() {
   if (!existsSync(BUNDLED_SPEC)) {
     throw new Error(`bundled spec not found at ${BUNDLED_SPEC} — run \`make bundle\``)
   }
-  const port = 4030 + (process.pid % 500)
+  // From 4200: `fetch` refuses some ports whatever listens there, and two of those, 4045 and 4190, are
+  // just below. The next is 5060.
+  const port = 4200 + (process.pid % 500)
   process.stdout.write(`starting prism on the bundled spec (port ${port}) `)
 
   const child = spawn(PRISM, ['mock', BUNDLED_SPEC, '-p', String(port), '--errors'], { stdio: 'pipe' })
@@ -110,6 +112,7 @@ async function startPrism() {
 
   const url = `http://127.0.0.1:${port}`
   const deadline = Date.now() + 60_000
+  let lastError
   while (Date.now() < deadline) {
     if (child.exitCode !== null) {
       throw new Error(`prism exited with ${child.exitCode}:\n${output}`)
@@ -119,12 +122,13 @@ async function startPrism() {
       await fetch(`${url}/ping`, { method: 'POST' })
       console.log('— ready')
       return { url, stop: () => child.kill('SIGKILL') }
-    } catch {
+    } catch (error) {
+      lastError = error
       await new Promise((r) => setTimeout(r, 250))
     }
   }
   child.kill('SIGKILL')
-  throw new Error(`prism did not come up within 60s:\n${output}`)
+  throw new Error(`prism did not come up within 60s (${lastError?.cause?.message ?? lastError}):\n${output}`)
 }
 
 async function runScenario(scenario, client, prism) {
