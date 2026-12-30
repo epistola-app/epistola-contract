@@ -6,7 +6,8 @@ name: Release
 #
 # A pre-release stays on GitHub: its Maven artifacts go to GitHub Packages, its mock-server image to
 # ghcr.io, and every package is attached to the GitHub Release. Only a release goes to npm, NuGet,
-# PyPI and Maven Central, where nothing can be withdrawn.
+# PyPI and Maven Central, where nothing can be withdrawn. The PHP package is only on the GitHub Release, for
+# both: it is not on Packagist yet (contract ADR 0016).
 #
 # packages.epistola.app fetches the packages from the GitHub Release (attach-packages), of releases and
 # pre-releases alike, and publishes them when they are signed with our key.
@@ -394,11 +395,51 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  # Build, test and pack the PHP client before publishing anything. Packing installs the package in an empty
+  # project, and stops at a pre-release name that Composer does not accept.
+  build-php:
+    needs: validate-and-bundle
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          ref: refs/tags/${{ env.RELEASE_TAG }}
+          fetch-depth: 0
+
+      - name: Download bundled spec
+        uses: actions/download-artifact@v7
+        with:
+          name: openapi-spec
+          path: contracts/api/build
+
+      - name: Setup tools
+        uses: ./.github/actions/setup-build-tools
+        with:
+          install-npm-deps: 'true'
+          npm-working-directory: contracts/api/tools
+
+      - name: Build, test and pack
+        working-directory: contracts/api/clients/php
+        run: |
+          ./generate.sh
+          ./php.sh composer install --no-interaction
+          ./php.sh composer test
+          ./pack.sh ${{ needs.validate-and-bundle.outputs.release_version }}
+
+      - name: Upload tested PHP package
+        uses: actions/upload-artifact@v7
+        with:
+          name: php-epistola-client
+          path: contracts/api/clients/php/release/*.zip
+          if-no-files-found: error
+          retention-days: 7
+
   # Publish the Maven artifacts to GitHub Packages, of a release and a pre-release alike. Like every
   # publish job, only after ALL builds succeed.
   publish:
     name: Publish ${{ matrix.artifact_id }} to GitHub Packages
-    needs: [validate-and-bundle, build, build-dotnet, build-python, build-node]
+    needs: [validate-and-bundle, build, build-dotnet, build-python, build-node, build-php]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -485,10 +526,10 @@ jobs:
       VERSION: ${{ needs.validate-and-bundle.outputs.release_version }}
       GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Download the tested npm, NuGet and Python packages
+      - name: Download the tested npm, NuGet, Python and PHP packages
         uses: actions/download-artifact@v7
         with:
-          pattern: '{npm,nuget,python}-epistola-*'
+          pattern: '{npm,nuget,python,php}-epistola-*'
           path: packages
           merge-multiple: true
 
@@ -536,7 +577,7 @@ jobs:
   # refusal still fails the run, so that it is noticed.
   publish-central:
     name: Publish ${{ matrix.artifact_id }} to Maven Central
-    needs: [validate-and-bundle, build, build-dotnet, build-python, build-node]
+    needs: [validate-and-bundle, build, build-dotnet, build-python, build-node, build-php]
     if: needs.validate-and-bundle.outputs.prerelease != 'true'
     runs-on: ubuntu-latest
     permissions:
@@ -609,7 +650,7 @@ jobs:
 
   # Publish the .NET client release to NuGet.org (parallels the gradle publish job)
   publish-dotnet:
-    needs: [validate-and-bundle, build, build-dotnet, build-python, build-node]
+    needs: [validate-and-bundle, build, build-dotnet, build-python, build-node, build-php]
     if: needs.validate-and-bundle.outputs.prerelease != 'true'
     runs-on: ubuntu-latest
     # OIDC trusted publishing to NuGet.org — no stored API key (mirrors the npm OIDC publish).
@@ -646,7 +687,7 @@ jobs:
 
   # Publish the Python client release to PyPI (parallels the gradle/nuget publish jobs)
   publish-python:
-    needs: [validate-and-bundle, build, build-dotnet, build-python, build-node]
+    needs: [validate-and-bundle, build, build-dotnet, build-python, build-node, build-php]
     if: needs.validate-and-bundle.outputs.prerelease != 'true'
     runs-on: ubuntu-latest
     # OIDC trusted publishing to PyPI — no stored token (mirrors the npm/NuGet OIDC publishes).
@@ -671,7 +712,7 @@ jobs:
   # catalog off npm.
   publish-npm:
     name: Publish ${{ matrix.package }} to npm
-    needs: [validate-and-bundle, build, build-dotnet, build-python, build-node]
+    needs: [validate-and-bundle, build, build-dotnet, build-python, build-node, build-php]
     if: needs.validate-and-bundle.outputs.prerelease != 'true'
     runs-on: ubuntu-latest
     permissions:

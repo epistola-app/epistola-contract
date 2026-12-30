@@ -143,7 +143,7 @@ clean:
 	cd $(API_DIR)/clients/dotnet-httpclient && rm -rf Generated src/Epistola.Client/Generated bin obj src/*/bin src/*/obj test/*/bin test/*/obj
 	cd $(API_DIR)/clients/python-urllib3 && rm -rf generated src/epistola_client/_generated dist build .venv .pytest_cache && find . -name __pycache__ -type d -prune -exec rm -rf {} +
 	cd $(API_DIR)/clients/nodejs-fetch && rm -rf src/generated dist build
-	cd $(API_DIR)/clients/php && rm -rf generated build vendor .phpunit.cache
+	cd $(API_DIR)/clients/php && rm -rf generated build release vendor .phpunit.cache
 
 # Publish to local Maven repository (for testing)
 #
@@ -171,6 +171,9 @@ publish-local: build
 		cp package.json package.json.publish-local && \
 		{ npm version $(VERSION) --no-git-tag-version --allow-same-version && pnpm pack; rc=$$?; \
 		  mv package.json.publish-local package.json; exit $$rc; }
+	@echo "==> Packing PHP client..."
+	@# Composer's word for a snapshot is -dev.
+	cd $(API_DIR)/clients/php && ./generate.sh && ./pack.sh $(VERSION:-SNAPSHOT=-dev)
 
 # Check for breaking changes against main branch
 # Within a major version, members and parameters are only added after the existing ones

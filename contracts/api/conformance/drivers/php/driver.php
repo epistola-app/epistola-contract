@@ -20,10 +20,15 @@ use Epistola\Client\Exception\ProblemDetailException;
 use Epistola\Client\Http\ApiResponse;
 use Epistola\Client\Http\Download;
 use Epistola\Client\Http\FileUpload;
+use Epistola\Client\Http\PsrTransport;
+use Epistola\Client\Http\Transport;
 use Epistola\Client\Identity\ClientIdentity;
 use Epistola\Client\Model;
 use Epistola\Client\Model\ServerFeature;
 use Epistola\Client\Validation\ServerTemplateDataValidator;
+use GuzzleHttp\Psr7\HttpFactory;
+use Symfony\Component\HttpClient\HttpClient;
+use Symfony\Component\HttpClient\Psr18Client;
 
 require __DIR__ . '/../../../clients/php/vendor/autoload.php';
 
@@ -1266,12 +1271,26 @@ function client(string $baseUrl, stdClass $config): EpistolaClient
     return new EpistolaClient(
         baseUrl: "$baseUrl/api",
         identity: new ClientIdentity($config->nodeId, array_column($config->products ?? [], 'version', 'name')),
+        transport: transport(),
         credentials: match ($auth) {
             'none' => null,
             'api-key' => new ApiKey($config->apiKey),
             'jwt' => new SelfSignedJwt($config->consumerId, $config->privateKeyPem, $config->tokenLifetimeSeconds),
         },
     );
+}
+
+/** EPISTOLA_TRANSPORT runs the suite over another HTTP client: a host's own must send the same requests. */
+function transport(): ?Transport
+{
+    $factory = new HttpFactory();
+
+    return match ($name = getenv('EPISTOLA_TRANSPORT') ?: 'curl') {
+        'curl' => null,
+        'guzzle' => new PsrTransport(new GuzzleHttp\Client(), $factory, $factory),
+        'symfony' => new PsrTransport(new Psr18Client(HttpClient::create(['max_redirects' => 0]), $factory, $factory), $factory, $factory),
+        default => throw new InvalidArgumentException("Unknown transport $name"),
+    };
 }
 
 // --- Reporting ---

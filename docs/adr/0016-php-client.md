@@ -175,7 +175,7 @@ The source, tests and pull requests are in this repository, as for every client.
 `Epistola\Client`.
 
 1. **With the first release:** the built package is a signed zip on the GitHub release, like the packages
-   of the other clients. Our own registry can serve it if it supports Composer packages.
+   of the other clients. Composer installs it from a folder (`artifact` repository).
 2. **When outside PHP developers are to use it:** Packagist. Packagist has no upload. It reads
    `composer.json` from the root of a git repository and installs what is in git, and our generated code
    is not in git. So the release job commits the built package to a second repository, such as
@@ -194,7 +194,7 @@ The source, tests and pull requests are in this repository, as for every client.
 
 ## To decide
 
-- [ ] **The package name** `epistola/client`. Hard to change once published.
+- [x] **The package name** is `epistola/client`.
 - [ ] **When to go to Packagist**, and with it the second repository (decision 7).
 - [ ] **PHP 8.5 as the minimum** (decision 2). The Nextcloud app allows 8.3 today and would have to raise its own.
 - [ ] **No checking of model constraints before sending** (decision 6), which other clients offer.
@@ -203,11 +203,13 @@ The source, tests and pull requests are in this repository, as for every client.
 
 ## To find out
 
-- [ ] Whether `packages.epistola.app` can serve Composer packages.
+- [x] Whether `packages.epistola.app` can serve Composer packages. Not today: it would have to be built there.
 - [x] How PHP is installed for developers and CI. mise's PHP plugin compiles PHP and needs a compiler and
   libraries that are often missing. Instead `php.sh` uses the installed PHP when it is 8.5 or later, and
   otherwise the official Composer image, with Podman or Docker.
-- [ ] Whether `PsrTransport` works with Guzzle 7 as it does with Guzzle 8. Only 8 was tried.
+- [x] Whether `PsrTransport` works with Guzzle 7 as it does with Guzzle 8. It does, and with Symfony's client,
+  which hands over a response before all of it has arrived. So `PsrTransport` reads the whole body first. Only
+  Guzzle 7 with its `stream` option on cannot tell that a response without a length was cut off.
 
 ## Still to do
 
@@ -215,6 +217,6 @@ The source, tests and pull requests are in this repository, as for every client.
    conformance driver for `ping` and the identity, media-type and problem scenarios.
 2. [x] The other operations (uploads and downloads), and every remaining scenario except collection.
 3. [x] `ResultCollector`, partition routing, compression and JWT. From here every scenario passes.
-4. [ ] `PsrTransport`, tested with Guzzle 7 and 8; the rest of the README; snapshot and
+4. [x] `PsrTransport`, tested with Guzzle 7 and 8; the rest of the README; snapshot and
    release workflows; PHP wherever the docs list the clients.
 5. [ ] The Nextcloud app moves to it (epistola-app/epistola-nextcloud-app#2).

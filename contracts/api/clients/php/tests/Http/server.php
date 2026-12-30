@@ -6,7 +6,7 @@
 
 declare(strict_types=1);
 
-// The other end of CurlTransportTest: PHP's own web server runs this for every request.
+// The other end of the transport tests: PHP's own web server runs this for every request.
 
 if ($_SERVER['REQUEST_URI'] === '/redirect') {
     header('Location: /elsewhere', true, 302);
@@ -36,8 +36,15 @@ if ($_SERVER['REQUEST_URI'] === '/cut-off') {
 
     return;
 }
+if ($_SERVER['REQUEST_URI'] === '/cut-off-chunk') {
+    // Without a length, only the missing last chunk tells that this is not all.
+    header('Transfer-Encoding: chunked');
+    echo "5\r\nshort\r\n";
+
+    return;
+}
 if ($_SERVER['REQUEST_URI'] === '/silent') {
-    sleep(5);
+    sleep(3);
 
     return;
 }

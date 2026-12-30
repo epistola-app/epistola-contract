@@ -241,8 +241,8 @@ skipped with the reason rather than passing quietly.
 ## Fixtures are contract-shaped, and checked
 
 Scripted responses are validated against the spec's response schema when the scenario loads, before
-anything is built or run. A wrong fixture does not fail honestly otherwise — it surfaces as five
-different clients failing to deserialize, in five dialects, minutes into a run. That happened three
+anything is built or run. A wrong fixture does not fail honestly otherwise — it surfaces as every
+client failing to deserialize, each in its own dialect, minutes into a run. That happened three
 times while these scenarios were being written, and the check found twenty-seven more: every collect
 fixture was missing `templateId` and `completedAt` on its result lines and `lastSequence` on its
 meta line, which the clients parse leniently enough to have never noticed.

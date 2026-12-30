@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-The .NET, Python and Node.js clients keep their own changelogs for changes to their hand-written
+The .NET, Python, Node.js and PHP clients keep their own changelogs for changes to their hand-written
 libraries.
 
 ## [Unreleased]
@@ -35,6 +35,10 @@ libraries.
 
 ### Added
 
+- **A PHP client, `epistola/client`** (contract ADR 0016, #163), for PHP 8.5 and later. It has no package
+  dependencies, and sends its requests with PHP's `curl` extension or with the application's own HTTP client,
+  such as Guzzle 7 or 8. It collects results from cron or in a permanent worker. The package is a zip on the
+  GitHub release; it is not on Packagist yet.
 - The README says how to check that a package comes from us, with the fingerprint of our signing key.
 - **A theme can inherit from other themes** (contract ADR 0015, epistola-suite#1550). `inheritsFrom` lists
   themes of the same catalog, or of a declared dependency by its alias; the theme then holds only what
@@ -212,9 +216,6 @@ libraries.
 
 ### Docs
 
-- Proposal for a PHP client without package dependencies (contract ADR 0016, #163). Its first part is in
-  `contracts/api/clients/php`: every operation, collecting results included.
-  It is not published yet.
 - ADR 0009 accepted. Revised before acceptance: shared schemas are now **data types** (`dataType`,
   `epistola:dataType/{key}`), arriving in wire v9 with a contract minor; external URLs are refused
   except the built-in rich-text ids, now when a schema is saved too; a data type's examples hold

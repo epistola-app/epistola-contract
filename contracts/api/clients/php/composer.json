@@ -11,12 +11,17 @@
         "ext-zlib": "*"
     },
     "require-dev": {
+        "guzzlehttp/guzzle": "^7.10 || ^8.0",
         "phpstan/phpstan": "^2.1",
-        "phpunit/phpunit": "^13.0"
+        "phpunit/phpunit": "^13.0",
+        "psr/http-client": "^1.0",
+        "psr/http-factory": "^1.0",
+        "symfony/http-client": "^8.0"
     },
     "suggest": {
         "ext-curl": "To send requests without an HTTP client of your own (CurlTransport)",
-        "ext-openssl": "To sign in with a consumer's own key (SelfSignedJwt, experimental)"
+        "ext-openssl": "To sign in with a consumer's own key (SelfSignedJwt, experimental)",
+        "psr/http-client-implementation": "To send requests with Guzzle, Symfony or another PSR-18 client (PsrTransport)"
     },
     "autoload": {
         "psr-4": {

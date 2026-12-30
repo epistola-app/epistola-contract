@@ -30,7 +30,7 @@ if [[ "$ENGINE" == none ]]; then
   exit 1
 fi
 
-ARGS=(run --rm -i -v "$API_ROOT:$API_ROOT" -w "$(pwd -P)" -e COMPOSER_CACHE_DIR=/tmp/composer-cache)
+ARGS=(run --rm -i -v "$API_ROOT:$API_ROOT" -w "$(pwd -P)" -e COMPOSER_CACHE_DIR=/tmp/composer-cache -e EPISTOLA_TRANSPORT)
 if [[ "$(uname)" == Linux ]]; then
   # The container shares the host's network, and must not leave files owned by root.
   ARGS+=(--network host)

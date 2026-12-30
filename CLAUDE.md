@@ -7,8 +7,8 @@ This is the **contract-first API repository** for the Epistola document generati
 Epistola is a document template management and generation system. This repository defines the API contract and generates:
 - **Kotlin client** using Spring RestClient (for consuming the API)
 - **Java client** using MicroProfile Rest Client, for Jakarta EE application servers
-- **.NET client** using HttpClient, a **Python client** using urllib3, and a **Node.js client**
-  (TypeScript, on the platform's `fetch`)
+- **.NET client** using HttpClient, a **Python client** using urllib3, a **Node.js client**
+  (TypeScript, on the platform's `fetch`) and a **PHP client** without package dependencies
 - **Kotlin server stubs** using Spring Boot 4 (for implementing the API)
 
 It also defines the **portable catalog contract** (`contracts/catalog`), the archive format catalogs
@@ -67,7 +67,7 @@ make append-only   # Check members and parameters are only appended within the m
 ### Every contract change updates and tests every client
 
 **A change to the contract is not done until every client is updated for it and tested against
-it** — the Kotlin, Jakarta EE, .NET, Python and Node.js clients, and the server stubs. This applies
+it** — the Kotlin, Jakarta EE, .NET, Python, Node.js and PHP clients, and the server stubs. This applies
 to every change: new operations, changed schemas, deprecations, media types, parameters, and
 headers. It is not done when the spec lints and the modules compile.
 
@@ -78,7 +78,7 @@ headers. It is not done when the spec lints and the modules compile.
   client that mentions them.
 - **Tested** means each client performs the new or changed behaviour on the wire. Compiling does
   not count: a generated method that compiles can still fail every call, which is exactly what the
-  Kotlin client's binary downloads did. Add the action to **all five** conformance drivers and a
+  Kotlin client's binary downloads did. Add the action to **all six** conformance drivers and a
   scenario in `contracts/api/conformance/scenarios/` (see "Cross-client conformance" below).
   Adding it to one client's own tests does not count either.
 - Run `make build` and `make conformance`, and report the results per client.
@@ -86,7 +86,7 @@ headers. It is not done when the spec lints and the modules compile.
   source (`includeBuild`) and expose its Kotlin types, and `x-epistola-catalog-contract` in
   `openapi.yaml` declares the catalog wire version. Searching the API for the field you changed
   finds nothing, so it looks catalog-only. Run `make build` and `make conformance` anyway.
-- Contract changes go in the root `CHANGELOG.md`. The per-client changelogs (.NET, Python, Node.js)
+- Contract changes go in the root `CHANGELOG.md`. The per-client changelogs (.NET, Python, Node.js, PHP)
   record changes to their hand-written libraries only.
 
 ### Adding a New Endpoint
@@ -99,7 +99,7 @@ headers. It is not done when the spec lints and the modules compile.
 4. **Validate**: `make lint`
 5. **Test generation**: `make build`
 6. **Update every client** for the new operation (see above)
-7. **Test it in every client**: add a driver action to all five conformance drivers and a scenario,
+7. **Test it in every client**: add a driver action to all six conformance drivers and a scenario,
    then run `make conformance`
 
 ### Schema File Pattern
@@ -351,6 +351,7 @@ When you add, rename, or change a problem `type`, update in the same change:
   (`app.epistola.client.jakarta.error`).
 - **Node.js client**: the same, in `src/error/problemDetailParser.ts` and
   `ProblemDetailException`; the member names come from the generated `ProblemExtensionMembers`.
+- **PHP client**: the same, in `ProblemDetailException` (`src/Exception/`).
 - The `when (e.typeSlug)` example / helper example in each module `README.md`.
 - The unit tests in each module's `.../error/` test package.
 
@@ -420,18 +421,18 @@ The spec is validated with Redocly using these rules:
 
 ### Cross-client conformance
 
-`contracts/api/conformance/` holds the suite that keeps the five clients behaving the same way to
+`contracts/api/conformance/` holds the suite that keeps the six clients behaving the same way to
 one server. A scripted server plays a scenario's responses back, records every request, and judges
 that record against the scenario; each client contributes a driver that asks the server what to do
 and **asserts nothing**.
 
 The expectations therefore live in exactly one place, `conformance/scenarios/*.yaml`, and a scenario
-written once is enforced against all five clients. That is the point: five separate test suites
-cannot hold five clients to one behaviour, because nothing keeps them in step.
+written once is enforced against all six clients. That is the point: six separate test suites
+cannot hold six clients to one behaviour, because nothing keeps them in step.
 
 When you change anything both sides of the wire agree on — an identity header, a media type, the
 collect request shape, the backoff policy, an auth scheme — add or update a scenario. Do **not** add
-the assertion to one client's tests and leave the other three; that is the failure mode this exists
+the assertion to one client's tests and leave the others; that is the failure mode this exists
 to prevent.
 
 `conformance/README.md` has the driver contract, the scenario vocabulary, and the two shipped
@@ -450,13 +451,16 @@ conformance driver is `conformance/drivers/node/`.
 
 ### The PHP client
 
-`contracts/api/clients/php/` is **being built** (contract ADR 0016, which lists what is left). It has no
+`contracts/api/clients/php/` is described in contract ADR 0016. It has no
 package dependencies, and none may be added: `require` holds PHP and its extensions only. Its own
 generator, `gen/generate.mjs`, writes the models, operations and contract constants to `generated/`
 (gitignored), and stops on a schema shape it does not know. It reads the registries through
 `contracts/api/scripts/spec-model.mjs`, which the Node.js client's generator shares: a change there
 affects both. `php.sh` runs PHP and Composer: the installed PHP when it is 8.5 or later, else the
-official image with Podman or Docker. Anything that takes a request, a response or a credential marks it
+official image with Podman or Docker. `pack.sh` makes the Composer package, which is only attached to the GitHub
+release: it is not on Packagist yet. Composer accepts no other pre-release names than `alpha.N`, `beta.N` and
+`rc.N`, so a release with another one fails. `EPISTOLA_TRANSPORT=guzzle|symfony` runs the conformance suite over
+that HTTP client (`PsrTransport`). Anything that takes a request, a response or a credential marks it
 `#[\SensitiveParameter]`; `ApiKeyTest` checks the trace.
 
 Result collection is by hand (`src/Collect/`), as a stream of lines fits no generated method. An

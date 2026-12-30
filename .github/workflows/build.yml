@@ -356,6 +356,10 @@ jobs:
           DOCKERFILE
           EPISTOLA_PHP_IMAGE=localhost/php-8.6-mbstring ./php.sh vendor/bin/phpunit
 
+      - name: Pack and install the package
+        working-directory: contracts/api/clients/php
+        run: ./pack.sh 0.0.0-dev
+
       - name: Install conformance harness
         working-directory: contracts/api/conformance
         run: pnpm install --frozen-lockfile
@@ -364,6 +368,21 @@ jobs:
         working-directory: contracts/api/conformance
         run: node src/run.mjs --client php
 
+      # A host's own HTTP client must send the same requests.
+      - name: Conformance over Guzzle 8 and Symfony's client
+        working-directory: contracts/api/conformance
+        run: |
+          EPISTOLA_TRANSPORT=guzzle node src/run.mjs --client php
+          EPISTOLA_TRANSPORT=symfony node src/run.mjs --client php
+
+      # Last, because it changes what is installed. Nextcloud ships Guzzle 7.
+      - name: Test and conformance with Guzzle 7
+        run: |
+          cd contracts/api/clients/php
+          ./php.sh composer update guzzlehttp/guzzle --with 'guzzlehttp/guzzle:^7' --with-all-dependencies --no-interaction
+          ./php.sh vendor/bin/phpunit
+          cd ../../conformance
+          EPISTOLA_TRANSPORT=guzzle node src/run.mjs --client php
 
   # Editor model build (no OpenAPI spec dependency)
   epistola-catalog:

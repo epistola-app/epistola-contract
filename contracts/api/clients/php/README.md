@@ -3,13 +3,27 @@
 PHP client for the [Epistola](https://github.com/epistola-app/epistola-contract) document generation
 API, generated from the Epistola OpenAPI contract.
 
-> **Being built, not released yet.** An adapter for PSR-18 clients and the first release are still to come. The design and what is left are in
-> [ADR 0016](../../../../docs/adr/0016-php-client.md).
-
 - **No packages.** It needs PHP 8.5 and the `json` and `zlib` extensions, so it cannot clash with what the
   application it runs in ships.
-- **Your HTTP client or PHP's own.** It sends requests with the `curl` extension, or through a small
-  interface you implement.
+- **Your HTTP client or PHP's own.** It sends requests with the `curl` extension, or with
+  [the client you have](#your-own-http-client), such as Guzzle.
+
+Why it is built this way is in [ADR 0016](https://github.com/epistola-app/epistola-contract/blob/main/docs/adr/0016-php-client.md).
+
+## Installation
+
+It is not on Packagist yet. Take `epistola-client-php-<version>.zip` from the
+[GitHub release](https://github.com/epistola-app/epistola-contract/releases), put it in a folder
+`packages` in your project as it is, and tell Composer to look there:
+
+```bash
+composer config repositories.epistola artifact packages
+composer require epistola/client
+```
+
+Composer needs the `zip` extension for this. For a pre-release, name its version:
+`composer require epistola/client:2.2.0-rc.4`. The zip is signed; see
+[Checking a package](https://github.com/epistola-app/epistola-contract#checking-a-package).
 
 ## Quick start
 
@@ -187,15 +201,28 @@ If someone changed it in between, that is a problem with the type `resource-modi
 
 ## Your own HTTP client
 
-Implement `Epistola\Client\Http\Transport`, whose one method takes a `Request` and returns a `Response`, and
-pass it as `transport:`. Its documentation lists what an implementation must do.
+`PsrTransport` sends requests with Guzzle 7 or 8, Symfony's client, or any other that implements PSR-18:
+
+```php
+$http = new \GuzzleHttp\Client(['connect_timeout' => 10, 'timeout' => 300]);
+$factory = new \GuzzleHttp\Psr7\HttpFactory();
+
+$epistola = new EpistolaClient($baseUrl, $identity, $credentials, new PsrTransport($http, $factory, $factory));
+```
+
+Timeouts are that client's to set, and **Guzzle 7 has none by default**. Give Symfony's `max_redirects: 0`: it
+follows redirects otherwise, also of a request that changes something. Leave Guzzle 7's `stream` option off, or a
+document that was cut off may go unnoticed.
+
+For another client, such as WordPress' `wp_remote_request`, implement `Epistola\Client\Http\Transport`. Its one
+method takes a `Request` and returns a `Response`, and its documentation lists what it must do.
 
 ## Development
 
 ```bash
 make build-php         # from the repository root: generate, analyse and test
-make conformance-php
+make conformance-php   # with EPISTOLA_TRANSPORT=guzzle or symfony: over that HTTP client
 ```
 
 `php.sh` runs the installed PHP when it is 8.5 or later, and otherwise the official Composer image with
-Podman or Docker.
+Podman or Docker. `pack.sh <version>` makes the package that a release publishes, and installs it as a test.
