@@ -46,12 +46,24 @@ jobs:
       latest: ${{ steps.version.outputs.latest }}
       npm_tag: ${{ steps.version.outputs.npm_tag }}
       mock_server_exists: ${{ steps.mock-server.outputs.exists }}
+      java_client: ${{ steps.java-client.outputs.artifact }}
     steps:
       - name: Checkout
         uses: actions/checkout@v6
         with:
           ref: refs/tags/${{ env.RELEASE_TAG }}
           fetch-depth: 0
+
+      # A release from before the Java client can still be finished by hand; it then has none to publish,
+      # and this is empty.
+      - name: Look for the Java client
+        id: java-client
+        run: |
+          if [ -d contracts/api/clients/java ]; then
+            echo "artifact=client-java" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::$RELEASE_TAG has no Java client"
+          fi
 
       - name: Setup tools
         uses: ./.github/actions/setup-build-tools
@@ -192,7 +204,9 @@ jobs:
         uses: ./.github/actions/setup-build-tools
 
       - name: Build and test
-        if: matrix.module != 'contracts/catalog'
+        if: >-
+          matrix.module != 'contracts/catalog'
+          && (matrix.module != 'contracts/api/clients/java' || needs.validate-and-bundle.outputs.java_client != '')
         working-directory: ${{ matrix.module }}
         run: ./gradlew build -Pversion=${{ needs.validate-and-bundle.outputs.release_version }}
 
@@ -487,7 +501,12 @@ jobs:
         id: published
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          JAVA_CLIENT: ${{ needs.validate-and-bundle.outputs.java_client }}
         run: |
+          if [ "$ARTIFACT" = client-java ] && [ -z "$JAVA_CLIENT" ]; then
+            echo "complete=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           BASE="https://maven.pkg.github.com/$GITHUB_REPOSITORY/app/epistola/contract/$ARTIFACT/$VERSION/$ARTIFACT-$VERSION"
           PRESENT=0
           for file in .pom .module .jar -sources.jar -javadoc.jar; do
@@ -564,8 +583,10 @@ jobs:
           done
 
       - name: Download the Maven artifacts from GitHub Packages
+        env:
+          JAVA_CLIENT: ${{ needs.validate-and-bundle.outputs.java_client }}
         run: |
-          for artifact in client-spring3-restclient client-spring4-restclient client-jakarta client-java server-kotlin-springboot4 epistola-catalog; do
+          for artifact in client-spring3-restclient client-spring4-restclient client-jakarta $JAVA_CLIENT server-kotlin-springboot4 epistola-catalog; do
             for file in .pom .module .jar -sources.jar -javadoc.jar; do
               for name in "$artifact-$VERSION$file" "$artifact-$VERSION$file.asc"; do
                 # Also when it is not there yet: this comes right after publishing.
@@ -625,7 +646,13 @@ jobs:
       # Central publishes a version as a whole, or not at all.
       - name: Look for this version
         id: published
+        env:
+          JAVA_CLIENT: ${{ needs.validate-and-bundle.outputs.java_client }}
         run: |
+          if [ "$ARTIFACT" = client-java ] && [ -z "$JAVA_CLIENT" ]; then
+            echo "complete=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           BASE="https://repo1.maven.org/maven2/app/epistola/contract/$ARTIFACT/$VERSION/$ARTIFACT-$VERSION"
           PRESENT=0
           for file in .pom .module .jar -sources.jar -javadoc.jar; do
