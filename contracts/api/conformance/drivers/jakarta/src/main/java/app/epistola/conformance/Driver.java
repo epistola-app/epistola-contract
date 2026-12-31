@@ -114,6 +114,10 @@ import app.epistola.client.jakarta.model.TemplateDto;
 import app.epistola.client.jakarta.model.TemplateListResponse;
 import app.epistola.client.jakarta.model.TemplateSummaryDto;
 import app.epistola.client.jakarta.model.TenantDto;
+import app.epistola.client.jakarta.model.TextOption;
+import app.epistola.client.jakarta.model.TextOptionPlaceholder;
+import app.epistola.client.jakarta.model.TextOptionsRequest;
+import app.epistola.client.jakarta.model.TextOptionsResponse;
 import app.epistola.client.jakarta.model.ThemeRef;
 import app.epistola.client.jakarta.model.UpdateCatalogDependenciesRequest;
 import app.epistola.client.jakarta.model.UpdateAttributeRequest;
@@ -187,6 +191,7 @@ public final class Driver {
                 case "update-consumer" -> updateConsumer(baseUrl, config);
                 case "download-document" -> downloadDocument(baseUrl, config);
                 case "preview-document" -> previewDocument(baseUrl, config);
+                case "get-text-options" -> getTextOptions(baseUrl, config);
                 case "list-documents" -> listDocuments(baseUrl, config);
                 case "get-generation-job-status" -> getGenerationJobStatus(baseUrl, config);
                 case "list-generation-job-items" -> listGenerationJobItems(baseUrl, config);
@@ -726,6 +731,91 @@ public final class Driver {
         reportBytes(baseUrl, Client.bytes(clients(baseUrl, config)
                 .api(GenerationApi.class)
                 .downloadDocument(config.getString("tenantKey"), UUID.fromString(config.getString("documentId")))));
+    }
+
+    /**
+     * Asks for the standard texts a rich-text field offers, sending only the members the scenario
+     * sets, and reports what the client parsed: each text's placeholders and summary, and the
+     * {@code value} and {@code blank} nodes it finds anywhere in its free-form {@code content}.
+     */
+    private static void getTextOptions(String baseUrl, JsonObject config) {
+        TextOptionsRequest request = new TextOptionsRequest()
+                .namespace(config.getString("namespace"))
+                .catalogKey(config.getString("catalogKey"))
+                .templateKey(config.getString("templateKey"))
+                .field(config.getString("field"))
+                .versionRange(optional(config, "versionRange"))
+                .data(config.containsKey("data") && !config.isNull("data") ? Client.data(config.getJsonObject("data")) : null)
+                .tags(config.containsKey("tags") && !config.isNull("tags")
+                        ? config.getJsonArray("tags").getValuesAs(jakarta.json.JsonString.class).stream().map(jakarta.json.JsonString::getString).toList()
+                        : null)
+                .query(optional(config, "query"))
+                .limit(config.containsKey("limit") && !config.isNull("limit") ? config.getInt("limit") : null);
+        TextOptionsResponse answer = clients(baseUrl, config)
+                .api(GenerationApi.class)
+                .getTextOptions(config.getString("tenantKey"), request);
+        List<String> values = new java.util.ArrayList<>();
+        List<String> blanks = new java.util.ArrayList<>();
+        List<String> placeholders = new java.util.ArrayList<>();
+        List<String> placeholderValues = new java.util.ArrayList<>();
+        for (TextOption text : answer.getTexts()) {
+            for (Object node : text.getContent()) {
+                textNodes(node, values, blanks);
+            }
+            for (TextOptionPlaceholder placeholder : text.getPlaceholders()) {
+                placeholders.add(text.getKey() + "/" + placeholder.getId() + ":" + String.valueOf(placeholder.getStatus()));
+                placeholderValues.add(placeholder.getValue() == null ? "null" : placeholder.getValue());
+            }
+        }
+        Map<String, Object> report = new LinkedHashMap<>();
+        report.put("release", answer.getRelease() == null ? "null" : answer.getRelease());
+        report.put("variant", answer.getVariant());
+        report.put("language", answer.getLanguage());
+        report.put("total", answer.getTotal());
+        report.put("textKeys", answer.getTexts().stream().map(TextOption::getKey).collect(Collectors.joining(",")));
+        report.put("textCatalogs", answer.getTexts().stream().map(t -> t.getCatalog() == null ? "null" : t.getCatalog()).collect(Collectors.joining(",")));
+        report.put("textDescriptions", answer.getTexts().stream().map(t -> t.getDescription() == null ? "null" : t.getDescription()).collect(Collectors.joining("|")));
+        report.put("placeholders", String.join(",", placeholders));
+        report.put("placeholderValues", String.join("|", placeholderValues));
+        report.put("summaries", answer.getTexts().stream()
+                .map(t -> t.getKey() + "=" + t.getSummary().getFound() + "+" + t.getSummary().getMissing() + "+" + t.getSummary().getBlanks())
+                .collect(Collectors.joining(",")));
+        report.put("references", answer.getTexts().stream()
+                .map(t -> t.getReference().getText() + "@" + (t.getReference().getCatalog() == null ? "null" : t.getReference().getCatalog()))
+                .collect(Collectors.joining(",")));
+        report.put("contentValues", String.join(",", values));
+        report.put("contentBlanks", String.join("|", blanks));
+        report(baseUrl, report);
+    }
+
+    /** Walks rich text depth first: each {@code value} node as {@code text/id:marks}, each {@code blank} node's label. */
+    private static void textNodes(Object node, List<String> values, List<String> blanks) {
+        if (!(node instanceof Map<?, ?> map)) {
+            return;
+        }
+        Map<?, ?> attrs = map.get("attrs") instanceof Map<?, ?> a ? a : Map.of();
+        String type = plain(map.get("type"));
+        if ("value".equals(type)) {
+            List<String> marks = new java.util.ArrayList<>();
+            if (map.get("marks") instanceof List<?> list) {
+                for (Object mark : list) {
+                    marks.add(plain(((Map<?, ?>) mark).get("type")));
+                }
+            }
+            values.add(plain(attrs.get("text")) + "/" + plain(attrs.get("id")) + ":" + (marks.isEmpty() ? "none" : String.join("+", marks)));
+        } else if ("blank".equals(type)) {
+            blanks.add(plain(attrs.get("label")));
+        }
+        if (map.get("content") instanceof List<?> children) {
+            for (Object child : children) {
+                textNodes(child, values, blanks);
+            }
+        }
+    }
+
+    /** A free-form value as text, whether the JSON binding gave a Java string or a JSON-P one. */
+    private static String plain(Object value) {
+        return value instanceof jakarta.json.JsonString string ? string.getString() : String.valueOf(value);
     }
 
     /**

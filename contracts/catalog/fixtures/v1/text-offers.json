@@ -1,0 +1,2169 @@
+{
+  "cases": [
+    {
+      "name": "only an explicit own source includes the own catalog",
+      "offer": {
+        "sources": [
+          {}
+        ]
+      },
+      "valid": true,
+      "probes": [
+        {
+          "catalog": null,
+          "key": "any-text",
+          "tags": [],
+          "takes": true
+        },
+        {
+          "catalog": "legal",
+          "key": "any-text",
+          "tags": [],
+          "takes": false
+        }
+      ]
+    },
+    {
+      "name": "catalog filters do not leak across sources",
+      "offer": {
+        "sources": [
+          {
+            "catalog": "legal",
+            "tags": [
+              "appeal"
+            ]
+          },
+          {
+            "catalog": "communications",
+            "tags": [
+              "closing"
+            ]
+          }
+        ]
+      },
+      "valid": true,
+      "probes": [
+        {
+          "catalog": "legal",
+          "key": "text-one",
+          "tags": [
+            "appeal"
+          ],
+          "takes": true
+        },
+        {
+          "catalog": "legal",
+          "key": "text-two",
+          "tags": [
+            "closing"
+          ],
+          "takes": false
+        },
+        {
+          "catalog": "communications",
+          "key": "text-two",
+          "tags": [
+            "closing"
+          ],
+          "takes": true
+        },
+        {
+          "catalog": null,
+          "key": "text-one",
+          "tags": [
+            "appeal"
+          ],
+          "takes": false
+        }
+      ]
+    },
+    {
+      "name": "explicit keys and tags are additive",
+      "offer": {
+        "sources": [
+          {
+            "texts": [
+              "chosen-text"
+            ],
+            "tags": [
+              "closing",
+              "appeal"
+            ]
+          }
+        ]
+      },
+      "valid": true,
+      "probes": [
+        {
+          "catalog": null,
+          "key": "chosen-text",
+          "tags": [],
+          "takes": true
+        },
+        {
+          "catalog": null,
+          "key": "other-text",
+          "tags": [
+            "appeal"
+          ],
+          "takes": true
+        },
+        {
+          "catalog": null,
+          "key": "other-text",
+          "tags": [],
+          "takes": false
+        }
+      ]
+    },
+    {
+      "name": "multiple rules for one catalog form a union",
+      "offer": {
+        "sources": [
+          {
+            "catalog": "legal",
+            "texts": [
+              "chosen-text"
+            ]
+          },
+          {
+            "catalog": "legal",
+            "tags": [
+              "appeal"
+            ]
+          }
+        ]
+      },
+      "valid": true,
+      "probes": [
+        {
+          "catalog": "legal",
+          "key": "chosen-text",
+          "tags": [],
+          "takes": true
+        },
+        {
+          "catalog": "legal",
+          "key": "other-text",
+          "tags": [
+            "appeal"
+          ],
+          "takes": true
+        },
+        {
+          "catalog": "legal",
+          "key": "other-text",
+          "tags": [
+            "closing"
+          ],
+          "takes": false
+        }
+      ]
+    },
+    {
+      "name": "null offer",
+      "offer": null,
+      "valid": false
+    },
+    {
+      "name": "array offer",
+      "offer": [],
+      "valid": false
+    },
+    {
+      "name": "missing sources",
+      "offer": {},
+      "valid": false
+    },
+    {
+      "name": "legacy shape",
+      "offer": {
+        "tags": [
+          "decision"
+        ],
+        "from": [
+          "shared"
+        ]
+      },
+      "valid": false
+    },
+    {
+      "name": "empty sources",
+      "offer": {
+        "sources": []
+      },
+      "valid": false
+    },
+    {
+      "name": "null sources",
+      "offer": {
+        "sources": null
+      },
+      "valid": false
+    },
+    {
+      "name": "non-list sources",
+      "offer": {
+        "sources": {}
+      },
+      "valid": false
+    },
+    {
+      "name": "scalar source",
+      "offer": {
+        "sources": [
+          "legal"
+        ]
+      },
+      "valid": false
+    },
+    {
+      "name": "null source",
+      "offer": {
+        "sources": [
+          null
+        ]
+      },
+      "valid": false
+    },
+    {
+      "name": "unknown offer member",
+      "offer": {
+        "sources": [
+          {}
+        ],
+        "extra": true
+      },
+      "valid": false
+    },
+    {
+      "name": "unknown source member",
+      "offer": {
+        "sources": [
+          {
+            "from": [
+              "legal"
+            ]
+          }
+        ]
+      },
+      "valid": false
+    },
+    {
+      "name": "null alias",
+      "offer": {
+        "sources": [
+          {
+            "catalog": null
+          }
+        ]
+      },
+      "valid": false
+    },
+    {
+      "name": "invalid alias",
+      "offer": {
+        "sources": [
+          {
+            "catalog": "Not An Alias"
+          }
+        ]
+      },
+      "valid": false
+    },
+    {
+      "name": "short alias",
+      "offer": {
+        "sources": [
+          {
+            "catalog": "aa"
+          }
+        ]
+      },
+      "valid": false
+    },
+    {
+      "name": "empty tags",
+      "offer": {
+        "sources": [
+          {
+            "tags": []
+          }
+        ]
+      },
+      "valid": false
+    },
+    {
+      "name": "empty texts",
+      "offer": {
+        "sources": [
+          {
+            "texts": []
+          }
+        ]
+      },
+      "valid": false
+    },
+    {
+      "name": "null tags",
+      "offer": {
+        "sources": [
+          {
+            "tags": null
+          }
+        ]
+      },
+      "valid": false
+    },
+    {
+      "name": "scalar texts",
+      "offer": {
+        "sources": [
+          {
+            "texts": "chosen-text"
+          }
+        ]
+      },
+      "valid": false
+    },
+    {
+      "name": "duplicate tags",
+      "offer": {
+        "sources": [
+          {
+            "tags": [
+              "a",
+              "a"
+            ]
+          }
+        ]
+      },
+      "valid": false
+    },
+    {
+      "name": "duplicate keys",
+      "offer": {
+        "sources": [
+          {
+            "texts": [
+              "chosen-text",
+              "chosen-text"
+            ]
+          }
+        ]
+      },
+      "valid": false
+    },
+    {
+      "name": "invalid key",
+      "offer": {
+        "sources": [
+          {
+            "texts": [
+              "Bad Key"
+            ]
+          }
+        ]
+      },
+      "valid": false
+    },
+    {
+      "name": "short key",
+      "offer": {
+        "sources": [
+          {
+            "texts": [
+              "aa"
+            ]
+          }
+        ]
+      },
+      "valid": false
+    },
+    {
+      "name": "blank tag",
+      "offer": {
+        "sources": [
+          {
+            "tags": [
+              "  "
+            ]
+          }
+        ]
+      },
+      "valid": false
+    },
+    {
+      "name": "non-string tag",
+      "offer": {
+        "sources": [
+          {
+            "tags": [
+              42
+            ]
+          }
+        ]
+      },
+      "valid": false
+    },
+    {
+      "name": "non-string key",
+      "offer": {
+        "sources": [
+          {
+            "texts": [
+              42
+            ]
+          }
+        ]
+      },
+      "valid": false
+    },
+    {
+      "name": "duplicate source",
+      "offer": {
+        "sources": [
+          {
+            "catalog": "legal",
+            "texts": [
+              "chosen-text"
+            ]
+          },
+          {
+            "texts": [
+              "chosen-text"
+            ],
+            "catalog": "legal"
+          }
+        ]
+      },
+      "valid": false
+    },
+    {
+      "name": "long tag",
+      "offer": {
+        "sources": [
+          {
+            "tags": [
+              "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+            ]
+          }
+        ]
+      },
+      "valid": false
+    },
+    {
+      "name": "too many tags",
+      "offer": {
+        "sources": [
+          {
+            "tags": [
+              "0",
+              "1",
+              "2",
+              "3",
+              "4",
+              "5",
+              "6",
+              "7",
+              "8",
+              "9",
+              "10",
+              "11",
+              "12",
+              "13",
+              "14",
+              "15",
+              "16",
+              "17",
+              "18",
+              "19",
+              "20",
+              "21",
+              "22",
+              "23",
+              "24",
+              "25",
+              "26",
+              "27",
+              "28",
+              "29",
+              "30",
+              "31",
+              "32",
+              "33",
+              "34",
+              "35",
+              "36",
+              "37",
+              "38",
+              "39",
+              "40",
+              "41",
+              "42",
+              "43",
+              "44",
+              "45",
+              "46",
+              "47",
+              "48",
+              "49",
+              "50"
+            ]
+          }
+        ]
+      },
+      "valid": false
+    },
+    {
+      "name": "too many keys",
+      "offer": {
+        "sources": [
+          {
+            "texts": [
+              "key-0",
+              "key-1",
+              "key-2",
+              "key-3",
+              "key-4",
+              "key-5",
+              "key-6",
+              "key-7",
+              "key-8",
+              "key-9",
+              "key-10",
+              "key-11",
+              "key-12",
+              "key-13",
+              "key-14",
+              "key-15",
+              "key-16",
+              "key-17",
+              "key-18",
+              "key-19",
+              "key-20",
+              "key-21",
+              "key-22",
+              "key-23",
+              "key-24",
+              "key-25",
+              "key-26",
+              "key-27",
+              "key-28",
+              "key-29",
+              "key-30",
+              "key-31",
+              "key-32",
+              "key-33",
+              "key-34",
+              "key-35",
+              "key-36",
+              "key-37",
+              "key-38",
+              "key-39",
+              "key-40",
+              "key-41",
+              "key-42",
+              "key-43",
+              "key-44",
+              "key-45",
+              "key-46",
+              "key-47",
+              "key-48",
+              "key-49",
+              "key-50",
+              "key-51",
+              "key-52",
+              "key-53",
+              "key-54",
+              "key-55",
+              "key-56",
+              "key-57",
+              "key-58",
+              "key-59",
+              "key-60",
+              "key-61",
+              "key-62",
+              "key-63",
+              "key-64",
+              "key-65",
+              "key-66",
+              "key-67",
+              "key-68",
+              "key-69",
+              "key-70",
+              "key-71",
+              "key-72",
+              "key-73",
+              "key-74",
+              "key-75",
+              "key-76",
+              "key-77",
+              "key-78",
+              "key-79",
+              "key-80",
+              "key-81",
+              "key-82",
+              "key-83",
+              "key-84",
+              "key-85",
+              "key-86",
+              "key-87",
+              "key-88",
+              "key-89",
+              "key-90",
+              "key-91",
+              "key-92",
+              "key-93",
+              "key-94",
+              "key-95",
+              "key-96",
+              "key-97",
+              "key-98",
+              "key-99",
+              "key-100",
+              "key-101",
+              "key-102",
+              "key-103",
+              "key-104",
+              "key-105",
+              "key-106",
+              "key-107",
+              "key-108",
+              "key-109",
+              "key-110",
+              "key-111",
+              "key-112",
+              "key-113",
+              "key-114",
+              "key-115",
+              "key-116",
+              "key-117",
+              "key-118",
+              "key-119",
+              "key-120",
+              "key-121",
+              "key-122",
+              "key-123",
+              "key-124",
+              "key-125",
+              "key-126",
+              "key-127",
+              "key-128",
+              "key-129",
+              "key-130",
+              "key-131",
+              "key-132",
+              "key-133",
+              "key-134",
+              "key-135",
+              "key-136",
+              "key-137",
+              "key-138",
+              "key-139",
+              "key-140",
+              "key-141",
+              "key-142",
+              "key-143",
+              "key-144",
+              "key-145",
+              "key-146",
+              "key-147",
+              "key-148",
+              "key-149",
+              "key-150",
+              "key-151",
+              "key-152",
+              "key-153",
+              "key-154",
+              "key-155",
+              "key-156",
+              "key-157",
+              "key-158",
+              "key-159",
+              "key-160",
+              "key-161",
+              "key-162",
+              "key-163",
+              "key-164",
+              "key-165",
+              "key-166",
+              "key-167",
+              "key-168",
+              "key-169",
+              "key-170",
+              "key-171",
+              "key-172",
+              "key-173",
+              "key-174",
+              "key-175",
+              "key-176",
+              "key-177",
+              "key-178",
+              "key-179",
+              "key-180",
+              "key-181",
+              "key-182",
+              "key-183",
+              "key-184",
+              "key-185",
+              "key-186",
+              "key-187",
+              "key-188",
+              "key-189",
+              "key-190",
+              "key-191",
+              "key-192",
+              "key-193",
+              "key-194",
+              "key-195",
+              "key-196",
+              "key-197",
+              "key-198",
+              "key-199",
+              "key-200",
+              "key-201",
+              "key-202",
+              "key-203",
+              "key-204",
+              "key-205",
+              "key-206",
+              "key-207",
+              "key-208",
+              "key-209",
+              "key-210",
+              "key-211",
+              "key-212",
+              "key-213",
+              "key-214",
+              "key-215",
+              "key-216",
+              "key-217",
+              "key-218",
+              "key-219",
+              "key-220",
+              "key-221",
+              "key-222",
+              "key-223",
+              "key-224",
+              "key-225",
+              "key-226",
+              "key-227",
+              "key-228",
+              "key-229",
+              "key-230",
+              "key-231",
+              "key-232",
+              "key-233",
+              "key-234",
+              "key-235",
+              "key-236",
+              "key-237",
+              "key-238",
+              "key-239",
+              "key-240",
+              "key-241",
+              "key-242",
+              "key-243",
+              "key-244",
+              "key-245",
+              "key-246",
+              "key-247",
+              "key-248",
+              "key-249",
+              "key-250",
+              "key-251",
+              "key-252",
+              "key-253",
+              "key-254",
+              "key-255",
+              "key-256",
+              "key-257",
+              "key-258",
+              "key-259",
+              "key-260",
+              "key-261",
+              "key-262",
+              "key-263",
+              "key-264",
+              "key-265",
+              "key-266",
+              "key-267",
+              "key-268",
+              "key-269",
+              "key-270",
+              "key-271",
+              "key-272",
+              "key-273",
+              "key-274",
+              "key-275",
+              "key-276",
+              "key-277",
+              "key-278",
+              "key-279",
+              "key-280",
+              "key-281",
+              "key-282",
+              "key-283",
+              "key-284",
+              "key-285",
+              "key-286",
+              "key-287",
+              "key-288",
+              "key-289",
+              "key-290",
+              "key-291",
+              "key-292",
+              "key-293",
+              "key-294",
+              "key-295",
+              "key-296",
+              "key-297",
+              "key-298",
+              "key-299",
+              "key-300",
+              "key-301",
+              "key-302",
+              "key-303",
+              "key-304",
+              "key-305",
+              "key-306",
+              "key-307",
+              "key-308",
+              "key-309",
+              "key-310",
+              "key-311",
+              "key-312",
+              "key-313",
+              "key-314",
+              "key-315",
+              "key-316",
+              "key-317",
+              "key-318",
+              "key-319",
+              "key-320",
+              "key-321",
+              "key-322",
+              "key-323",
+              "key-324",
+              "key-325",
+              "key-326",
+              "key-327",
+              "key-328",
+              "key-329",
+              "key-330",
+              "key-331",
+              "key-332",
+              "key-333",
+              "key-334",
+              "key-335",
+              "key-336",
+              "key-337",
+              "key-338",
+              "key-339",
+              "key-340",
+              "key-341",
+              "key-342",
+              "key-343",
+              "key-344",
+              "key-345",
+              "key-346",
+              "key-347",
+              "key-348",
+              "key-349",
+              "key-350",
+              "key-351",
+              "key-352",
+              "key-353",
+              "key-354",
+              "key-355",
+              "key-356",
+              "key-357",
+              "key-358",
+              "key-359",
+              "key-360",
+              "key-361",
+              "key-362",
+              "key-363",
+              "key-364",
+              "key-365",
+              "key-366",
+              "key-367",
+              "key-368",
+              "key-369",
+              "key-370",
+              "key-371",
+              "key-372",
+              "key-373",
+              "key-374",
+              "key-375",
+              "key-376",
+              "key-377",
+              "key-378",
+              "key-379",
+              "key-380",
+              "key-381",
+              "key-382",
+              "key-383",
+              "key-384",
+              "key-385",
+              "key-386",
+              "key-387",
+              "key-388",
+              "key-389",
+              "key-390",
+              "key-391",
+              "key-392",
+              "key-393",
+              "key-394",
+              "key-395",
+              "key-396",
+              "key-397",
+              "key-398",
+              "key-399",
+              "key-400",
+              "key-401",
+              "key-402",
+              "key-403",
+              "key-404",
+              "key-405",
+              "key-406",
+              "key-407",
+              "key-408",
+              "key-409",
+              "key-410",
+              "key-411",
+              "key-412",
+              "key-413",
+              "key-414",
+              "key-415",
+              "key-416",
+              "key-417",
+              "key-418",
+              "key-419",
+              "key-420",
+              "key-421",
+              "key-422",
+              "key-423",
+              "key-424",
+              "key-425",
+              "key-426",
+              "key-427",
+              "key-428",
+              "key-429",
+              "key-430",
+              "key-431",
+              "key-432",
+              "key-433",
+              "key-434",
+              "key-435",
+              "key-436",
+              "key-437",
+              "key-438",
+              "key-439",
+              "key-440",
+              "key-441",
+              "key-442",
+              "key-443",
+              "key-444",
+              "key-445",
+              "key-446",
+              "key-447",
+              "key-448",
+              "key-449",
+              "key-450",
+              "key-451",
+              "key-452",
+              "key-453",
+              "key-454",
+              "key-455",
+              "key-456",
+              "key-457",
+              "key-458",
+              "key-459",
+              "key-460",
+              "key-461",
+              "key-462",
+              "key-463",
+              "key-464",
+              "key-465",
+              "key-466",
+              "key-467",
+              "key-468",
+              "key-469",
+              "key-470",
+              "key-471",
+              "key-472",
+              "key-473",
+              "key-474",
+              "key-475",
+              "key-476",
+              "key-477",
+              "key-478",
+              "key-479",
+              "key-480",
+              "key-481",
+              "key-482",
+              "key-483",
+              "key-484",
+              "key-485",
+              "key-486",
+              "key-487",
+              "key-488",
+              "key-489",
+              "key-490",
+              "key-491",
+              "key-492",
+              "key-493",
+              "key-494",
+              "key-495",
+              "key-496",
+              "key-497",
+              "key-498",
+              "key-499",
+              "key-500"
+            ]
+          }
+        ]
+      },
+      "valid": false
+    },
+    {
+      "name": "too many sources",
+      "offer": {
+        "sources": [
+          {
+            "catalog": "cat-0"
+          },
+          {
+            "catalog": "cat-1"
+          },
+          {
+            "catalog": "cat-2"
+          },
+          {
+            "catalog": "cat-3"
+          },
+          {
+            "catalog": "cat-4"
+          },
+          {
+            "catalog": "cat-5"
+          },
+          {
+            "catalog": "cat-6"
+          },
+          {
+            "catalog": "cat-7"
+          },
+          {
+            "catalog": "cat-8"
+          },
+          {
+            "catalog": "cat-9"
+          },
+          {
+            "catalog": "cat-10"
+          },
+          {
+            "catalog": "cat-11"
+          },
+          {
+            "catalog": "cat-12"
+          },
+          {
+            "catalog": "cat-13"
+          },
+          {
+            "catalog": "cat-14"
+          },
+          {
+            "catalog": "cat-15"
+          },
+          {
+            "catalog": "cat-16"
+          },
+          {
+            "catalog": "cat-17"
+          },
+          {
+            "catalog": "cat-18"
+          },
+          {
+            "catalog": "cat-19"
+          },
+          {
+            "catalog": "cat-20"
+          }
+        ]
+      },
+      "valid": false
+    },
+    {
+      "name": "maximum sources",
+      "offer": {
+        "sources": [
+          {
+            "catalog": "cat-0"
+          },
+          {
+            "catalog": "cat-1"
+          },
+          {
+            "catalog": "cat-2"
+          },
+          {
+            "catalog": "cat-3"
+          },
+          {
+            "catalog": "cat-4"
+          },
+          {
+            "catalog": "cat-5"
+          },
+          {
+            "catalog": "cat-6"
+          },
+          {
+            "catalog": "cat-7"
+          },
+          {
+            "catalog": "cat-8"
+          },
+          {
+            "catalog": "cat-9"
+          },
+          {
+            "catalog": "cat-10"
+          },
+          {
+            "catalog": "cat-11"
+          },
+          {
+            "catalog": "cat-12"
+          },
+          {
+            "catalog": "cat-13"
+          },
+          {
+            "catalog": "cat-14"
+          },
+          {
+            "catalog": "cat-15"
+          },
+          {
+            "catalog": "cat-16"
+          },
+          {
+            "catalog": "cat-17"
+          },
+          {
+            "catalog": "cat-18"
+          },
+          {
+            "catalog": "cat-19"
+          }
+        ]
+      },
+      "valid": true
+    },
+    {
+      "name": "maximum keys",
+      "offer": {
+        "sources": [
+          {
+            "texts": [
+              "key-0",
+              "key-1",
+              "key-2",
+              "key-3",
+              "key-4",
+              "key-5",
+              "key-6",
+              "key-7",
+              "key-8",
+              "key-9",
+              "key-10",
+              "key-11",
+              "key-12",
+              "key-13",
+              "key-14",
+              "key-15",
+              "key-16",
+              "key-17",
+              "key-18",
+              "key-19",
+              "key-20",
+              "key-21",
+              "key-22",
+              "key-23",
+              "key-24",
+              "key-25",
+              "key-26",
+              "key-27",
+              "key-28",
+              "key-29",
+              "key-30",
+              "key-31",
+              "key-32",
+              "key-33",
+              "key-34",
+              "key-35",
+              "key-36",
+              "key-37",
+              "key-38",
+              "key-39",
+              "key-40",
+              "key-41",
+              "key-42",
+              "key-43",
+              "key-44",
+              "key-45",
+              "key-46",
+              "key-47",
+              "key-48",
+              "key-49",
+              "key-50",
+              "key-51",
+              "key-52",
+              "key-53",
+              "key-54",
+              "key-55",
+              "key-56",
+              "key-57",
+              "key-58",
+              "key-59",
+              "key-60",
+              "key-61",
+              "key-62",
+              "key-63",
+              "key-64",
+              "key-65",
+              "key-66",
+              "key-67",
+              "key-68",
+              "key-69",
+              "key-70",
+              "key-71",
+              "key-72",
+              "key-73",
+              "key-74",
+              "key-75",
+              "key-76",
+              "key-77",
+              "key-78",
+              "key-79",
+              "key-80",
+              "key-81",
+              "key-82",
+              "key-83",
+              "key-84",
+              "key-85",
+              "key-86",
+              "key-87",
+              "key-88",
+              "key-89",
+              "key-90",
+              "key-91",
+              "key-92",
+              "key-93",
+              "key-94",
+              "key-95",
+              "key-96",
+              "key-97",
+              "key-98",
+              "key-99",
+              "key-100",
+              "key-101",
+              "key-102",
+              "key-103",
+              "key-104",
+              "key-105",
+              "key-106",
+              "key-107",
+              "key-108",
+              "key-109",
+              "key-110",
+              "key-111",
+              "key-112",
+              "key-113",
+              "key-114",
+              "key-115",
+              "key-116",
+              "key-117",
+              "key-118",
+              "key-119",
+              "key-120",
+              "key-121",
+              "key-122",
+              "key-123",
+              "key-124",
+              "key-125",
+              "key-126",
+              "key-127",
+              "key-128",
+              "key-129",
+              "key-130",
+              "key-131",
+              "key-132",
+              "key-133",
+              "key-134",
+              "key-135",
+              "key-136",
+              "key-137",
+              "key-138",
+              "key-139",
+              "key-140",
+              "key-141",
+              "key-142",
+              "key-143",
+              "key-144",
+              "key-145",
+              "key-146",
+              "key-147",
+              "key-148",
+              "key-149",
+              "key-150",
+              "key-151",
+              "key-152",
+              "key-153",
+              "key-154",
+              "key-155",
+              "key-156",
+              "key-157",
+              "key-158",
+              "key-159",
+              "key-160",
+              "key-161",
+              "key-162",
+              "key-163",
+              "key-164",
+              "key-165",
+              "key-166",
+              "key-167",
+              "key-168",
+              "key-169",
+              "key-170",
+              "key-171",
+              "key-172",
+              "key-173",
+              "key-174",
+              "key-175",
+              "key-176",
+              "key-177",
+              "key-178",
+              "key-179",
+              "key-180",
+              "key-181",
+              "key-182",
+              "key-183",
+              "key-184",
+              "key-185",
+              "key-186",
+              "key-187",
+              "key-188",
+              "key-189",
+              "key-190",
+              "key-191",
+              "key-192",
+              "key-193",
+              "key-194",
+              "key-195",
+              "key-196",
+              "key-197",
+              "key-198",
+              "key-199",
+              "key-200",
+              "key-201",
+              "key-202",
+              "key-203",
+              "key-204",
+              "key-205",
+              "key-206",
+              "key-207",
+              "key-208",
+              "key-209",
+              "key-210",
+              "key-211",
+              "key-212",
+              "key-213",
+              "key-214",
+              "key-215",
+              "key-216",
+              "key-217",
+              "key-218",
+              "key-219",
+              "key-220",
+              "key-221",
+              "key-222",
+              "key-223",
+              "key-224",
+              "key-225",
+              "key-226",
+              "key-227",
+              "key-228",
+              "key-229",
+              "key-230",
+              "key-231",
+              "key-232",
+              "key-233",
+              "key-234",
+              "key-235",
+              "key-236",
+              "key-237",
+              "key-238",
+              "key-239",
+              "key-240",
+              "key-241",
+              "key-242",
+              "key-243",
+              "key-244",
+              "key-245",
+              "key-246",
+              "key-247",
+              "key-248",
+              "key-249",
+              "key-250",
+              "key-251",
+              "key-252",
+              "key-253",
+              "key-254",
+              "key-255",
+              "key-256",
+              "key-257",
+              "key-258",
+              "key-259",
+              "key-260",
+              "key-261",
+              "key-262",
+              "key-263",
+              "key-264",
+              "key-265",
+              "key-266",
+              "key-267",
+              "key-268",
+              "key-269",
+              "key-270",
+              "key-271",
+              "key-272",
+              "key-273",
+              "key-274",
+              "key-275",
+              "key-276",
+              "key-277",
+              "key-278",
+              "key-279",
+              "key-280",
+              "key-281",
+              "key-282",
+              "key-283",
+              "key-284",
+              "key-285",
+              "key-286",
+              "key-287",
+              "key-288",
+              "key-289",
+              "key-290",
+              "key-291",
+              "key-292",
+              "key-293",
+              "key-294",
+              "key-295",
+              "key-296",
+              "key-297",
+              "key-298",
+              "key-299",
+              "key-300",
+              "key-301",
+              "key-302",
+              "key-303",
+              "key-304",
+              "key-305",
+              "key-306",
+              "key-307",
+              "key-308",
+              "key-309",
+              "key-310",
+              "key-311",
+              "key-312",
+              "key-313",
+              "key-314",
+              "key-315",
+              "key-316",
+              "key-317",
+              "key-318",
+              "key-319",
+              "key-320",
+              "key-321",
+              "key-322",
+              "key-323",
+              "key-324",
+              "key-325",
+              "key-326",
+              "key-327",
+              "key-328",
+              "key-329",
+              "key-330",
+              "key-331",
+              "key-332",
+              "key-333",
+              "key-334",
+              "key-335",
+              "key-336",
+              "key-337",
+              "key-338",
+              "key-339",
+              "key-340",
+              "key-341",
+              "key-342",
+              "key-343",
+              "key-344",
+              "key-345",
+              "key-346",
+              "key-347",
+              "key-348",
+              "key-349",
+              "key-350",
+              "key-351",
+              "key-352",
+              "key-353",
+              "key-354",
+              "key-355",
+              "key-356",
+              "key-357",
+              "key-358",
+              "key-359",
+              "key-360",
+              "key-361",
+              "key-362",
+              "key-363",
+              "key-364",
+              "key-365",
+              "key-366",
+              "key-367",
+              "key-368",
+              "key-369",
+              "key-370",
+              "key-371",
+              "key-372",
+              "key-373",
+              "key-374",
+              "key-375",
+              "key-376",
+              "key-377",
+              "key-378",
+              "key-379",
+              "key-380",
+              "key-381",
+              "key-382",
+              "key-383",
+              "key-384",
+              "key-385",
+              "key-386",
+              "key-387",
+              "key-388",
+              "key-389",
+              "key-390",
+              "key-391",
+              "key-392",
+              "key-393",
+              "key-394",
+              "key-395",
+              "key-396",
+              "key-397",
+              "key-398",
+              "key-399",
+              "key-400",
+              "key-401",
+              "key-402",
+              "key-403",
+              "key-404",
+              "key-405",
+              "key-406",
+              "key-407",
+              "key-408",
+              "key-409",
+              "key-410",
+              "key-411",
+              "key-412",
+              "key-413",
+              "key-414",
+              "key-415",
+              "key-416",
+              "key-417",
+              "key-418",
+              "key-419",
+              "key-420",
+              "key-421",
+              "key-422",
+              "key-423",
+              "key-424",
+              "key-425",
+              "key-426",
+              "key-427",
+              "key-428",
+              "key-429",
+              "key-430",
+              "key-431",
+              "key-432",
+              "key-433",
+              "key-434",
+              "key-435",
+              "key-436",
+              "key-437",
+              "key-438",
+              "key-439",
+              "key-440",
+              "key-441",
+              "key-442",
+              "key-443",
+              "key-444",
+              "key-445",
+              "key-446",
+              "key-447",
+              "key-448",
+              "key-449",
+              "key-450",
+              "key-451",
+              "key-452",
+              "key-453",
+              "key-454",
+              "key-455",
+              "key-456",
+              "key-457",
+              "key-458",
+              "key-459",
+              "key-460",
+              "key-461",
+              "key-462",
+              "key-463",
+              "key-464",
+              "key-465",
+              "key-466",
+              "key-467",
+              "key-468",
+              "key-469",
+              "key-470",
+              "key-471",
+              "key-472",
+              "key-473",
+              "key-474",
+              "key-475",
+              "key-476",
+              "key-477",
+              "key-478",
+              "key-479",
+              "key-480",
+              "key-481",
+              "key-482",
+              "key-483",
+              "key-484",
+              "key-485",
+              "key-486",
+              "key-487",
+              "key-488",
+              "key-489",
+              "key-490",
+              "key-491",
+              "key-492",
+              "key-493",
+              "key-494",
+              "key-495",
+              "key-496",
+              "key-497",
+              "key-498",
+              "key-499"
+            ]
+          }
+        ]
+      },
+      "valid": true
+    },
+    {
+      "name": "maximum tags",
+      "offer": {
+        "sources": [
+          {
+            "tags": [
+              "0",
+              "1",
+              "2",
+              "3",
+              "4",
+              "5",
+              "6",
+              "7",
+              "8",
+              "9",
+              "10",
+              "11",
+              "12",
+              "13",
+              "14",
+              "15",
+              "16",
+              "17",
+              "18",
+              "19",
+              "20",
+              "21",
+              "22",
+              "23",
+              "24",
+              "25",
+              "26",
+              "27",
+              "28",
+              "29",
+              "30",
+              "31",
+              "32",
+              "33",
+              "34",
+              "35",
+              "36",
+              "37",
+              "38",
+              "39",
+              "40",
+              "41",
+              "42",
+              "43",
+              "44",
+              "45",
+              "46",
+              "47",
+              "48",
+              "49"
+            ]
+          }
+        ]
+      },
+      "valid": true
+    },
+    {
+      "name": "wildcard selects reachable own and dependency candidates",
+      "offer": {
+        "sources": [
+          {
+            "catalog": "*",
+            "tags": [
+              "decision"
+            ]
+          }
+        ]
+      },
+      "valid": true,
+      "probes": [
+        {
+          "catalog": null,
+          "key": "chosen-text",
+          "tags": [
+            "decision"
+          ],
+          "takes": true
+        },
+        {
+          "catalog": "legal",
+          "key": "chosen-text",
+          "tags": [
+            "decision"
+          ],
+          "takes": true
+        },
+        {
+          "catalog": "communications",
+          "key": "chosen-text",
+          "tags": [
+            "closing"
+          ],
+          "takes": false
+        }
+      ]
+    },
+    {
+      "name": "wildcard explicit keys and tags remain additive",
+      "offer": {
+        "sources": [
+          {
+            "catalog": "*",
+            "texts": [
+              "chosen-text"
+            ],
+            "tags": [
+              "closing"
+            ]
+          }
+        ]
+      },
+      "valid": true,
+      "probes": [
+        {
+          "catalog": "legal",
+          "key": "chosen-text",
+          "tags": [],
+          "takes": true
+        },
+        {
+          "catalog": "communications",
+          "key": "other-text",
+          "tags": [
+            "closing"
+          ],
+          "takes": true
+        },
+        {
+          "catalog": null,
+          "key": "other-text",
+          "tags": [],
+          "takes": false
+        }
+      ]
+    },
+    {
+      "name": "unfiltered wildcard selects every reachable candidate",
+      "offer": {
+        "sources": [
+          {
+            "catalog": "*"
+          }
+        ]
+      },
+      "valid": true,
+      "probes": [
+        {
+          "catalog": null,
+          "key": "chosen-text",
+          "tags": [],
+          "takes": true
+        },
+        {
+          "catalog": "legal",
+          "key": "chosen-text",
+          "tags": [],
+          "takes": true
+        }
+      ]
+    },
+    {
+      "name": "tag length counts Unicode characters rather than UTF-16 units",
+      "offer": {
+        "sources": [
+          {
+            "tags": [
+              "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+            ]
+          }
+        ]
+      },
+      "valid": true
+    },
+    {
+      "name": "Unicode tags still obey the length limit",
+      "offer": {
+        "sources": [
+          {
+            "tags": [
+              "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+            ]
+          }
+        ]
+      },
+      "valid": false
+    },
+    {
+      "name": "roles bound to expressions",
+      "offer": {
+        "sources": [
+          {}
+        ],
+        "roles": {
+          "case": "case",
+          "applicant": "case.applicant"
+        }
+      },
+      "valid": true
+    },
+    {
+      "name": "a binding may read the document's data",
+      "offer": {
+        "sources": [
+          {}
+        ],
+        "roles": {
+          "applicant": "$$.case.applicant"
+        }
+      },
+      "valid": true
+    },
+    {
+      "name": "no roles bound",
+      "offer": {
+        "sources": [
+          {}
+        ],
+        "roles": {}
+      },
+      "valid": true
+    },
+    {
+      "name": "a role name is an id",
+      "offer": {
+        "sources": [
+          {}
+        ],
+        "roles": {
+          "The Case": "case"
+        }
+      },
+      "valid": false
+    },
+    {
+      "name": "a binding is not empty",
+      "offer": {
+        "sources": [
+          {}
+        ],
+        "roles": {
+          "case": ""
+        }
+      },
+      "valid": false
+    },
+    {
+      "name": "a binding is a string",
+      "offer": {
+        "sources": [
+          {}
+        ],
+        "roles": {
+          "case": true
+        }
+      },
+      "valid": false
+    },
+    {
+      "name": "roles is an object",
+      "offer": {
+        "sources": [
+          {}
+        ],
+        "roles": [
+          "case"
+        ]
+      },
+      "valid": false
+    },
+    {
+      "name": "a binding has at most 1000 characters",
+      "offer": {
+        "sources": [
+          {}
+        ],
+        "roles": {
+          "case": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      },
+      "valid": false
+    },
+    {
+      "name": "expression modes are gone",
+      "offer": {
+        "sources": [
+          {}
+        ],
+        "expressions": "texts"
+      },
+      "valid": false
+    }
+  ],
+  "comparisons": [
+    {
+      "name": "removing a key narrows",
+      "before": {
+        "sources": [
+          {
+            "texts": [
+              "text-one",
+              "text-two"
+            ]
+          }
+        ]
+      },
+      "after": {
+        "sources": [
+          {
+            "texts": [
+              "text-one"
+            ]
+          }
+        ]
+      },
+      "covers": false
+    },
+    {
+      "name": "adding a key widens",
+      "before": {
+        "sources": [
+          {
+            "texts": [
+              "text-one"
+            ]
+          }
+        ]
+      },
+      "after": {
+        "sources": [
+          {
+            "texts": [
+              "text-one",
+              "text-two"
+            ]
+          }
+        ]
+      },
+      "covers": true
+    },
+    {
+      "name": "removing a tag narrows",
+      "before": {
+        "sources": [
+          {
+            "tags": [
+              "a",
+              "b"
+            ]
+          }
+        ]
+      },
+      "after": {
+        "sources": [
+          {
+            "tags": [
+              "a"
+            ]
+          }
+        ]
+      },
+      "covers": false
+    },
+    {
+      "name": "wildcard covers a concrete source",
+      "before": {
+        "sources": [
+          {
+            "catalog": "legal",
+            "tags": [
+              "a"
+            ]
+          }
+        ]
+      },
+      "after": {
+        "sources": [
+          {
+            "catalog": "*",
+            "tags": [
+              "a"
+            ]
+          }
+        ]
+      },
+      "covers": true
+    },
+    {
+      "name": "concrete sources do not cover a wildcard",
+      "before": {
+        "sources": [
+          {
+            "catalog": "*",
+            "tags": [
+              "a"
+            ]
+          }
+        ]
+      },
+      "after": {
+        "sources": [
+          {
+            "catalog": "legal",
+            "tags": [
+              "a"
+            ]
+          }
+        ]
+      },
+      "covers": false
+    },
+    {
+      "name": "a tag does not prove a listed key is covered",
+      "before": {
+        "sources": [
+          {
+            "texts": [
+              "text-one"
+            ]
+          }
+        ]
+      },
+      "after": {
+        "sources": [
+          {
+            "tags": [
+              "a"
+            ]
+          }
+        ]
+      },
+      "covers": false
+    },
+    {
+      "name": "separate rules can cover a union",
+      "before": {
+        "sources": [
+          {
+            "tags": [
+              "a"
+            ],
+            "texts": [
+              "text-one"
+            ]
+          }
+        ]
+      },
+      "after": {
+        "sources": [
+          {
+            "tags": [
+              "a"
+            ]
+          },
+          {
+            "texts": [
+              "text-one"
+            ]
+          }
+        ]
+      },
+      "covers": true
+    },
+    {
+      "name": "filtering an unrestricted source narrows",
+      "before": {
+        "sources": [
+          {}
+        ]
+      },
+      "after": {
+        "sources": [
+          {
+            "tags": [
+              "a"
+            ]
+          }
+        ]
+      },
+      "covers": false
+    }
+  ]
+}

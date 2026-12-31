@@ -24,6 +24,8 @@ const schemas = [
   ['template-document.schema.json', '../generated/template-document.ts'],
   ['template-shared.schema.json', '../generated/template-shared.ts'],
   ['theme.schema.json', '../generated/theme.ts'],
+  ['text-content-v1.json', '../generated/text-content.ts', ['--ignoreMinAndMaxItems']],
+  ['text-offer-v1.json', '../generated/text-offer.ts', ['--ignoreMinAndMaxItems']],
   ['component-manifest.schema.json', '../generated/component-manifest.ts'],
   ['style-registry.schema.json', '../generated/style-registry.ts'],
 ];

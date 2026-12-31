@@ -66,7 +66,10 @@ class ProblemRegistryTest {
         assertEquals("catalog-data-type-missing", KnownValidationCodes.CATALOG_DATA_TYPE_MISSING);
         assertEquals("context-too-large", KnownValidationCodes.CONTEXT_TOO_LARGE);
         assertEquals("interactive-generation-unavailable", KnownValidationCodes.INTERACTIVE_GENERATION_UNAVAILABLE);
-        assertEquals(73, KnownValidationCodes.ALL.size());
+        assertEquals("text-value-missing", KnownValidationCodes.TEXT_VALUE_MISSING);
+        assertEquals("text-value-unknown", KnownValidationCodes.TEXT_VALUE_UNKNOWN);
+        assertEquals("text-blank-unfilled", KnownValidationCodes.TEXT_BLANK_UNFILLED);
+        assertEquals(76, KnownValidationCodes.ALL.size());
         assertEquals(
                 KnownValidationCodes.ALL.size(),
                 new java.util.LinkedHashSet<>(KnownValidationCodes.ALL).size(),

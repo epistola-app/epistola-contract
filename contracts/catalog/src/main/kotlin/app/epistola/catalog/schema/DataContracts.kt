@@ -112,6 +112,18 @@ object DataContracts {
     ): Map<String, Any?> = FieldView.of(schema, scope)
 
     /**
+     * Every place in [schema]'s data that is of a data type, resolving in [scope]: the root when the
+     * schema is one (`{ "$ref": "epistola:dataType/case" }`, also inside an `allOf`), each property and
+     * list item whose schema refers to one, and the same inside each data type reached. Two places are
+     * of the same data type when their [DataTypeIdentity] is equal: the same catalog and key, whatever
+     * alias each side uses (suite ADR 0062). A reference that cannot be followed names no place.
+     */
+    fun dataTypeFields(
+        schema: Map<String, Any?>,
+        scope: DataTypeScope,
+    ): List<DataTypeField> = DataTypeFields.of(schema, scope)
+
+    /**
      * [data] with each example reference replaced by the resolved data of the example it names
      * (contract ADR 0009 part 1a), resolving in [scope]. [self] is the example [data] belongs to, as
      * `{dataTypeKey}#{exampleKey}` of [scope]'s catalog, so that a reference back to it is a cycle.

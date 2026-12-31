@@ -64,6 +64,7 @@ internal object CatalogWireSchemaCheck {
             "font" to "FontResource",
             "qualityProfile" to "QualityProfileResource",
             "dataType" to "DataTypeResource",
+            "text" to "TextResource",
         ).mapValues { (_, definition) -> schemaAt("resource-detail-v9.schema.json#/\$defs/$definition") }
     }
 

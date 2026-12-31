@@ -1317,3 +1317,228 @@ GenerationItemStatus:
     `failed`, or `cancelled` when its job was cancelled before the item rendered. An item of a job
     created with `interactive` is `awaiting-input` while its job is.
   enum: [pending, in-progress, completed, failed, cancelled, awaiting-input]
+
+TextOptionsRequest:
+  type: object
+  description: |
+    What a client asks a template for: the standard texts one of its rich-text fields offers (suite
+    standard texts), with what the template's data can and cannot fill in already decided. The
+    template, release and variant are selected as `generateDocument` selects them; the answer names
+    the release and variant it used, so the client generates with the same ones.
+  required:
+    - namespace
+    - catalogKey
+    - templateKey
+    - field
+  properties:
+    registry:
+      oneOf:
+        - $ref: './identifiers.yaml#/Registry'
+        - type: 'null'
+      description: The registry of the template's catalog, as for `generateDocument`.
+    namespace:
+      $ref: './identifiers.yaml#/Namespace'
+    catalogKey:
+      $ref: './identifiers.yaml#/CatalogKey'
+    templateKey:
+      $ref: './identifiers.yaml#/ResourceKey'
+    variantKey:
+      oneOf:
+        - $ref: './identifiers.yaml#/ResourceKey'
+        - type: 'null'
+      description: Key of the variant (mutually exclusive with attributes), as for `generateDocument`.
+    attributes:
+      type: array
+      maxItems: 50
+      items:
+        $ref: '#/VariantSelectionAttribute'
+      description: Attribute criteria for selecting a variant (mutually exclusive with variantKey).
+    versionRange:
+      type: [string, "null"]
+      minLength: 1
+      maxLength: 256
+      description: Which release, as for `generateDocument`.
+    environmentKey:
+      oneOf:
+        - $ref: './identifiers.yaml#/EnvironmentKey'
+        - type: 'null'
+      description: Which environment's releases, as for `generateDocument`.
+    field:
+      type: string
+      minLength: 1
+      maxLength: 500
+      description: |
+        The field, by its place in the data: names separated by dots, a list position in brackets,
+        such as `decision.explanation` or `decisions[1].note`. It must offer texts
+        (`x-epistola-texts`) in the template's data contract.
+    data:
+      type: [object, "null"]
+      description: |
+        The data the document will have. Not validated. It decides which placeholders are `found`
+        and which `missing`; without it no placeholder is `found`.
+    tags:
+      type: array
+      maxItems: 50
+      items:
+        type: string
+        minLength: 1
+        maxLength: 50
+      description: Only texts carrying every one of these tags. For narrowing what the field offers.
+    query:
+      type: [string, "null"]
+      maxLength: 100
+      description: Only texts whose name or description holds these words, case aside.
+    limit:
+      type: integer
+      minimum: 1
+      maximum: 500
+      default: 100
+      description: At most this many texts, by name. `total` says how many there are.
+
+TextOptionsResponse:
+  type: object
+  description: |
+    The texts a rich-text field offers in the release and variant the request selects. A text is
+    offered when it matches one of the field's sources: a declared catalog alias (the own catalog
+    when omitted, or own plus all declared dependencies for `*`), with an explicit text key or any
+    matching tag; neither selector means all texts of that source. A wildcard never searches
+    unrelated tenant catalogs. Sources are unioned, with no implicit own catalog, and options are
+    deduplicated by resolved catalog and text. A text must also have wording in the letter's
+    language and attributes. Whether the field binds its roles does not decide whether it is
+    offered: a placeholder that cannot be filled in arrives as a blank. The source policy is shared
+    by every variant; clients ask this endpoint rather than evaluating it.
+  required:
+    - variant
+    - language
+    - total
+    - texts
+  properties:
+    release:
+      type: [string, "null"]
+      description: |
+        The release the answer comes from; generate with it as `versionRange`, so that the values
+        are filled in from the same texts and bindings. Null for a draft, which the same
+        `environmentKey` selects again.
+    variant:
+      $ref: './identifiers.yaml#/ResourceKey'
+    language:
+      type: string
+      description: The letter's language in that variant, a BCP 47 tag; every text offered is worded in it.
+    total:
+      type: integer
+      description: How many texts the field offers that pass `tags` and `query`; `texts` holds at most `limit` of them.
+    texts:
+      type: array
+      description: The texts, by name.
+      items:
+        $ref: '#/TextOption'
+
+TextOption:
+  type: object
+  description: |
+    One text the field offers, ready to use: put the blocks of `content` in the field's value, as
+    they are or as the person changes them, and `reference` in the value's `attrs.texts` to count
+    its use.
+  required:
+    - key
+    - name
+    - tags
+    - content
+    - placeholders
+    - summary
+    - reference
+  properties:
+    key:
+      $ref: './identifiers.yaml#/ResourceKey'
+    catalog:
+      type: [string, "null"]
+      description: The alias of the catalog the text is in, null for the template's own catalog.
+    name:
+      type: string
+    description:
+      type: [string, "null"]
+    tags:
+      type: array
+      items:
+        type: string
+    content:
+      type: array
+      description: |
+        The text's wording in the letter's language and the variant's attributes, as
+        `richtext-block-v2` blocks for the field. A placeholder the template's data can fill in is a
+        `value` node naming the text and the placeholder; Epistola fills it in when the document is
+        generated, from the data it is generated with. A placeholder it can never fill in, because
+        the field does not bind its role or the bound object has no such field, and a blank of the
+        text, is a `blank` node with the placeholder's label, for the person to replace: a value that
+        still holds one is refused when the document is generated (`text-blank-unfilled`).
+      items:
+        type: object
+    placeholders:
+      type: array
+      description: Every placeholder of the text, in the order of its wording, with what it is in `content`.
+      items:
+        $ref: '#/TextOptionPlaceholder'
+    summary:
+      $ref: '#/TextOptionSummary'
+    reference:
+      $ref: '#/TextReference'
+
+TextOptionPlaceholder:
+  type: object
+  description: One placeholder of a text, and what the template and the data sent make of it.
+  required:
+    - id
+    - label
+    - status
+  properties:
+    id:
+      type: string
+      description: The placeholder's id in the text.
+    label:
+      type: string
+      description: What the placeholder is called.
+    status:
+      type: string
+      enum: [found, missing, unmapped, blank]
+      description: |
+        `found`: a `value` node, and the data sent gives a value, in `value`. `missing`: a `value`
+        node, but the data sent gives none and the placeholder must have one; it is filled in when
+        the document is generated if that data has it, and otherwise the document is refused
+        (`text-value-missing`). `unmapped`: a `blank` node, because the template cannot give it: the
+        field does not bind the placeholder's role, or the bound object has no such field.
+        `blank`: a `blank` node, because the text leaves it to the person.
+    value:
+      type: [string, "null"]
+      description: With `found`, the value as the document would print it, for display only.
+
+TextOptionSummary:
+  type: object
+  description: How many of a text's placeholders are of each kind, for a picker to show.
+  required:
+    - found
+    - missing
+    - blanks
+  properties:
+    found:
+      type: integer
+      description: Placeholders the data sent gives a value for.
+    missing:
+      type: integer
+      description: Placeholders the template can fill in, for which the data sent gives no value that must be there.
+    blanks:
+      type: integer
+      description: Placeholders the person must write, `unmapped` and `blank` together.
+
+TextReference:
+  type: object
+  description: |
+    A standard text a rich-text value was based on, as `richtext-block-v2` lists it in `attrs.texts`:
+    for counting only.
+  required:
+    - text
+  properties:
+    text:
+      $ref: './identifiers.yaml#/ResourceKey'
+    catalog:
+      type: [string, "null"]
+      description: The alias of the text's catalog; omitted or null for the template's own catalog.

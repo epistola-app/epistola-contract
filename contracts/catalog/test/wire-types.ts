@@ -275,6 +275,10 @@ const dataTypeDetail: ResourceDetail = { schemaVersion: 9, resource: address }
 void currency
 void dataTypeDetail
 
+const textSourceKeys: string[] = ['chosen-text']
+const textSourceTags: string[] = ['decision']
+const textOffer: import('../ts/index.js').TextOffer = { sources: [{ catalog: 'legal', texts: textSourceKeys, tags: textSourceTags }] }
+void textOffer
 // A theme that inherits from others (wire v9, contract ADR 0015): in its own catalog, or by alias in another.
 const parksTheme: ThemeResource = { type: 'theme', key: 'parks', name: 'Parks', inheritsFrom: [{ key: 'house-style', catalogKey: 'brand' }, { key: 'form-styles' }] }
 // @ts-expect-error a base names its theme by key

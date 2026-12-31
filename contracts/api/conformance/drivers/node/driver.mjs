@@ -51,6 +51,7 @@ const ACTIONS = {
   'update-consumer': updateConsumer,
   'download-document': downloadDocument,
   'preview-document': previewDocument,
+  'get-text-options': getTextOptions,
   'list-documents': listDocuments,
   'get-generation-job-status': getGenerationJobStatus,
   'list-generation-job-items': listGenerationJobItems,
@@ -392,6 +393,56 @@ function enteredDataFields(entries) {
 async function downloadDocument(baseUrl, config) {
   const blob = await new GenerationApi(client(baseUrl, config)).downloadDocument({ tenantKey: config.tenantKey, documentId: config.documentId })
   await reportBytes(baseUrl, blob)
+}
+
+/**
+ * Asks for the standard texts a rich-text field offers, sending only the members the scenario sets,
+ * and reports what the client parsed: each text's placeholders and summary, and the `value` and
+ * `blank` nodes it finds anywhere in its free-form `content`.
+ */
+async function getTextOptions(baseUrl, config) {
+  const request = {
+    namespace: config.namespace,
+    catalogKey: config.catalogKey,
+    templateKey: config.templateKey,
+    field: config.field,
+    ...pick(config, ['versionRange', 'data', 'tags', 'query', 'limit']),
+  }
+  const answer = await new GenerationApi(client(baseUrl, config)).getTextOptions({ tenantKey: config.tenantKey, textOptionsRequest: request })
+  const values = []
+  const blanks = []
+  for (const text of answer.texts) {
+    for (const node of text.content) textNodes(node, values, blanks)
+  }
+  const placeholders = answer.texts.flatMap((text) => text.placeholders.map((placeholder) => ({ text, placeholder })))
+  await report(baseUrl, {
+    release: show(answer.release),
+    variant: answer.variant,
+    language: answer.language,
+    total: answer.total,
+    textKeys: answer.texts.map((text) => text.key).join(','),
+    textCatalogs: answer.texts.map((text) => show(text.catalog)).join(','),
+    textDescriptions: answer.texts.map((text) => show(text.description)).join('|'),
+    placeholders: placeholders.map(({ text, placeholder }) => `${text.key}/${placeholder.id}:${placeholder.status}`).join(','),
+    placeholderValues: placeholders.map(({ placeholder }) => show(placeholder.value)).join('|'),
+    summaries: answer.texts.map((text) => `${text.key}=${text.summary.found}+${text.summary.missing}+${text.summary.blanks}`).join(','),
+    references: answer.texts.map((text) => `${text.reference.text}@${show(text.reference.catalog)}`).join(','),
+    contentValues: values.join(','),
+    contentBlanks: blanks.join('|'),
+  })
+}
+
+/** Walks rich text depth first: each `value` node as `text/id:marks`, each `blank` node's label. */
+function textNodes(node, values, blanks) {
+  if (node === null || typeof node !== 'object' || Array.isArray(node)) return
+  const attrs = node.attrs ?? {}
+  if (node.type === 'value') {
+    const marks = (node.marks ?? []).map((mark) => mark.type).join('+') || 'none'
+    values.push(`${attrs.text}/${attrs.id}:${marks}`)
+  } else if (node.type === 'blank') {
+    blanks.push(String(attrs.label))
+  }
+  for (const child of node.content ?? []) textNodes(child, values, blanks)
 }
 
 /**

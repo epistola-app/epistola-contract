@@ -33,6 +33,7 @@ import app.epistola.catalog.protocol.CatalogReleaseVersions
 import app.epistola.catalog.protocol.CatalogResource
 import app.epistola.catalog.protocol.CatalogThemeRef
 import app.epistola.catalog.protocol.CodeListResource
+import app.epistola.catalog.protocol.DataExampleEntry
 import app.epistola.catalog.protocol.DataTypeResource
 import app.epistola.catalog.protocol.DependencyRef
 import app.epistola.catalog.protocol.FontResource
@@ -48,6 +49,8 @@ import app.epistola.catalog.protocol.ResourceDetail
 import app.epistola.catalog.protocol.ResourceEntry
 import app.epistola.catalog.protocol.StencilResource
 import app.epistola.catalog.protocol.TemplateResource
+import app.epistola.catalog.protocol.TextFields
+import app.epistola.catalog.protocol.TextResource
 import app.epistola.catalog.protocol.ThemeResource
 import app.epistola.catalog.schema.DataContracts
 import app.epistola.catalog.schema.DataTypeCatalog
@@ -352,6 +355,45 @@ object CatalogValidationCodes {
     /** A data type has two examples with the same name (wire v9). */
     const val DATA_TYPE_EXAMPLE_NAME_DUPLICATE = "CATALOG_DATA_TYPE_EXAMPLE_NAME_DUPLICATE"
 
+    /** An alternative's content is not a `text-content-v1` document (wire v9, suite standard texts). */
+    const val TEXT_CONTENT_INVALID = "CATALOG_TEXT_CONTENT_INVALID"
+
+    /**
+     * An alternative's attributes are malformed: no language (`system.locale`) or one that is not a
+     * BCP 47 tag, a key that is no attribute key, or a value out of bounds (wire v9).
+     */
+    const val TEXT_ALTERNATIVE_INVALID = "CATALOG_TEXT_ALTERNATIVE_INVALID"
+
+    /** Two alternatives of a text could both be the one a document gets, with nothing to choose between them (wire v9). */
+    const val TEXT_ALTERNATIVE_AMBIGUOUS = "CATALOG_TEXT_ALTERNATIVE_AMBIGUOUS"
+
+    /** A text's role is not of a data type reference, `epistola:dataType/[{alias}/]{key}` (wire v9). */
+    const val TEXT_ROLE_TYPE_INVALID = "CATALOG_TEXT_ROLE_TYPE_INVALID"
+
+    /**
+     * A text's roles and placeholders do not hold together: a role name that is no id, a placeholder id
+     * defined twice, one its wording names but does not define, a role a placeholder reads that the
+     * text does not name, an expression without a role, or one that cannot be read (wire v9).
+     */
+    const val TEXT_PLACEHOLDER_INVALID = "CATALOG_TEXT_PLACEHOLDER_INVALID"
+
+    /**
+     * A data contract field's offer of texts ([TextFields.TEXTS]) is malformed, binds a role to an
+     * expression that cannot be read, or sits on a field that is not `richtext-block-v2` (wire v9).
+     */
+    const val TEMPLATE_TEXT_FIELD_INVALID = "CATALOG_TEMPLATE_TEXT_FIELD_INVALID"
+
+    /**
+     * An offer of texts ([TextFields.TEXTS]) is written where none is allowed: in a data type, in a
+     * stencil's parameters, or in a template's data contract anywhere but on a property it names
+     * through `properties` and `items` (inside `allOf`, `oneOf` or `$defs`, say). Only such a field of
+     * a template's own data contract offers texts (wire v9).
+     */
+    const val TEXT_OFFER_MISPLACED = "CATALOG_TEXT_OFFER_MISPLACED"
+
+    /** A data example holds a blank no one filled in (wire v9). */
+    const val TEMPLATE_TEXT_VALUE_INVALID = "CATALOG_TEMPLATE_TEXT_VALUE_INVALID"
+
     /** The reference findings of contract ADR 0009, which [SchemaFindingCodes] owns, listed here as well. */
     const val SCHEMA_REFERENCE_EXTERNAL = SchemaFindingCodes.REFERENCE_EXTERNAL
     const val SCHEMA_REFERENCE_FRAGMENT = SchemaFindingCodes.REFERENCE_FRAGMENT
@@ -463,7 +505,10 @@ object ResourceValidator {
             is TemplateResource -> validateTemplate(resource, context, "$path.resource", findings)
             is StencilResource -> {
                 validateDocument(resource.content, context, "$path.resource.content", resource, findings)
-                resource.parameterSchema?.let { schema -> validateParameterSchema(schema, context, "$path.resource.parameterSchema", findings) }
+                resource.parameterSchema?.let { schema ->
+                    validateParameterSchema(schema, context, "$path.resource.parameterSchema", findings)
+                    refuseTextOffers(schema, "$path.resource.parameterSchema", findings)
+                }
             }
             is ThemeResource -> validateTheme(resource, context, "$path.resource", findings)
             is AttributeResource -> validateAttribute(resource, context, "$path.resource", findings)
@@ -472,6 +517,7 @@ object ResourceValidator {
             is FontResource -> validateFont(resource, context, "$path.resource", findings)
             is QualityProfileResource -> validateQualityProfile(resource, "$path.resource", findings)
             is DataTypeResource -> validateDataType(resource, context, "$path.resource", findings)
+            is TextResource -> validateText(resource, context, "$path.resource", findings)
         }
         resource.metadata?.let {
             validateMetadata(
@@ -591,6 +637,7 @@ object ResourceValidator {
                 )
             }
         }
+        resource.dataModel?.let { schema -> validateTextFields(schema, resource.dataExamples.orEmpty(), context, path, findings) }
         resource.dataModel?.let { schema ->
             val scope = context.dataTypeScope()
             val bundled = bundle(schema, scope, context, "$path.dataModel", findings) ?: return
@@ -644,6 +691,126 @@ object ResourceValidator {
     }
 
     /**
+     * A text (wire v9, suite standard texts): each alternative's content a `text-content-v1` document
+     * and its attributes well formed, with a language, and no two that one document could both get
+     * ([TextFields.alternativeProblems]); the data type of each role one the catalog can reach; and its
+     * placeholders defined once and readable, each on a role it names, each one the wording names
+     * defined ([TextFields.placeholderProblems]).
+     */
+    private fun validateText(
+        resource: TextResource,
+        context: ResourceValidationContext,
+        path: String,
+        findings: MutableList<CatalogValidationFinding>,
+    ) {
+        resource.alternatives.forEachIndexed { index, alternative ->
+            PortableJsonSchema.validate(alternative.content, mapOf("\$ref" to TextFields.CONTENT_SCHEMA)).forEach { message ->
+                findings.error(CatalogValidationCodes.TEXT_CONTENT_INVALID, "$path.alternatives[$index].content", message)
+            }
+        }
+        TextFields.alternativeProblems(resource.alternatives).forEach { problem ->
+            val code = if (problem.ambiguous) CatalogValidationCodes.TEXT_ALTERNATIVE_AMBIGUOUS else CatalogValidationCodes.TEXT_ALTERNATIVE_INVALID
+            findings.error(code, "$path.alternatives[${problem.index}].attributes", problem.message)
+        }
+        if (resource.alternatives.isEmpty() || resource.alternatives.size > TextResource.MAX_ALTERNATIVES) {
+            findings.error(CatalogValidationCodes.TEXT_CONTENT_INVALID, "$path.alternatives", "a text has 1 to ${TextResource.MAX_ALTERNATIVES} alternatives")
+        }
+        if (resource.placeholders.size > TextResource.MAX_PLACEHOLDERS) {
+            findings.error(CatalogValidationCodes.TEXT_PLACEHOLDER_INVALID, "$path.placeholders", "a text has at most ${TextResource.MAX_PLACEHOLDERS} placeholders")
+        }
+        validateTextRoles(resource, context, path, findings)
+        TextFields.placeholderProblems(resource).forEach { problem ->
+            findings.error(CatalogValidationCodes.TEXT_PLACEHOLDER_INVALID, "$path.placeholders", problem)
+        }
+    }
+
+    private fun validateTextRoles(
+        resource: TextResource,
+        context: ResourceValidationContext,
+        path: String,
+        findings: MutableList<CatalogValidationFinding>,
+    ) {
+        resource.roles.forEach { (name, role) ->
+            val at = "$path.roles.$name.type"
+            val reference = role.type.reference as? SchemaReference.DataType
+            if (reference == null) {
+                findings.error(CatalogValidationCodes.TEXT_ROLE_TYPE_INVALID, at, "'${role.type.ref}' is not a data type reference epistola:dataType/[{alias}/]{key}")
+            } else {
+                validateReference(CatalogResourceReference("dataType", reference.key, reference.alias), context, at, findings)
+            }
+        }
+    }
+
+    /**
+     * The fields of a template's data contract that offer standard texts or hold their values
+     * ([TextFields]): each offer well formed, its role bindings readable and on a `richtext-block-v2`
+     * field, each text it lists by key one the catalog can reach, and in each data example every
+     * `value` node naming a text the catalog can reach, and no blank.
+     */
+    private fun validateTextFields(
+        dataModel: Map<String, Any?>,
+        examples: List<DataExampleEntry>,
+        context: ResourceValidationContext,
+        path: String,
+        findings: MutableList<CatalogValidationFinding>,
+    ) {
+        TextFields.offersOutsideFields(dataModel).forEach { pointer ->
+            findings.error(
+                CatalogValidationCodes.TEXT_OFFER_MISPLACED,
+                "$path.dataModel#$pointer",
+                "${TextFields.TEXTS} sits on a property the data contract names through properties and items, not inside allOf, oneOf, \$defs or another keyword",
+            )
+        }
+        TextFields.inSchema(dataModel).forEach { field ->
+            val at = "$path.dataModel#${field.schemaPath}"
+            field.problems.forEach { findings.error(CatalogValidationCodes.TEMPLATE_TEXT_FIELD_INVALID, at, it) }
+            field.offer?.sources?.forEachIndexed { sourceIndex, source ->
+                source.texts.forEachIndexed { keyIndex, key ->
+                    val where = "$at/${TextFields.TEXTS}/sources/$sourceIndex/texts/$keyIndex"
+                    if (source.catalog != "*") {
+                        validateReference(CatalogResourceReference("text", key, source.catalog), context, where, findings)
+                    } else {
+                        // A wildcard key must exist in at least one reachable catalog. An unavailable
+                        // dependency graph stays unknown, as it does for other external references.
+                        val candidates = listOf(CatalogResourceReference("text", key)) + context.catalogDependencies.orEmpty().map { CatalogResourceReference("text", key, it.alias) }
+                        if (context.catalogDependencies != null && candidates.all { resolveReference(it, context) == ResourceResolution.MISSING }) {
+                            findings.error(CatalogValidationCodes.RESOURCE_REFERENCE_MISSING, where, "text resource '$key' cannot be resolved in the own catalog or its declared dependencies")
+                        }
+                    }
+                }
+            }
+            if (!field.isRichText) return@forEach
+            examples.forEachIndexed { index, example ->
+                TextFields.valuesAt(example.data, field.dataPath).forEach { (dataPath, value) ->
+                    val where = "$path.dataExamples[$index].data.$dataPath"
+                    // The schema checks a value node's shape; the text it names must be one the catalog reaches.
+                    TextFields.valuesIn(value).mapNotNull { node -> node.text?.let { it to node.catalog } }.distinct().forEach { (text, catalog) ->
+                        validateReference(CatalogResourceReference("text", text, catalog), context, where, findings)
+                    }
+                    TextFields.blanksIn(value).forEach { label ->
+                        findings.error(CatalogValidationCodes.TEMPLATE_TEXT_VALUE_INVALID, where, "holds the blank '$label', which a document cannot be generated with: fill it in")
+                    }
+                }
+            }
+        }
+    }
+
+    /** [schema], which is not a template's data contract, offers no texts ([TextFields.TEXTS]). */
+    private fun refuseTextOffers(
+        schema: Map<String, Any?>,
+        path: String,
+        findings: MutableList<CatalogValidationFinding>,
+    ) {
+        TextFields.offersIn(schema).forEach { pointer ->
+            findings.error(
+                CatalogValidationCodes.TEXT_OFFER_MISPLACED,
+                "$path#$pointer",
+                "${TextFields.TEXTS} is only allowed on a field of a template's own data contract",
+            )
+        }
+    }
+
+    /**
      * A data type (wire v9, contract ADR 0009): its examples' keys and names, its references, its
      * resolved schema, and each example, resolved, against it.
      */
@@ -669,6 +836,7 @@ object ResourceValidator {
                 findings.error(CatalogValidationCodes.DATA_TYPE_EXAMPLE_KEY_DUPLICATE, "$path.dataExamples[$index].key", "data example key '${example.key}' is duplicated")
             }
         }
+        refuseTextOffers(resource.schema, "$path.schema", findings)
         val scope = context.dataTypeScope()
         val bundled = bundle(resource.schema, scope, context, "$path.schema", findings, self = resource.key) ?: return
         val schemaErrors = PortableJsonSchema.checkSchema(bundled)
@@ -1981,10 +2149,7 @@ internal object PortableJsonSchema {
     /** [formatAssertions] null leaves formats as each dialect has them: an annotation in 2020-12. */
     private fun registry(formatAssertions: Boolean?) = SchemaRegistry.withDefaultDialect(SpecificationVersion.DRAFT_2020_12) { builder ->
         builder.schemas(
-            listOf(
-                "https://epistola.app/schemas/richtext-inline-v1.json",
-                "https://epistola.app/schemas/richtext-block-v1.json",
-            ).associateWith { id ->
+            (SchemaReferences.BUILT_IN_IDS + TextFields.CONTENT_SCHEMA).associateWith { id ->
                 val filename = id.substringAfterLast("/")
                 requireNotNull(
                     PortableJsonSchema::class.java.getResource(

@@ -43,6 +43,7 @@ const ACTION_OPERATIONS = {
   },
   'download-document': { method: 'get', path: '/tenants/{tenantKey}/documents/{documentId}/content' },
   'preview-document': { method: 'post', path: '/tenants/{tenantKey}/documents/preview' },
+  'get-text-options': { method: 'post', path: '/tenants/{tenantKey}/documents/text-options' },
   'list-documents': { method: 'get', path: '/tenants/{tenantKey}/documents' },
   'get-generation-job-status': { method: 'get', path: '/tenants/{tenantKey}/documents/jobs/{requestId}' },
   'list-generation-job-items': { method: 'get', path: '/tenants/{tenantKey}/documents/jobs/{requestId}/items' },

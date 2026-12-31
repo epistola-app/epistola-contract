@@ -278,6 +278,7 @@ class CatalogV8WireSchemaTest {
             "resource-detail-v8.schema.json",
             "richtext-inline-v1.json",
             "richtext-block-v1.json",
+            "richtext-block-v2.json",
         )
 
         /** Paths into the catalog wire v8 accepts (#95). */

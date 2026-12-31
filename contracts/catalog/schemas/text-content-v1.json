@@ -1,0 +1,419 @@
+{
+    "$id": "https://epistola.app/schemas/text-content-v1.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "TextContent",
+    "description": "Authored standard text: rich text whose field nodes name a placeholder of the text by its id. The text defines its placeholders once (an expression over one of its roles, or a blank); its wording uses each as often as it needs. Not a schema for data: a data contract cannot refer to it.",
+    "type": "object",
+    "required": [
+        "type",
+        "content"
+    ],
+    "properties": {
+        "type": {
+            "const": "doc"
+        },
+        "content": {
+            "type": "array",
+            "items": {
+                "$ref": "#/$defs/blockNode"
+            }
+        }
+    },
+    "additionalProperties": false,
+    "$defs": {
+        "blockNode": {
+            "oneOf": [
+                {
+                    "$ref": "#/$defs/paragraph"
+                },
+                {
+                    "$ref": "#/$defs/bulletList"
+                },
+                {
+                    "$ref": "#/$defs/orderedList"
+                }
+            ]
+        },
+        "paragraph": {
+            "type": "object",
+            "required": [
+                "type"
+            ],
+            "properties": {
+                "type": {
+                    "const": "paragraph"
+                },
+                "attrs": {
+                    "type": "object",
+                    "additionalProperties": true
+                },
+                "content": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/inlineNode"
+                    }
+                }
+            },
+            "additionalProperties": false
+        },
+        "bulletList": {
+            "type": "object",
+            "required": [
+                "type",
+                "content"
+            ],
+            "properties": {
+                "type": {
+                    "enum": [
+                        "bullet_list",
+                        "bulletList"
+                    ]
+                },
+                "attrs": {
+                    "type": "object",
+                    "properties": {
+                        "listStyle": {
+                            "enum": [
+                                "disc",
+                                "circle",
+                                "square",
+                                "dash"
+                            ]
+                        }
+                    },
+                    "additionalProperties": false
+                },
+                "content": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/listItem"
+                    }
+                }
+            },
+            "additionalProperties": false
+        },
+        "orderedList": {
+            "type": "object",
+            "required": [
+                "type",
+                "content"
+            ],
+            "properties": {
+                "type": {
+                    "enum": [
+                        "ordered_list",
+                        "orderedList"
+                    ]
+                },
+                "attrs": {
+                    "type": "object",
+                    "properties": {
+                        "listType": {
+                            "enum": [
+                                "decimal",
+                                "lower-alpha",
+                                "upper-alpha",
+                                "lower-roman",
+                                "upper-roman"
+                            ]
+                        },
+                        "order": {
+                            "type": "integer",
+                            "minimum": 1
+                        }
+                    },
+                    "additionalProperties": false
+                },
+                "content": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/listItem"
+                    }
+                }
+            },
+            "additionalProperties": false
+        },
+        "listItem": {
+            "type": "object",
+            "required": [
+                "type",
+                "content"
+            ],
+            "properties": {
+                "type": {
+                    "enum": [
+                        "list_item",
+                        "listItem"
+                    ]
+                },
+                "content": {
+                    "type": "array",
+                    "minItems": 1,
+                    "prefixItems": [
+                        {
+                            "$ref": "#/$defs/paragraph"
+                        }
+                    ],
+                    "items": {
+                        "$ref": "#/$defs/blockNode"
+                    }
+                }
+            },
+            "additionalProperties": false
+        },
+        "inlineNode": {
+            "oneOf": [
+                {
+                    "$ref": "#/$defs/textNode"
+                },
+                {
+                    "$ref": "#/$defs/hardBreak"
+                },
+                {
+                    "$ref": "#/$defs/field"
+                }
+            ]
+        },
+        "textNode": {
+            "type": "object",
+            "required": [
+                "type",
+                "text"
+            ],
+            "properties": {
+                "type": {
+                    "const": "text"
+                },
+                "text": {
+                    "type": "string"
+                },
+                "marks": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/mark"
+                    }
+                }
+            },
+            "additionalProperties": false
+        },
+        "field": {
+            "description": "A placeholder of the text, by its id: the text's placeholders say what it is.",
+            "type": "object",
+            "required": [
+                "type",
+                "attrs"
+            ],
+            "properties": {
+                "type": {
+                    "const": "field"
+                },
+                "attrs": {
+                    "type": "object",
+                    "required": [
+                        "id"
+                    ],
+                    "properties": {
+                        "id": {
+                            "description": "The id of one of the text's placeholders.",
+                            "type": "string",
+                            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+                            "maxLength": 50
+                        }
+                    },
+                    "additionalProperties": false
+                },
+                "marks": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/mark"
+                    }
+                }
+            },
+            "additionalProperties": false
+        },
+        "hardBreak": {
+            "type": "object",
+            "required": [
+                "type"
+            ],
+            "properties": {
+                "type": {
+                    "enum": [
+                        "hard_break",
+                        "hardBreak"
+                    ]
+                }
+            },
+            "additionalProperties": false
+        },
+        "mark": {
+            "oneOf": [
+                {
+                    "$ref": "#/$defs/markStrong"
+                },
+                {
+                    "$ref": "#/$defs/markEm"
+                },
+                {
+                    "$ref": "#/$defs/markUnderline"
+                },
+                {
+                    "$ref": "#/$defs/markStrikethrough"
+                },
+                {
+                    "$ref": "#/$defs/markSubscript"
+                },
+                {
+                    "$ref": "#/$defs/markSuperscript"
+                },
+                {
+                    "$ref": "#/$defs/markLink"
+                },
+                {
+                    "$ref": "#/$defs/markTextStyle"
+                }
+            ]
+        },
+        "markStrong": {
+            "type": "object",
+            "required": [
+                "type"
+            ],
+            "properties": {
+                "type": {
+                    "enum": [
+                        "strong",
+                        "bold"
+                    ]
+                }
+            },
+            "additionalProperties": false
+        },
+        "markEm": {
+            "type": "object",
+            "required": [
+                "type"
+            ],
+            "properties": {
+                "type": {
+                    "enum": [
+                        "em",
+                        "italic"
+                    ]
+                }
+            },
+            "additionalProperties": false
+        },
+        "markUnderline": {
+            "type": "object",
+            "required": [
+                "type"
+            ],
+            "properties": {
+                "type": {
+                    "const": "underline"
+                }
+            },
+            "additionalProperties": false
+        },
+        "markStrikethrough": {
+            "type": "object",
+            "required": [
+                "type"
+            ],
+            "properties": {
+                "type": {
+                    "enum": [
+                        "strike",
+                        "strikethrough"
+                    ]
+                }
+            },
+            "additionalProperties": false
+        },
+        "markSubscript": {
+            "type": "object",
+            "required": [
+                "type"
+            ],
+            "properties": {
+                "type": {
+                    "const": "subscript"
+                }
+            },
+            "additionalProperties": false
+        },
+        "markSuperscript": {
+            "type": "object",
+            "required": [
+                "type"
+            ],
+            "properties": {
+                "type": {
+                    "const": "superscript"
+                }
+            },
+            "additionalProperties": false
+        },
+        "markLink": {
+            "type": "object",
+            "required": [
+                "type",
+                "attrs"
+            ],
+            "properties": {
+                "type": {
+                    "const": "link"
+                },
+                "attrs": {
+                    "type": "object",
+                    "required": [
+                        "href"
+                    ],
+                    "properties": {
+                        "href": {
+                            "type": "string",
+                            "minLength": 1
+                        },
+                        "target": {
+                            "type": "string"
+                        },
+                        "rel": {
+                            "type": "string"
+                        },
+                        "title": {
+                            "type": [
+                                "string",
+                                "null"
+                            ]
+                        }
+                    },
+                    "additionalProperties": false
+                }
+            },
+            "additionalProperties": false
+        },
+        "markTextStyle": {
+            "type": "object",
+            "required": [
+                "type"
+            ],
+            "properties": {
+                "type": {
+                    "const": "textStyle"
+                },
+                "attrs": {
+                    "type": "object",
+                    "properties": {
+                        "color": {
+                            "type": "string",
+                            "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$"
+                        }
+                    },
+                    "additionalProperties": false
+                }
+            },
+            "additionalProperties": false
+        }
+    }
+}

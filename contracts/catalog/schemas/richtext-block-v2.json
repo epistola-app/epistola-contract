@@ -1,0 +1,517 @@
+{
+    "$id": "https://epistola.app/schemas/richtext-block-v2.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "Epistola Rich Text (block) v2",
+    "description": "ProseMirror document subset accepted as a *block* rich-text value: v1 plus the values and blanks of standard texts. Allowed nodes: doc, paragraph, hard_break, bullet_list, ordered_list, list_item, text, value and blank. A value is an inline atom naming a placeholder of a standard text; Epistola fills it in when the document is generated, from the text at the version the template's release pins, the role binding of the field's offer (x-epistola-texts) and the document's data. The value holds no expression: no code travels in the data. A blank is an inline atom with a label: a place a person still has to fill in with words; a value that holds one is refused when the document is generated. Text is printed as written: {{...}} in text is never evaluated. The document may say which standard texts it used (attrs.texts), for counting only. A list item starts with a paragraph, optionally followed by further blocks (paragraphs or nested bullet/ordered lists), matching the editor's 'paragraph block*' content model. Allowed marks: strong, em, underline, strikethrough, subscript, superscript, link, textStyle. Headings are reserved for future versions. Every v1 value is a v2 value.",
+    "type": "object",
+    "required": [
+        "type",
+        "content"
+    ],
+    "properties": {
+        "type": {
+            "const": "doc"
+        },
+        "attrs": {
+            "type": "object",
+            "properties": {
+                "texts": {
+                    "description": "The standard texts this value was made from, for counting how often a text is used. It changes nothing in the document: nothing is filled in or refused because of it.",
+                    "type": "array",
+                    "maxItems": 500,
+                    "uniqueItems": true,
+                    "items": {
+                        "$ref": "#/$defs/usedText"
+                    }
+                }
+            },
+            "additionalProperties": false
+        },
+        "content": {
+            "type": "array",
+            "items": {
+                "$ref": "#/$defs/blockNode"
+            }
+        }
+    },
+    "additionalProperties": false,
+    "$defs": {
+        "blockNode": {
+            "oneOf": [
+                {
+                    "$ref": "#/$defs/paragraph"
+                },
+                {
+                    "$ref": "#/$defs/bulletList"
+                },
+                {
+                    "$ref": "#/$defs/orderedList"
+                }
+            ]
+        },
+        "paragraph": {
+            "type": "object",
+            "required": [
+                "type"
+            ],
+            "properties": {
+                "type": {
+                    "const": "paragraph"
+                },
+                "attrs": {
+                    "type": "object",
+                    "additionalProperties": true
+                },
+                "content": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/inlineNode"
+                    }
+                }
+            },
+            "additionalProperties": false
+        },
+        "bulletList": {
+            "type": "object",
+            "required": [
+                "type",
+                "content"
+            ],
+            "properties": {
+                "type": {
+                    "enum": [
+                        "bullet_list",
+                        "bulletList"
+                    ]
+                },
+                "attrs": {
+                    "type": "object",
+                    "properties": {
+                        "listStyle": {
+                            "enum": [
+                                "disc",
+                                "circle",
+                                "square",
+                                "dash"
+                            ]
+                        }
+                    },
+                    "additionalProperties": false
+                },
+                "content": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/listItem"
+                    }
+                }
+            },
+            "additionalProperties": false
+        },
+        "orderedList": {
+            "type": "object",
+            "required": [
+                "type",
+                "content"
+            ],
+            "properties": {
+                "type": {
+                    "enum": [
+                        "ordered_list",
+                        "orderedList"
+                    ]
+                },
+                "attrs": {
+                    "type": "object",
+                    "properties": {
+                        "listType": {
+                            "enum": [
+                                "decimal",
+                                "lower-alpha",
+                                "upper-alpha",
+                                "lower-roman",
+                                "upper-roman"
+                            ]
+                        },
+                        "order": {
+                            "type": "integer",
+                            "minimum": 1
+                        }
+                    },
+                    "additionalProperties": false
+                },
+                "content": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/listItem"
+                    }
+                }
+            },
+            "additionalProperties": false
+        },
+        "listItem": {
+            "type": "object",
+            "required": [
+                "type",
+                "content"
+            ],
+            "properties": {
+                "type": {
+                    "enum": [
+                        "list_item",
+                        "listItem"
+                    ]
+                },
+                "content": {
+                    "type": "array",
+                    "minItems": 1,
+                    "prefixItems": [
+                        {
+                            "$ref": "#/$defs/paragraph"
+                        }
+                    ],
+                    "items": {
+                        "$ref": "#/$defs/blockNode"
+                    }
+                }
+            },
+            "additionalProperties": false
+        },
+        "inlineNode": {
+            "oneOf": [
+                {
+                    "$ref": "#/$defs/textNode"
+                },
+                {
+                    "$ref": "#/$defs/hardBreak"
+                },
+                {
+                    "$ref": "#/$defs/value"
+                },
+                {
+                    "$ref": "#/$defs/blank"
+                }
+            ]
+        },
+        "textNode": {
+            "type": "object",
+            "required": [
+                "type",
+                "text"
+            ],
+            "properties": {
+                "type": {
+                    "const": "text"
+                },
+                "text": {
+                    "type": "string"
+                },
+                "marks": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/mark"
+                    }
+                }
+            },
+            "additionalProperties": false
+        },
+        "hardBreak": {
+            "type": "object",
+            "required": [
+                "type"
+            ],
+            "properties": {
+                "type": {
+                    "enum": [
+                        "hard_break",
+                        "hardBreak"
+                    ]
+                }
+            },
+            "additionalProperties": false
+        },
+        "value": {
+            "description": "A placeholder of a standard text, filled in when the document is generated: Epistola reads the text at the version the template's release pins, the placeholder's role binding on the field's offer and the document's data, and prints the result with the marks of the node. A placeholder that must have a value and has none refuses the document; replace the node with words to write it yourself.",
+            "type": "object",
+            "required": [
+                "type",
+                "attrs"
+            ],
+            "properties": {
+                "type": {
+                    "const": "value"
+                },
+                "attrs": {
+                    "type": "object",
+                    "required": [
+                        "text",
+                        "id",
+                        "label"
+                    ],
+                    "properties": {
+                        "text": {
+                            "description": "The text's key.",
+                            "type": "string",
+                            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+                            "minLength": 3,
+                            "maxLength": 50
+                        },
+                        "catalog": {
+                            "description": "The alias of the text's catalog, as the template's catalog declares it; omitted for the template's own catalog.",
+                            "type": "string",
+                            "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$",
+                            "minLength": 3,
+                            "maxLength": 50
+                        },
+                        "id": {
+                            "description": "The placeholder's id in the text.",
+                            "type": "string",
+                            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+                            "maxLength": 50
+                        },
+                        "label": {
+                            "description": "What the value is called, for a screen to show. Ignored when the document is generated.",
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200,
+                            "pattern": "\\S"
+                        }
+                    },
+                    "additionalProperties": false
+                },
+                "marks": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/mark"
+                    }
+                }
+            },
+            "additionalProperties": false
+        },
+        "blank": {
+            "description": "A place a person still has to fill in with words, shown by its label. A value that holds one is refused when the document is generated: replace it.",
+            "type": "object",
+            "required": [
+                "type",
+                "attrs"
+            ],
+            "properties": {
+                "type": {
+                    "const": "blank"
+                },
+                "attrs": {
+                    "type": "object",
+                    "required": [
+                        "label"
+                    ],
+                    "properties": {
+                        "label": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200,
+                            "pattern": "\\S"
+                        }
+                    },
+                    "additionalProperties": false
+                },
+                "marks": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/mark"
+                    }
+                }
+            },
+            "additionalProperties": false
+        },
+        "mark": {
+            "oneOf": [
+                {
+                    "$ref": "#/$defs/markStrong"
+                },
+                {
+                    "$ref": "#/$defs/markEm"
+                },
+                {
+                    "$ref": "#/$defs/markUnderline"
+                },
+                {
+                    "$ref": "#/$defs/markStrikethrough"
+                },
+                {
+                    "$ref": "#/$defs/markSubscript"
+                },
+                {
+                    "$ref": "#/$defs/markSuperscript"
+                },
+                {
+                    "$ref": "#/$defs/markLink"
+                },
+                {
+                    "$ref": "#/$defs/markTextStyle"
+                }
+            ]
+        },
+        "markStrong": {
+            "type": "object",
+            "required": [
+                "type"
+            ],
+            "properties": {
+                "type": {
+                    "enum": [
+                        "strong",
+                        "bold"
+                    ]
+                }
+            },
+            "additionalProperties": false
+        },
+        "markEm": {
+            "type": "object",
+            "required": [
+                "type"
+            ],
+            "properties": {
+                "type": {
+                    "enum": [
+                        "em",
+                        "italic"
+                    ]
+                }
+            },
+            "additionalProperties": false
+        },
+        "markUnderline": {
+            "type": "object",
+            "required": [
+                "type"
+            ],
+            "properties": {
+                "type": {
+                    "const": "underline"
+                }
+            },
+            "additionalProperties": false
+        },
+        "markStrikethrough": {
+            "type": "object",
+            "required": [
+                "type"
+            ],
+            "properties": {
+                "type": {
+                    "enum": [
+                        "strike",
+                        "strikethrough"
+                    ]
+                }
+            },
+            "additionalProperties": false
+        },
+        "markSubscript": {
+            "type": "object",
+            "required": [
+                "type"
+            ],
+            "properties": {
+                "type": {
+                    "const": "subscript"
+                }
+            },
+            "additionalProperties": false
+        },
+        "markSuperscript": {
+            "type": "object",
+            "required": [
+                "type"
+            ],
+            "properties": {
+                "type": {
+                    "const": "superscript"
+                }
+            },
+            "additionalProperties": false
+        },
+        "markLink": {
+            "type": "object",
+            "required": [
+                "type",
+                "attrs"
+            ],
+            "properties": {
+                "type": {
+                    "const": "link"
+                },
+                "attrs": {
+                    "type": "object",
+                    "required": [
+                        "href"
+                    ],
+                    "properties": {
+                        "href": {
+                            "type": "string",
+                            "minLength": 1
+                        },
+                        "target": {
+                            "type": "string"
+                        },
+                        "rel": {
+                            "type": "string"
+                        },
+                        "title": {
+                            "type": [
+                                "string",
+                                "null"
+                            ]
+                        }
+                    },
+                    "additionalProperties": false
+                }
+            },
+            "additionalProperties": false
+        },
+        "markTextStyle": {
+            "type": "object",
+            "required": [
+                "type"
+            ],
+            "properties": {
+                "type": {
+                    "const": "textStyle"
+                },
+                "attrs": {
+                    "type": "object",
+                    "properties": {
+                        "color": {
+                            "type": "string",
+                            "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$"
+                        }
+                    },
+                    "additionalProperties": false
+                }
+            },
+            "additionalProperties": false
+        },
+        "usedText": {
+            "description": "A standard text, by its key, and the alias of its catalog when that is not the template's own.",
+            "type": "object",
+            "required": [
+                "text"
+            ],
+            "properties": {
+                "text": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+                    "minLength": 3,
+                    "maxLength": 50
+                },
+                "catalog": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$",
+                    "minLength": 3,
+                    "maxLength": 50
+                }
+            },
+            "additionalProperties": false
+        }
+    }
+}

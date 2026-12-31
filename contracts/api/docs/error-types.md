@@ -243,6 +243,9 @@ generated into every client as `KnownValidationCodes`.
 | `source-url-not-allowed` | domain | a code list's source URL is not one this installation allows fetching from |
 | `url-not-allowed` | domain | a URL an interactive generation request shows or returns the person to (`returnUrl`, a link) is not on an origin this installation allows |
 | `context-too-large` | domain | a generation request's `context` is over 3072 bytes, counted as the UTF-8 bytes of its keys and values together |
+| `text-value-missing` | domain | a rich-text value holds a `value` node of a standard text whose placeholder must have a value, and the data the document is generated with gives none. Send the data, or replace the node with words |
+| `text-value-unknown` | domain | a rich-text value holds a `value` node that the release the document is generated with cannot fill in: its text or placeholder is not there, or the field's offer does not bind the placeholder's role. Generate with the release the text was picked from, or replace the node with words |
+| `text-blank-unfilled` | domain | a rich-text value holds a `blank` node: a place of a standard text a person has not filled in yet. Replace it with words |
 | `interactive-generation-unavailable` | domain | a generation request needs a person to complete its data (`interactive.trigger` `always`, or `incomplete` with data that is incomplete), and this server cannot serve a form for this tenant now, such as when the installation has no public address for forms or interactive generation is off for the tenant |
 
 ## Resource modified (optimistic locking)

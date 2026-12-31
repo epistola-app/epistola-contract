@@ -54,6 +54,7 @@ public static class Driver
                 case "update-attribute": UpdateAttribute(baseUrl, config); break;
                 case "download-document": DownloadDocument(baseUrl, config); break;
                 case "preview-document": PreviewDocument(baseUrl, config); break;
+                case "get-text-options": GetTextOptions(baseUrl, config); break;
                 case "list-documents": ListDocuments(baseUrl, config); break;
                 case "get-generation-job-status": GetGenerationJobStatus(baseUrl, config); break;
                 case "list-generation-job-items": ListGenerationJobItems(baseUrl, config); break;
@@ -703,6 +704,83 @@ public static class Driver
             Str(config, "tenantKey"), Guid.Parse(Str(config, "documentId")));
 
         ReportBytes(baseUrl, file);
+    }
+
+    /// <summary>
+    /// Asks for the standard texts a rich-text field offers, sending only the members the scenario
+    /// sets, and reports what the client parsed: each text's placeholders and summary, and the
+    /// <c>value</c> and <c>blank</c> nodes it finds anywhere in its free-form <c>content</c>.
+    /// </summary>
+    private static void GetTextOptions(string baseUrl, JsonElement config)
+    {
+        var (http, apiBase) = Client(baseUrl, config);
+        var answer = new GenerationApi(http, apiBase).GetTextOptions(
+            Str(config, "tenantKey"),
+            new TextOptionsRequest(
+                @namespace: Str(config, "namespace"),
+                catalogKey: Str(config, "catalogKey"),
+                templateKey: Str(config, "templateKey"),
+                field: Str(config, "field"),
+                versionRange: OptStr(config, "versionRange")!,
+                // Parsed with Newtonsoft, as for generation: the generated models serialize through it.
+                data: config.TryGetProperty("data", out var data) ? Newtonsoft.Json.JsonConvert.DeserializeObject(data.GetRawText())! : null!,
+                tags: config.TryGetProperty("tags", out var tags) ? tags.EnumerateArray().Select(t => t.GetString()!).ToList() : null!,
+                query: OptStr(config, "query")!,
+                // An int with the schema's default: unset, the client sends 100, which the contract allows.
+                limit: OptInt(config, "limit") ?? 100));
+        var values = new List<string>();
+        var blanks = new List<string>();
+        foreach (var text in answer.Texts)
+        {
+            foreach (var node in text.Content)
+            {
+                TextNodes(node as Newtonsoft.Json.Linq.JToken, values, blanks);
+            }
+        }
+        var placeholders = answer.Texts.SelectMany(t => t.Placeholders.Select(p => (Text: t, Placeholder: p))).ToList();
+        Report(baseUrl, new Dictionary<string, object>
+        {
+            ["release"] = answer.Release ?? "null",
+            ["variant"] = answer.Variant,
+            ["language"] = answer.Language,
+            ["total"] = answer.Total,
+            ["textKeys"] = string.Join(",", answer.Texts.Select(t => t.Key)),
+            ["textCatalogs"] = string.Join(",", answer.Texts.Select(t => t.Catalog ?? "null")),
+            ["textDescriptions"] = string.Join("|", answer.Texts.Select(t => t.Description ?? "null")),
+            ["placeholders"] = string.Join(",", placeholders.Select(e => $"{e.Text.Key}/{e.Placeholder.Id}:{Wire(e.Placeholder.Status)}")),
+            ["placeholderValues"] = string.Join("|", placeholders.Select(e => e.Placeholder.Value ?? "null")),
+            ["summaries"] = string.Join(",", answer.Texts.Select(t => $"{t.Key}={t.Summary.Found}+{t.Summary.Missing}+{t.Summary.Blanks}")),
+            ["references"] = string.Join(",", answer.Texts.Select(t => $"{t.Reference.Text}@{t.Reference.Catalog ?? "null"}")),
+            ["contentValues"] = string.Join(",", values),
+            ["contentBlanks"] = string.Join("|", blanks),
+        });
+    }
+
+    /// <summary>Walks rich text depth first: each <c>value</c> node as <c>text/id:marks</c>, each <c>blank</c> node's label.</summary>
+    private static void TextNodes(Newtonsoft.Json.Linq.JToken? node, List<string> values, List<string> blanks)
+    {
+        if (node is not Newtonsoft.Json.Linq.JObject map)
+        {
+            return;
+        }
+        var attrs = map["attrs"] as Newtonsoft.Json.Linq.JObject;
+        var type = (string?)map["type"];
+        if (type == "value")
+        {
+            var marks = (map["marks"] as Newtonsoft.Json.Linq.JArray)?.Select(m => (string?)m["type"]).ToList() ?? new List<string?>();
+            values.Add($"{(string?)attrs?["text"]}/{(string?)attrs?["id"]}:{(marks.Count == 0 ? "none" : string.Join("+", marks))}");
+        }
+        else if (type == "blank")
+        {
+            blanks.Add((string?)attrs?["label"] ?? "null");
+        }
+        if (map["content"] is Newtonsoft.Json.Linq.JArray children)
+        {
+            foreach (var child in children)
+            {
+                TextNodes(child, values, blanks);
+            }
+        }
     }
 
     /// <summary>

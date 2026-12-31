@@ -1,0 +1,310 @@
+{
+  "cases": [
+    {
+      "name": "a placeholder by id",
+      "valid": true,
+      "content": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Dear "
+              },
+              {
+                "type": "field",
+                "attrs": {
+                  "id": "applicant-name"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "the same placeholder twice",
+      "valid": true,
+      "content": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "field",
+                "attrs": {
+                  "id": "name"
+                }
+              },
+              {
+                "type": "text",
+                "text": ", "
+              },
+              {
+                "type": "field",
+                "attrs": {
+                  "id": "name"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "a placeholder has an id",
+      "valid": false,
+      "content": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "field",
+                "attrs": {}
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "the text defines its label",
+      "valid": false,
+      "content": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "field",
+                "attrs": {
+                  "id": "name",
+                  "label": "Name"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "the text defines its expression",
+      "valid": false,
+      "content": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "field",
+                "attrs": {
+                  "id": "name",
+                  "expression": "applicant.name"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "old path is refused",
+      "valid": false,
+      "content": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "field",
+                "attrs": {
+                  "id": "name",
+                  "path": "applicant.name"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "no expression nodes in a text's wording",
+      "valid": false,
+      "content": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "expression",
+                "attrs": {
+                  "expression": "applicant.name"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "placeholders": [
+    {
+      "name": "expression",
+      "valid": true,
+      "placeholder": {
+        "id": "name",
+        "label": "Name",
+        "expression": "applicant.name",
+        "role": "case"
+      }
+    },
+    {
+      "name": "blank",
+      "valid": true,
+      "placeholder": {
+        "id": "reason",
+        "label": "Reason"
+      }
+    },
+    {
+      "name": "optional expression",
+      "valid": true,
+      "placeholder": {
+        "id": "name",
+        "label": "Name",
+        "expression": "applicant.name",
+        "optional": true,
+        "role": "case"
+      }
+    },
+    {
+      "name": "explicit date formatting",
+      "valid": true,
+      "placeholder": {
+        "id": "name",
+        "label": "Name",
+        "expression": "applicant.name",
+        "format": {
+          "type": "date",
+          "pattern": "d MMMM"
+        },
+        "role": "case"
+      }
+    },
+    {
+      "name": "number formatting",
+      "valid": true,
+      "placeholder": {
+        "id": "name",
+        "label": "Name",
+        "expression": "applicant.name",
+        "format": {
+          "type": "number",
+          "pattern": "#,##0.00"
+        },
+        "role": "case"
+      }
+    },
+    {
+      "name": "missing label",
+      "valid": false,
+      "placeholder": {
+        "id": "name",
+        "expression": "name",
+        "role": "case"
+      }
+    },
+    {
+      "name": "blank label",
+      "valid": false,
+      "placeholder": {
+        "id": "name",
+        "label": " ",
+        "expression": "applicant.name",
+        "role": "case"
+      }
+    },
+    {
+      "name": "old format string is refused",
+      "valid": false,
+      "placeholder": {
+        "id": "name",
+        "label": "Name",
+        "expression": "applicant.name",
+        "format": "uppercase",
+        "role": "case"
+      }
+    },
+    {
+      "name": "blank has no format",
+      "valid": false,
+      "placeholder": {
+        "id": "reason",
+        "label": "Reason",
+        "format": {
+          "type": "date"
+        }
+      }
+    },
+    {
+      "name": "casing has no pattern",
+      "valid": false,
+      "placeholder": {
+        "id": "name",
+        "label": "Name",
+        "expression": "applicant.name",
+        "format": {
+          "type": "uppercase",
+          "pattern": "x"
+        },
+        "role": "case"
+      }
+    },
+    {
+      "name": "blank has no optionality",
+      "valid": false,
+      "placeholder": {
+        "id": "reason",
+        "label": "Reason",
+        "optional": true
+      }
+    },
+    {
+      "name": "an expression names its role",
+      "valid": false,
+      "placeholder": {
+        "id": "name",
+        "label": "Name",
+        "expression": "applicant.name"
+      }
+    },
+    {
+      "name": "a role comes with an expression",
+      "valid": false,
+      "placeholder": {
+        "id": "name",
+        "label": "Name",
+        "role": "case"
+      }
+    },
+    {
+      "name": "a role is an id",
+      "valid": false,
+      "placeholder": {
+        "id": "name",
+        "label": "Name",
+        "expression": "applicant.name",
+        "role": "The Case"
+      }
+    }
+  ]
+}

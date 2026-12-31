@@ -93,6 +93,8 @@ export type {
 } from '../generated/resource-detail.js'
 
 export * from './data-types.js'
+export * from './texts.js'
+export type { TextOffer, TextSource } from '../generated/text-offer.js'
 export * from './theme-bases.js'
 
 /** A quality rule's severities (wire v8, contract ADR 0010). */
@@ -396,3 +398,5 @@ export function catalogContainerRepository(prefix: string, catalog: CatalogConta
   if (name.length > MAX_CATALOG_CONTAINER_REPOSITORY_LENGTH) throw new Error(`repository name '${name}' is longer than ${MAX_CATALOG_CONTAINER_REPOSITORY_LENGTH} characters`)
   return name
 }
+
+export type { TextContent } from '../generated/text-content.js'

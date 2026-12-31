@@ -495,3 +495,54 @@ document-detail:
         $ref: '../components/responses/auth-errors.yaml#/ForbiddenError'
       '404':
         $ref: '../components/responses/problem-responses.yaml#/NotFoundError'
+
+text-options:
+  post:
+    operationId: getTextOptions
+    summary: The standard texts a rich-text field of a template offers
+    description: |
+      The standard texts one of a template's rich-text fields offers in the selected variant's
+      language (suite standard texts), for a client to show a person. Select the template, release
+      and variant as `generateDocument` does; generate with the `variant` and `release` the answer
+      names.
+
+      A text reaches the client as `richtext-block-v2` rich text, ready to put in the field's value.
+      What can and cannot be filled in is decided before anyone picks it: a placeholder the
+      template's data can give is a `value` node, filled in when the document is generated from the
+      data it is generated with; one it can never give, and a blank of the text, is a `blank` node
+      the person replaces with words. `placeholders` says which is which, with the value for display
+      where the data sent has one, and `summary` counts them. No expression travels in the data. The
+      client lists the text's `reference` in the value's `attrs.texts` to count its use.
+
+    tags:
+      - Generation
+    x-required-permissions: [DOCUMENT_GENERATE]
+    parameters:
+      - name: tenantKey
+        in: path
+        required: true
+        schema:
+          $ref: '../components/schemas/identifiers.yaml#/TenantKey'
+    requestBody:
+      required: true
+      content:
+        application/vnd.epistola.v2+json:
+          schema:
+            $ref: '../components/schemas/generation.yaml#/TextOptionsRequest'
+    responses:
+      '200':
+        description: What the field offers
+        content:
+          application/vnd.epistola.v2+json:
+            schema:
+              $ref: '../components/schemas/generation.yaml#/TextOptionsResponse'
+      '400':
+        $ref: '../components/responses/problem-responses.yaml#/ValidationFailedError'
+      '401':
+        $ref: '../components/responses/auth-errors.yaml#/UnauthorizedError'
+      '403':
+        $ref: '../components/responses/auth-errors.yaml#/ForbiddenError'
+      '404':
+        $ref: '../components/responses/problem-responses.yaml#/VariantSelectionNotFoundError'
+      '409':
+        $ref: '../components/responses/problem-responses.yaml#/AmbiguousVariantError'

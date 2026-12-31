@@ -284,6 +284,73 @@ function previewDocument(string $baseUrl, stdClass $config): void
     )));
 }
 
+/** Asks for the texts a field offers, sending only the members the scenario sets. */
+function getTextOptions(string $baseUrl, stdClass $config): void
+{
+    $answer = client($baseUrl, $config)->generation()->getTextOptions($config->tenantKey, new Model\TextOptionsRequest(
+        $config->namespace,
+        $config->catalogKey,
+        $config->templateKey,
+        $config->field,
+        ...given($config, 'versionRange', 'data', 'tags', 'query', 'limit'),
+    ));
+    $values = [];
+    $blanks = [];
+    foreach ($answer->texts as $text) {
+        foreach ($text->content as $node) {
+            textNodes($node, $values, $blanks);
+        }
+    }
+    $placeholders = [];
+    foreach ($answer->texts as $text) {
+        foreach ($text->placeholders as $placeholder) {
+            $placeholders[] = [$text, $placeholder];
+        }
+    }
+    report($baseUrl, [
+        'release' => show($answer->release),
+        'variant' => show($answer->variant),
+        'language' => show($answer->language),
+        'total' => $answer->total,
+        'textKeys' => join_($answer->texts, fn ($t) => $t->key),
+        'textCatalogs' => join_($answer->texts, fn ($t) => $t->catalog),
+        'textDescriptions' => join_($answer->texts, fn ($t) => $t->description, '|'),
+        'placeholders' => join_($placeholders, fn ($p) => $p[0]->key . '/' . $p[1]->id . ':' . show($p[1]->status)),
+        'placeholderValues' => join_($placeholders, fn ($p) => $p[1]->value, '|'),
+        'summaries' => join_($answer->texts, fn ($t) => "$t->key={$t->summary->found}+{$t->summary->missing}+{$t->summary->blanks}"),
+        'references' => join_($answer->texts, fn ($t) => $t->reference->text . '@' . show($t->reference->catalog)),
+        'contentValues' => implode(',', $values),
+        'contentBlanks' => implode('|', $blanks),
+    ]);
+}
+
+/**
+ * Walks rich text depth first: each `value` node as `text/id:marks`, each `blank` node's label.
+ *
+ * @param list<string> $values
+ * @param list<string> $blanks
+ */
+function textNodes(mixed $node, array &$values, array &$blanks): void
+{
+    if (is_array($node)) {
+        $node = (object) $node;
+    }
+    if (!$node instanceof stdClass) {
+        return;
+    }
+    $attrs = (object) ($node->attrs ?? []);
+    $type = $node->type ?? null;
+    if ($type === 'value') {
+        $marks = implode('+', array_map(fn ($mark) => ((object) $mark)->type, $node->marks ?? [])) ?: 'none';
+        $values[] = show($attrs->text ?? null) . '/' . show($attrs->id ?? null) . ":$marks";
+    } elseif ($type === 'blank') {
+        $blanks[] = show($attrs->label ?? null);
+    }
+    foreach ($node->content ?? [] as $child) {
+        textNodes($child, $values, $blanks);
+    }
+}
+
 function getGenerationJobStatus(string $baseUrl, stdClass $config): void
 {
     $job = client($baseUrl, $config)->generation()->getGenerationJobStatus($config->tenantKey, $config->requestId);

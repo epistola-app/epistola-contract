@@ -76,5 +76,8 @@ def test_the_validation_codes_are_generated_with_their_documented_values():
     assert KnownValidationCodes.CATALOG_DATA_TYPE_MISSING == "catalog-data-type-missing"
     assert KnownValidationCodes.CONTEXT_TOO_LARGE == "context-too-large"
     assert KnownValidationCodes.INTERACTIVE_GENERATION_UNAVAILABLE == "interactive-generation-unavailable"
-    assert len(KnownValidationCodes.ALL) == 73
+    assert KnownValidationCodes.TEXT_VALUE_MISSING == "text-value-missing"
+    assert KnownValidationCodes.TEXT_VALUE_UNKNOWN == "text-value-unknown"
+    assert KnownValidationCodes.TEXT_BLANK_UNFILLED == "text-blank-unfilled"
+    assert len(KnownValidationCodes.ALL) == 76
     assert len(set(KnownValidationCodes.ALL)) == len(KnownValidationCodes.ALL)
