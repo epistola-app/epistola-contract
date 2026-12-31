@@ -745,7 +745,7 @@ public final class Driver {
                 .templateKey(config.getString("templateKey"))
                 .field(config.getString("field"))
                 .versionRange(optional(config, "versionRange"))
-                .data(config.containsKey("data") && !config.isNull("data") ? config.getJsonObject("data") : null)
+                .data(config.containsKey("data") && !config.isNull("data") ? Client.data(config.getJsonObject("data")) : null)
                 .tags(config.containsKey("tags") && !config.isNull("tags")
                         ? config.getJsonArray("tags").getValuesAs(jakarta.json.JsonString.class).stream().map(jakarta.json.JsonString::getString).toList()
                         : null)
@@ -763,7 +763,7 @@ public final class Driver {
                 textNodes(node, values, blanks);
             }
             for (TextOptionPlaceholder placeholder : text.getPlaceholders()) {
-                placeholders.add(text.getKey() + "/" + placeholder.getId() + ":" + placeholder.getStatus().value());
+                placeholders.add(text.getKey() + "/" + placeholder.getId() + ":" + String.valueOf(placeholder.getStatus()));
                 placeholderValues.add(placeholder.getValue() == null ? "null" : placeholder.getValue());
             }
         }
