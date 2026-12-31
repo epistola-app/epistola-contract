@@ -9,6 +9,7 @@ path = [
   "**/*.md",
   "**/*.html",
   "**/*.xml",
+  "**/composer.lock",
   "**/*.yaml",
   "**/*.yml",
   "*.json",

@@ -6,18 +6,18 @@ SPDX-License-Identifier: EUPL-1.2
 
 # Client conformance suite
 
-Six clients — Kotlin/Spring, Jakarta EE, Java, .NET, Python, Node.js — talk to one server. Their
+Seven clients — Kotlin/Spring, Jakarta EE, Java, .NET, Python, Node.js, PHP — talk to one server. Their
 internals differ and should: each is idiomatic for its platform, and each generates its models with
 a different generator. What must *not* differ is what the server sees. This suite pins that.
 
 ```bash
 pnpm install                       # once
-node src/run.mjs --client kotlin   # kotlin | kotlin-spring4 | jakarta | java | dotnet | python | node
+node src/run.mjs --client kotlin   # kotlin | kotlin-spring4 | jakarta | java | dotnet | python | node | php
 node src/run.mjs --list            # what the scenarios are
 node src/run.mjs --client python --scenario collect-backoff-floor
 ```
 
-Or `make conformance` from the repository root, which runs all six.
+Or `make conformance` from the repository root, which runs every one.
 
 ## How it works
 
@@ -175,7 +175,7 @@ seconds. It needs the bundled spec — run `make bundle` first, which `make conf
 
 ## Adding a scenario
 
-Write a YAML file in `scenarios/`. Nothing else changes — the five drivers already implement the
+Write a YAML file in `scenarios/`. Nothing else changes — the drivers already implement the
 actions, so a new scenario written once is enforced against every client immediately.
 
 ```yaml
@@ -241,8 +241,8 @@ skipped with the reason rather than passing quietly.
 ## Fixtures are contract-shaped, and checked
 
 Scripted responses are validated against the spec's response schema when the scenario loads, before
-anything is built or run. A wrong fixture does not fail honestly otherwise — it surfaces as six
-different clients failing to deserialize, in as many dialects, minutes into a run. That happened three
+anything is built or run. A wrong fixture does not fail honestly otherwise — it surfaces as every
+client failing to deserialize, each in its own dialect, minutes into a run. That happened three
 times while these scenarios were being written, and the check found twenty-seven more: every collect
 fixture was missing `templateId` and `completedAt` on its result lines and `lastSequence` on its
 meta line, which the clients parse leniently enough to have never noticed.

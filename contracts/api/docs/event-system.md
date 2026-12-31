@@ -27,7 +27,7 @@ This leaves several important use-cases unserved:
 1. Deliver a batched stream of domain events to interested consumers with low latency.
 2. Support filtering so consumers receive only events relevant to them (by resource type, catalog, template, environment, etc.).
 3. Work correctly when both the server and client are horizontally scaled to multiple instances.
-4. Remain expressible in OpenAPI 3.1 and compatible with the generated clients (Kotlin, Jakarta EE, Java, .NET, Python and Node.js) and server stubs (Spring Boot 4 interfaces).
+4. Remain expressible in OpenAPI 3.1 and compatible with the generated clients (Kotlin, Jakarta EE, Java, .NET, Python, Node.js and PHP) and server stubs (Spring Boot 4 interfaces).
 5. Provide at-least-once delivery guarantees with idempotency support so consumers can safely retry.
 
 ### Non-goals
@@ -881,7 +881,7 @@ For Epistola's current use-cases (cache invalidation, workflow orchestration, au
 3. Reference both from `contracts/api/openapi.yaml`.
 4. Add an `Events` tag.
 5. Register the `cursor-expired` problem type (Appendix B) in `x-problem-types` and `docs/error-types.md`.
-6. Add the feed to every client and the conformance suite: a driver action in all five drivers and a scenario, then run `make lint`, `make build` and `make conformance`.
+6. Add the feed to every client and the conformance suite: a driver action in every driver and a scenario, then run `make lint`, `make build` and `make conformance`.
 7. Server implementation: append events to a database table on each mutating operation, expose the query endpoint.
 
 ---

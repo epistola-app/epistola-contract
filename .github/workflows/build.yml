@@ -352,6 +352,75 @@ jobs:
         working-directory: contracts/api/conformance
         run: node src/run.mjs --client node
 
+  # PHP client build. The client's php.sh uses the runner's own PHP when it is 8.5 or later, and the
+  # official Composer image otherwise.
+  php-client:
+    name: PHP Client
+    needs: spec-validation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Download bundled spec
+        uses: actions/download-artifact@v7
+        with:
+          name: openapi-spec
+          path: contracts/api/build
+
+      - name: Setup tools
+        uses: ./.github/actions/setup-build-tools
+        with:
+          install-npm-deps: 'true'
+          npm-working-directory: contracts/api/tools
+
+      - name: Generate, analyse and test
+        working-directory: contracts/api/clients/php
+        run: |
+          ./generate.sh
+          ./php.sh composer validate --strict
+          ./php.sh composer install --no-interaction
+          ./php.sh composer analyse
+          ./php.sh composer test
+
+      # The newest PHP too. Its image has no mbstring, which PHPUnit needs and the client does not.
+      - name: Test with PHP 8.6
+        working-directory: contracts/api/clients/php
+        run: |
+          # With Podman, which php.sh prefers where both are installed, as here.
+          podman build -t localhost/php-8.6-mbstring - <<'DOCKERFILE'
+          FROM docker.io/library/php:8.6-cli
+          RUN apt-get update && apt-get install -y libonig-dev && docker-php-ext-install mbstring
+          DOCKERFILE
+          EPISTOLA_PHP_IMAGE=localhost/php-8.6-mbstring ./php.sh vendor/bin/phpunit
+
+      - name: Pack and install the package
+        working-directory: contracts/api/clients/php
+        run: ./pack.sh 0.0.0-dev
+
+      - name: Install conformance harness
+        working-directory: contracts/api/conformance
+        run: pnpm install --frozen-lockfile
+
+      - name: Cross-client conformance
+        working-directory: contracts/api/conformance
+        run: node src/run.mjs --client php
+
+      # A host's own HTTP client must send the same requests.
+      - name: Conformance over Guzzle 8 and Symfony's client
+        working-directory: contracts/api/conformance
+        run: |
+          EPISTOLA_TRANSPORT=guzzle node src/run.mjs --client php
+          EPISTOLA_TRANSPORT=symfony node src/run.mjs --client php
+
+      # Last, because it changes what is installed. Nextcloud ships Guzzle 7.
+      - name: Test and conformance with Guzzle 7
+        run: |
+          cd contracts/api/clients/php
+          ./php.sh composer update guzzlehttp/guzzle --with 'guzzlehttp/guzzle:^7' --with-all-dependencies --no-interaction
+          ./php.sh vendor/bin/phpunit
+          cd ../../conformance
+          EPISTOLA_TRANSPORT=guzzle node src/run.mjs --client php
 
   # Editor model build (no OpenAPI spec dependency)
   epistola-catalog:
