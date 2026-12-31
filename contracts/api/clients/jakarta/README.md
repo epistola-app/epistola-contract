@@ -2,7 +2,8 @@
 
 Java client library for the [Epistola](https://github.com/epistola-app/epistola-contract) document
 generation API, for applications running on a **Jakarta EE application server** — WildFly, Open
-Liberty, Payara, Quarkus — where Spring is not on the classpath and never will be.
+Liberty, Payara, Quarkus — where Spring is not on the classpath and never will be. For a Java
+application without such a server there is the [Java client](../java/README.md).
 
 Generated from the OpenAPI contract with [OpenAPI Generator](https://openapi-generator.tech/)
 (`java` / `microprofile`), with hand-written glue for identity, authentication, error handling,
@@ -604,11 +605,12 @@ It is excluded from `./gradlew build` and from CI because it pulls a WildFly ima
 | Kotlin / Spring Boot 3 (deprecated) | `app.epistola.contract:client-spring3-restclient` | Spring `RestClient` | Jackson 2 |
 | Kotlin / Spring Boot 4 | `app.epistola.contract:client-spring4-restclient` | Spring `RestClient` | Jackson 3 |
 | **Jakarta EE** | **`app.epistola.contract:client-jakarta`** | **MicroProfile Rest Client** | **JSON-B** |
+| Java, no framework | `app.epistola.contract:client-java` | the JDK's `HttpClient` | Jackson 2 |
 | .NET 8 | `Epistola.Contract.Client` | `HttpClient` | Newtonsoft.Json |
 | Python | `epistola-client` | `urllib3` | Pydantic |
 | Node.js | `@epistola.app/epistola-client` | the platform's `fetch` | the platform's `JSON` |
 
-All five are generated from the same spec and carry the same conventions: identity headers, the
+All are generated from the same spec and carry the same conventions: identity headers, the
 problem-type registry, the result-collection protocol, contract-constraint validation.
 
 Release history: [CHANGELOG.md](../../../../CHANGELOG.md).

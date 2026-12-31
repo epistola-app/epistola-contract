@@ -9,11 +9,8 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
-import java.net.URLConnection;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
-import java.util.Map;
 
 /**
  * Builds the parts of a {@code multipart/form-data} request body.
@@ -37,25 +34,6 @@ import java.util.Map;
  */
 public final class MultipartForm {
 
-    /**
-     * Media types for the file extensions the contract's upload operations accept, so that what the
-     * client declares does not depend on the JDK it runs on.
-     *
-     * <p>{@link URLConnection#guessContentTypeFromName} is the obvious answer and is the fallback
-     * below, but its table grew over time: Java 17 has no entry for {@code .webp}, so a WebP image
-     * would upload as {@code application/octet-stream} there and be rejected as not an image, while
-     * the same code on Java 21 uploaded it correctly.
-     */
-    private static final Map<String, String> CONTRACT_MEDIA_TYPES = Map.of(
-            "png", "image/png",
-            "jpg", "image/jpeg",
-            "jpeg", "image/jpeg",
-            "svg", "image/svg+xml",
-            "webp", "image/webp",
-            "zip", "application/zip");
-
-    private static final String FALLBACK_MEDIA_TYPE = "application/octet-stream";
-
     private final List<EntityPart> parts = new ArrayList<>();
 
     /** A new, empty form. */
@@ -71,7 +49,7 @@ public final class MultipartForm {
         if (file != null) {
             add(EntityPart.withName(name)
                     .fileName(file.getName())
-                    .mediaType(mediaTypeOf(file.getName()))
+                    .mediaType(MediaTypes.of(file.getName()))
                     .content(file));
         }
         return this;
@@ -107,18 +85,6 @@ public final class MultipartForm {
     /** The parts added so far, in the order they were added. */
     public List<EntityPart> build() {
         return List.copyOf(parts);
-    }
-
-    /** The media type a filename implies, falling back to {@code application/octet-stream}. */
-    static String mediaTypeOf(String fileName) {
-        int dot = fileName.lastIndexOf('.');
-        String extension = dot == -1 ? "" : fileName.substring(dot + 1).toLowerCase(Locale.ROOT);
-        String declared = CONTRACT_MEDIA_TYPES.get(extension);
-        if (declared != null) {
-            return declared;
-        }
-        String guessed = URLConnection.guessContentTypeFromName(fileName);
-        return guessed != null ? guessed : FALLBACK_MEDIA_TYPE;
     }
 
     private void add(EntityPart.Builder part) {

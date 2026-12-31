@@ -27,7 +27,7 @@ This leaves several important use-cases unserved:
 1. Deliver a batched stream of domain events to interested consumers with low latency.
 2. Support filtering so consumers receive only events relevant to them (by resource type, catalog, template, environment, etc.).
 3. Work correctly when both the server and client are horizontally scaled to multiple instances.
-4. Remain expressible in OpenAPI 3.1 and compatible with the generated clients (Kotlin, Jakarta EE, .NET, Python, Node.js and PHP) and server stubs (Spring Boot 4 interfaces).
+4. Remain expressible in OpenAPI 3.1 and compatible with the generated clients (Kotlin, Jakarta EE, Java, .NET, Python, Node.js and PHP) and server stubs (Spring Boot 4 interfaces).
 5. Provide at-least-once delivery guarantees with idempotency support so consumers can safely retry.
 
 ### Non-goals

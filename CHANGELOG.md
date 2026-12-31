@@ -35,6 +35,12 @@ libraries.
 
 ### Added
 
+- **A Java client without a framework**, `app.epistola.contract:client-java` (#166), for tools, plugins
+  and applications without Spring or a Jakarta EE server. It uses the JDK's own HTTP client, needs
+  Java 17, and brings Jackson 2 and nothing else. It has the conventions of the other clients and passes
+  the same conformance scenarios, and adds `DocumentGenerator`, which generates one document and waits
+  for it. The jar holds the text of the EUPL, for applications that pass it on. See its
+  [README](contracts/api/clients/java/README.md).
 - **A PHP client, `epistola/client`** (contract ADR 0016, #163), for PHP 8.5 and later. It has no package
   dependencies, and sends its requests with PHP's `curl` extension or with the application's own HTTP client,
   such as Guzzle 7 or 8. It collects results from cron or in a permanent worker. The package is a zip on the

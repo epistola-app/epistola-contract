@@ -7,6 +7,7 @@ This is the **contract-first API repository** for the Epistola document generati
 Epistola is a document template management and generation system. This repository defines the API contract and generates:
 - **Kotlin client** using Spring RestClient (for consuming the API)
 - **Java client** using MicroProfile Rest Client, for Jakarta EE application servers
+- **Java client** using the JDK's `HttpClient` and Jackson 2, for applications without a framework
 - **.NET client** using HttpClient, a **Python client** using urllib3, a **Node.js client**
   (TypeScript, on the platform's `fetch`) and a **PHP client** without package dependencies
 - **Kotlin server stubs** using Spring Boot 4 (for implementing the API)
@@ -32,6 +33,7 @@ epistola-contract/
 │   ├── clients/kotlin-spring-restclient/  # Generated Kotlin client (Spring Boot 3 / Jackson 2), deprecated
 │   ├── clients/kotlin-spring4-restclient/ # The same client for Spring Boot 4 / Jackson 3
 │   ├── clients/jakarta/                   # Generated Jakarta EE client
+│   ├── clients/java/                      # Generated Java client without a framework
 │   ├── clients/dotnet-httpclient/         # Generated .NET client
 │   ├── clients/python-urllib3/            # Generated Python client
 │   ├── clients/nodejs-fetch/              # Generated Node.js client
@@ -54,6 +56,7 @@ make lint          # Validate OpenAPI spec
 make bundle        # Bundle spec into openapi.yaml
 make build         # Build every client, the server stubs and the catalog
 make build-jakarta # Build the Jakarta EE client only
+make build-java    # Build the Java client without a framework only
 make build-node    # Build the Node.js client only
 make build-php     # Build the PHP client only
 make mock          # Start mock server on localhost:4010
@@ -67,8 +70,8 @@ make append-only   # Check members and parameters are only appended within the m
 ### Every contract change updates and tests every client
 
 **A change to the contract is not done until every client is updated for it and tested against
-it** — the Kotlin, Jakarta EE, .NET, Python, Node.js and PHP clients, and the server stubs. This applies
-to every change: new operations, changed schemas, deprecations, media types, parameters, and
+it** — the Kotlin, Jakarta EE, Java, .NET, Python, Node.js and PHP clients, and the server stubs. This
+applies to every change: new operations, changed schemas, deprecations, media types, parameters, and
 headers. It is not done when the spec lints and the modules compile.
 
 - **Updated** covers the hand-written layer, which does not regenerate. That means each client's
@@ -78,8 +81,9 @@ headers. It is not done when the spec lints and the modules compile.
   client that mentions them.
 - **Tested** means each client performs the new or changed behaviour on the wire. Compiling does
   not count: a generated method that compiles can still fail every call, which is exactly what the
-  Kotlin client's binary downloads did. Add the action to **all six** conformance drivers and a
-  scenario in `contracts/api/conformance/scenarios/` (see "Cross-client conformance" below).
+  Kotlin client's binary downloads did. Add the action to **all six** conformance drivers (the two
+  Java clients share one, as do the two Kotlin builds) and a scenario in
+  `contracts/api/conformance/scenarios/` (see "Cross-client conformance" below).
   Adding it to one client's own tests does not count either.
 - Run `make build` and `make conformance`, and report the results per client.
 - **A catalog change is a contract change too.** The server stubs build against the catalog
@@ -245,6 +249,7 @@ Tenant
 
 - Kotlin client: `contracts/api/clients/kotlin-spring-restclient/build/generated/`
 - Jakarta client: `contracts/api/clients/jakarta/build/generated/`
+- Java client: `contracts/api/clients/java/build/generated/`
 - Server: `contracts/api/server-stubs/kotlin-springboot4/build/generated/`
 
 Generated code is NOT committed - rebuilt from spec each time.
@@ -255,16 +260,34 @@ Generated code is NOT committed - rebuilt from spec each time.
 (`apply(from = "$rootDir/../../build-logic/…")`):
 
 - `contract-version.gradle.kts` — group and version, derived from the spec.
-- `contract-spec-model.gradle.kts` — reads the bundled spec into the plain-data model the two
+- `contract-spec-model.gradle.kts` — reads the bundled spec into the plain-data model the JVM
   clients and the server stubs all generate from: problem types, the client-identity registry,
   constrained schemas, and the contract version. Each build emits its own language from that
   model; only the emitted syntax is per-module. Add a constraint keyword or change a registry's
   shape here, not in the individual build files.
 
+- `java-client.gradle.kts` — emits those constants and `ModelValidation` as Java, for both Java
+  clients, each in its own package.
+
+### The two Java clients share source
+
+`clients/java` compiles part of `clients/jakarta`'s source, and the tests that go with it, with the
+package renamed: result collection, template-data validation and the problem types. The lists are in
+its `build.gradle.kts`, and its build refuses a shared file that uses a `jakarta.*` API. So:
+
+- What differs per HTTP or JSON stack belongs in a class each client has of its own, such as
+  `CollectResponse`, not in a shared one.
+- A change to a shared file changes both clients: build both.
+- The conformance driver is shared the same way. What differs is in `Client` and `Reply`, of which
+  each driver directory has its own.
+
+`clients/java` also rewrites part of the generator's output, and its build fails when a rewrite no
+longer matches. After a generator upgrade, read what changed before adapting the rewrite.
+
 ### Shared protocol logic
 
 `contracts/api/protocol-java/` holds the wire-protocol behaviour that is neither generated nor
-language-specific, used by both JVM clients and the server stubs:
+language-specific, used by the JVM clients and the server stubs:
 
 - `PartitionRouting` — the partition math and `routingKeyToMe`
 - `PollBackoff` — the adaptive result-collection polling policy
@@ -276,23 +299,23 @@ language-specific, used by both JVM clients and the server stubs:
   rather than trusting `Content-Encoding`
 
 **It is not published.** Each consumer adds `src/main/java` to its own source set
-(`epistolaProtocolSources` in their builds) and compiles the classes into its own jar, so the
-published surface stays at four artifacts and no consumer gains a coordinate to resolve. Its own
+(`epistolaProtocolSources` in their builds) and compiles the classes into its own jar, so it adds
+nothing to the published surface and no consumer gains a coordinate to resolve. Its own
 Gradle build exists to keep the logic under test in isolation; CI builds it, nothing publishes it.
 
 This rests on an assumption worth stating, because it is what makes source inclusion safe: **an
 application takes one of these artifacts, not two.** It is either a Spring application calling
-Epistola, or a Jakarta EE application calling Epistola, or an implementation of the API — never a
-combination, and never two clients.
+Epistola, or a Jakarta EE application calling Epistola, or a Java application without either, or an
+implementation of the API — never a combination, and never two clients.
 
-All three jars therefore carry `app.epistola.protocol.*` at the same FQCN, which would be a split
+All these jars therefore carry `app.epistola.protocol.*` at the same FQCN, which would be a split
 package if two of them ever met on one classpath. They are released in lockstep so the bytecode
 matches and a flat classpath resolves it harmlessly, but JPMS and OSGi reject split packages
 outright. If a consumer ever genuinely needs two — implementing the API while calling another
 Epistola instance, say — relocate the classes per artifact: a `Copy` with a package-rewriting
 filter over five files in each build, no plugin required.
 
-It is **Java, not Kotlin**, so the Jakarta client does not compile in a dependency on
+It is **Java, not Kotlin**, so the Java clients do not compile in a dependency on
 kotlin-stdlib. It has **no dependencies**; `ProtocolContractTest` asserts that, because whatever it
 gains is gained by every consumer.
 
@@ -308,22 +331,22 @@ are standalone artifacts, and the Jakarta client ships no runtime dependencies a
 
 | Extension | Generates | Into |
 | --- | --- | --- |
-| `x-problem-types` | `KnownProblemSlugs`, the problem-type base URI | Kotlin client, Jakarta client, server stubs |
+| `x-problem-types` | `KnownProblemSlugs`, the problem-type base URI | Kotlin client, Java clients, server stubs |
 | `x-validation-codes` | `KnownValidationCodes` — why a field of a `validation-error` failed: constraint, template and domain codes; the template codes are held to the catalog's `TemplateValidationCodes` | every client, server stubs |
-| `x-client-identity` | `ContractIdentity` — the `X-EP-Node-Id` header name and the `User-Agent` product grammar | Kotlin client, Jakarta client, server stubs |
-| the registry's problem schemas | `ProblemExtensionMembers` — the members each problem body adds to the RFC 9457 base (`errors`, `validationErrors`) | Kotlin client, Jakarta client, server stubs |
-| the operations' content types | `ContractMediaTypes` — the versioned vendor media types, which carry the API major version | Kotlin client, Jakarta client (and the server build's `produces` rewrite) |
+| `x-client-identity` | `ContractIdentity` — the `X-EP-Node-Id` header name and the `User-Agent` product grammar | Kotlin client, Java clients, server stubs |
+| the registry's problem schemas | `ProblemExtensionMembers` — the members each problem body adds to the RFC 9457 base (`errors`, `validationErrors`) | Kotlin client, Java clients, server stubs |
+| the operations' content types | `ContractMediaTypes` — the versioned vendor media types, which carry the API major version | Kotlin client, Java clients (and the server build's `produces` rewrite) |
 
 The clients write those headers and the server parses them, so a divergence would make every
 request from that client unidentifiable with nothing else to catch it. When you change one of
-these registries, expect tests in all three modules to fail — they pin the literals on purpose.
+these registries, expect tests in all these modules to fail — they pin the literals on purpose.
 
 ### The problem-type registry and code that follows it
 
 The machine-readable problem-type registry is the **`x-problem-types` extension** at the top
 of `contracts/api/openapi.yaml`. Automation keeps most consumers aligned with it:
 
-- `KnownProblemSlugs` is **generated** from it in all three JVM modules — both clients and the
+- `KnownProblemSlugs` is **generated** from it in every JVM module — the clients and the
   server stubs (`generateProblemSlugs` task in each build). Do not edit them by hand.
 - `contracts/api/scripts/check-error-registry.sh` (run by `make lint` and CI) fails when
   `contracts/api/docs/error-types.md` disagrees with `x-problem-types`.
@@ -349,6 +372,8 @@ When you add, rename, or change a problem `type`, update in the same change:
   (with an `isXxxProblem` flag, following `errors`/`validationErrors`).
 - **Jakarta client**: the same, in `ProblemDetailParser.parse` and `ProblemDetailException`
   (`app.epistola.client.jakarta.error`).
+- **Java client**: the same, in the classes of those names in `app.epistola.client.java.error`. Keep
+  the getters equal to the Jakarta client's: `ProblemDetailParserTest` is shared.
 - **Node.js client**: the same, in `src/error/problemDetailParser.ts` and
   `ProblemDetailException`; the member names come from the generated `ProblemExtensionMembers`.
 - **PHP client**: the same, in `ProblemDetailException` (`src/Exception/`).
@@ -421,14 +446,14 @@ The spec is validated with Redocly using these rules:
 
 ### Cross-client conformance
 
-`contracts/api/conformance/` holds the suite that keeps the six clients behaving the same way to
+`contracts/api/conformance/` holds the suite that keeps the clients behaving the same way to
 one server. A scripted server plays a scenario's responses back, records every request, and judges
 that record against the scenario; each client contributes a driver that asks the server what to do
 and **asserts nothing**.
 
 The expectations therefore live in exactly one place, `conformance/scenarios/*.yaml`, and a scenario
-written once is enforced against all six clients. That is the point: six separate test suites
-cannot hold six clients to one behaviour, because nothing keeps them in step.
+written once is enforced against every client. That is the point: separate test suites
+cannot hold the clients to one behaviour, because nothing keeps them in step.
 
 When you change anything both sides of the wire agree on — an identity header, a media type, the
 collect request shape, the backoff policy, an auth scheme — add or update a scenario. Do **not** add

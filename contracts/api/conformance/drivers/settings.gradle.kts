@@ -13,14 +13,16 @@ rootProject.name = "conformance-drivers"
 
 // Named with the -driver suffix because an included build and a project of the main build may not
 // share a name, and the Jakarta client's build is itself called "jakarta".
-include("kotlin-driver", "kotlin-spring4-driver", "jakarta-driver")
+include("kotlin-driver", "kotlin-spring4-driver", "jakarta-driver", "java-driver")
 project(":kotlin-driver").projectDir = file("kotlin")
 project(":kotlin-spring4-driver").projectDir = file("kotlin-spring4")
 project(":jakarta-driver").projectDir = file("jakarta")
+project(":java-driver").projectDir = file("java")
 
 includeBuild("../../clients/kotlin-spring-restclient")
 includeBuild("../../clients/kotlin-spring4-restclient")
 includeBuild("../../clients/jakarta")
+includeBuild("../../clients/java")
 
 dependencyResolutionManagement {
     versionCatalogs {

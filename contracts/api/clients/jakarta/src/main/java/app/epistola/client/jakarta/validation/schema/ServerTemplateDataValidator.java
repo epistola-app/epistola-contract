@@ -23,7 +23,7 @@ import java.util.List;
  *
  * <p><strong>Server floor.</strong> {@code validateTemplateData} arrived with contract
  * <strong>1.4.0</strong>. Against an older server the call fails like any other unknown operation,
- * as an {@link app.epistola.client.jakarta.api.ApiException}; it is not degraded into "valid",
+ * as an {@code ApiException}; it is not degraded into "valid",
  * because silently reporting unvalidated data as acceptable is worse than failing.
  */
 public class ServerTemplateDataValidator implements TemplateDataValidator {

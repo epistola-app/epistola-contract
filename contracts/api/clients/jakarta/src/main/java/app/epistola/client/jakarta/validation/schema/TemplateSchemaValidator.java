@@ -45,10 +45,11 @@ public class TemplateSchemaValidator {
     /**
      * Validates {@code data} against the template's data contract.
      *
+     * <p>A validator that asks the server throws an {@code ApiException} when that call fails —
+     * including against a server older than contract 1.4.0, which does not offer
+     * {@code validateTemplateData}.
+     *
      * @throws TemplateDataValidationException when the data does not fit the contract
-     * @throws app.epistola.client.jakarta.api.ApiException when the validator reaches the server
-     *     and the call fails — including against a server older than contract 1.4.0, which does not
-     *     offer {@code validateTemplateData}
      */
     public void validate(
             String tenantKey, String registry, String namespace, String catalogKey, String templateKey, Object data) {

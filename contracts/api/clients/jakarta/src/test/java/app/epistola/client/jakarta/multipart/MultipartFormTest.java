@@ -12,7 +12,6 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
-import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -76,30 +75,6 @@ class MultipartFormTest {
                 .build();
 
         assertTrue(parts.isEmpty(), "an unset optional field must not reach the wire at all");
-    }
-
-    /**
-     * The JDK's own table is not enough: Java 17 has no entry for {@code .webp}, so relying on it
-     * would upload a WebP image as {@code application/octet-stream} there and have the server reject
-     * it as not an image, while the same code worked on a newer JDK.
-     */
-    @Test
-    void the_media_type_of_every_uploadable_type_is_known_on_every_jdk() {
-        Map.of(
-                        "logo.png", "image/png",
-                        "photo.jpg", "image/jpeg",
-                        "photo.jpeg", "image/jpeg",
-                        "mark.svg", "image/svg+xml",
-                        "picture.webp", "image/webp",
-                        "catalog.zip", "application/zip",
-                        "LOGO.PNG", "image/png")
-                .forEach((fileName, mediaType) -> assertEquals(mediaType, MultipartForm.mediaTypeOf(fileName), fileName));
-    }
-
-    @Test
-    void an_unknown_extension_falls_back_to_octet_stream() {
-        assertEquals("application/octet-stream", MultipartForm.mediaTypeOf("mystery.qqq"));
-        assertEquals("application/octet-stream", MultipartForm.mediaTypeOf("no-extension"));
     }
 
     @Test

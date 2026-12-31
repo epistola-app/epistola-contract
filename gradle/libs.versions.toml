@@ -14,6 +14,10 @@
 # them supplies the implementation, and an EE 11 server still accepts code
 # compiled against them. Every jakarta-* / microprofile-* entry below is a
 # `compileOnly` dependency — nothing here is ever shipped in the jar.
+#
+# The Java client (artifact `client-java`) ships Jackson 2 and nothing else. It is
+# for applications without a framework and for plugins, whose hosts mostly have
+# Jackson 2; its README names the oldest version it works with.
 
 [versions]
 kotlin = "2.4.20"

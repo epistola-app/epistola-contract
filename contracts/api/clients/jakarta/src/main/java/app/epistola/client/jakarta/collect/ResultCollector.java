@@ -4,7 +4,6 @@
 
 package app.epistola.client.jakarta.collect;
 
-import app.epistola.client.jakarta.EpistolaJson;
 import app.epistola.client.jakarta.model.CollectMeta;
 import app.epistola.client.jakarta.model.CollectRequest;
 import app.epistola.client.jakarta.model.GenerationResult;
@@ -12,7 +11,6 @@ import app.epistola.client.jakarta.model.PartitionAssignment;
 import app.epistola.protocol.Compression;
 import app.epistola.protocol.PartitionRouting;
 import app.epistola.protocol.PollBackoff;
-import jakarta.ws.rs.core.Response;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
@@ -72,10 +70,12 @@ import java.util.function.Consumer;
  * collector.start();  // blocks, runs the adaptive poll loop
  * }</pre>
  *
- * <p>In a Jakarta EE application, run {@link #start()} on a managed thread
- * ({@code ManagedExecutorService}) or drive {@link #collectOnce()} from a
- * {@code @Schedule} timer — never on an unmanaged {@code new Thread(...)}.
+ * <p>In an application server, run {@link #start()} on a managed thread
+ * ({@code ManagedExecutorService}) or drive {@link #collectOnce()} from the server's own timer
+ * ({@code @Schedule}) — never on an unmanaged {@code new Thread(...)}.
  */
+// Shared source: client-java compiles this file too, under its own package. What differs between the
+// two is in CollectResponse and GenerationCollectApi, so keep JAX-RS and JSON-B out of here.
 public final class ResultCollector {
 
     private final GenerationCollectApi collectApi;
@@ -321,9 +321,8 @@ public final class ResultCollector {
             request.setAcknowledgeUpTo(lastAcknowledgedSequence);
         }
 
-        try (Response response =
-                collectApi.collectGenerationResults(tenantKey, Compression.acceptEncoding(), request)) {
-            InputStream body = response.readEntity(InputStream.class);
+        try (CollectResponse response = CollectResponse.request(collectApi, tenantKey, request)) {
+            InputStream body = response.body();
             if (body == null) {
                 return new CollectResult(0, false);
             }
@@ -339,7 +338,7 @@ public final class ResultCollector {
                     if (line.isBlank()) {
                         continue;
                     }
-                    GenerationResult result = EpistolaJson.jsonb().fromJson(line, GenerationResult.class);
+                    GenerationResult result = CollectResponse.readLine(line, GenerationResult.class);
                     if (result.getSequence() == null) {
                         // Only the trailing _meta line lacks a sequence; re-read it as such.
                         hasMore = applyMeta(line);
@@ -364,7 +363,7 @@ public final class ResultCollector {
     }
 
     private boolean applyMeta(String line) {
-        CollectMeta meta = EpistolaJson.jsonb().fromJson(line, CollectMeta.class);
+        CollectMeta meta = CollectResponse.readLine(line, CollectMeta.class);
         PartitionAssignment assignment = meta.getPartitions();
         if (assignment != null && !Objects.equals(partitionAssignment, assignment)) {
             PartitionAssignment previous = partitionAssignment;
@@ -417,7 +416,7 @@ public final class ResultCollector {
         private MetricsListener metricsListener;
         private boolean registerShutdownHook = true;
 
-        /** The collect endpoint — inject {@code @RestClient GenerationCollectApi} or build one. */
+        /** The collect endpoint; {@link GenerationCollectApi} says how to get one. */
         public Builder collectApi(GenerationCollectApi collectApi) {
             this.collectApi = collectApi;
             return this;

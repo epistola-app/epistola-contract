@@ -12,7 +12,6 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import app.epistola.client.jakarta.EpistolaRestClients;
 import app.epistola.client.jakarta.StubServer;
 import app.epistola.client.jakarta.error.ProblemDetailException;
 import app.epistola.client.jakarta.model.GenerationResult;
@@ -35,9 +34,11 @@ import java.util.zip.GZIPOutputStream;
 import org.junit.jupiter.api.Test;
 
 /**
- * Drives the collector against a stub server through a real MicroProfile Rest Client, because the
+ * Drives the collector against a stub server through the client's real HTTP stack, because the
  * things that go wrong here — the acknowledgement cursor, redelivery after a handler failure,
  * decompression, the trailing meta line — are all properties of what actually crosses the wire.
+ *
+ * <p>Shared source: {@code client-java} runs this test too, on its own {@link CollectorClient}.
  */
 class ResultCollectorTest {
 
@@ -155,13 +156,13 @@ class ResultCollectorTest {
                         .catalogKey("letters")
                         .templateKey("objection-decision")
                         .data(handled.get(0).getData());
-        String sent = app.epistola.client.jakarta.EpistolaJson.jsonb().toJson(request);
+        String sent = CollectorClient.write(request);
 
-        jakarta.json.JsonValue sentData = jakarta.json.Json.createReader(new java.io.StringReader(sent))
-                .readObject().get("data");
-        jakarta.json.JsonValue receivedData = jakarta.json.Json.createReader(new java.io.StringReader(INTERACTIVE_DATA))
-                .readValue();
-        assertEquals(receivedData, sentData, "every value is sent back as received: " + sent);
+        assertEquals(
+                CollectorClient.parse("{\"namespace\":\"acme-corp\",\"catalogKey\":\"letters\","
+                        + "\"templateKey\":\"objection-decision\",\"data\":" + INTERACTIVE_DATA + "}"),
+                CollectorClient.parse(sent),
+                "every value is sent back as received: " + sent);
         assertEquals(List.of(), handled.get(0).getEditedFields());
     }
 
@@ -176,7 +177,7 @@ class ResultCollectorTest {
             ProblemDetailException error =
                     assertThrows(ProblemDetailException.class, () -> collector(stub, handled::add).collectOnce());
 
-            assertEquals(403, error.getResponse().getStatus());
+            assertEquals(403, error.getStatusCode());
             assertEquals("Insufficient permissions", error.getProblem().getDetail());
             assertTrue(handled.isEmpty());
         }
@@ -548,7 +549,7 @@ class ResultCollectorTest {
     }
 
     private static GenerationCollectApi collectApi(StubServer stub) {
-        return EpistolaRestClients.builder().baseUri(stub.baseUri()).build().api(GenerationCollectApi.class);
+        return CollectorClient.collectApi(stub);
     }
 
     private static byte[] gzip(String content) {
