@@ -65,7 +65,7 @@ epistola-contract/
 │   │   ├── openapi.yaml               # Authored REST API entry point
 │   │   ├── paths/                     # Endpoint definitions
 │   │   ├── components/                # API schemas and responses
-│   │   ├── clients/                   # Kotlin, Jakarta EE, .NET, Python, and Node.js clients
+│   │   ├── clients/                   # Kotlin, Jakarta EE, .NET, Python, Node.js, and PHP clients
 │   │   ├── server-stubs/              # Generated server contracts
 │   │   ├── docs/                      # API design documentation
 │   │   └── tools/                     # Pinned API build tools
@@ -163,7 +163,7 @@ This will:
 ## Generated Artifacts
 
 **Take one per application.** An application either calls Epistola — with the Kotlin, Jakarta EE,
-.NET, Python or Node.js client matching its runtime — or implements the API with the server stubs.
+.NET, Python, Node.js or PHP client matching its runtime — or implements the API with the server stubs.
 It is not expected to hold two.
 
 The three JVM artifacts rely on that: each compiles in its own copy of the shared wire-protocol
@@ -238,6 +238,14 @@ A Node.js 22.12+ client library, shipped as an ES module with TypeScript declara
   problem-detail handling, NDJSON result collection with gzip/zstd, and client-side JSON-Schema validation
 - The `Accept` header each operation is declared with, derived from a generated table of the
   contract's operations — the generator sets none, and Node's `fetch` would send `*/*`
+
+### PHP Client (`epistola/client`)
+
+A PHP 8.5+ client library without package dependencies, so it cannot clash with what the application it runs
+in ships. It has:
+- `ext-curl` for requests, or the application's own HTTP client (Guzzle, Symfony, any PSR-18 client)
+- Identity headers, API-key auth (and experimental self-signed JWT auth), RFC 9457 problem-detail handling,
+  and result collection from cron or in a permanent worker
 
 ### Portable Catalog (`app.epistola.contract:epistola-catalog` / `@epistola.app/epistola-catalog`)
 
@@ -592,7 +600,7 @@ gpg --verify epistola.app-epistola-catalog-2.2.0.tgz.asc epistola.app-epistola-c
 It must say `Good signature` and show the fingerprint above. The warning that the key is not certified
 only means that you have not marked it as trusted yourself.
 
-npm, NuGet and pip do not look at these signatures. A lock file with checksums does notice when a
+npm, NuGet, pip and Composer do not look at these signatures. A lock file with checksums does notice when a
 package changes after you first installed it.
 
 ### Gradle
@@ -691,6 +699,32 @@ See the [Node.js client README](contracts/api/clients/nodejs-fetch/README.md) fo
 problem-detail error handling (`typeSlug` / `KnownProblemSlugs`), NDJSON result collection,
 and client-side schema validation.
 
+### PHP Client (Composer)
+
+Put `epistola-client-php-<version>.zip` from the [GitHub release](https://github.com/epistola-app/epistola-contract/releases)
+in a folder `packages` of your project:
+
+```bash
+composer config repositories.epistola artifact packages
+composer config repositories.packagist.org \
+  '{"type": "composer", "url": "https://repo.packagist.org", "exclude": ["epistola/*"]}'
+composer require epistola/client
+```
+
+The second command keeps Composer from looking for it on Packagist, where the name is not ours yet.
+
+```php
+use Epistola\Client\Auth\ApiKey;
+use Epistola\Client\EpistolaClient;
+use Epistola\Client\Identity\ClientIdentity;
+
+$epistola = new EpistolaClient('https://api.epistola.app/api', new ClientIdentity('my-server'), new ApiKey('epk_...'));
+$templates = $epistola->templates();
+```
+
+See the [PHP client README](contracts/api/clients/php/README.md) for collecting results, using your own HTTP
+client, and error handling.
+
 ### Kotlin Server (Gradle)
 
 ```kotlin
@@ -727,6 +761,7 @@ All artifacts are built and tested in parallel via GitHub Actions:
 5. **.NET Client**: Generates, builds, and tests the HttpClient-based client
 6. **Python Client**: Generates, builds, and tests the urllib3-based client
 7. **Node.js Client**: Generates, builds, and tests the fetch-based client
+8. **PHP Client**: Generates, analyses, and tests the client, also over Guzzle and Symfony's HTTP client
 
 ## License
 

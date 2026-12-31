@@ -25,6 +25,8 @@ LINE_COMMENT_EXTENSIONS = {
     ".kt": "//",
     ".kts": "//",
     ".mjs": "//",
+    ".neon": "#",
+    ".php": "//",
     ".py": "#",
     ".sh": "#",
     ".ts": "//",
@@ -74,6 +76,7 @@ SKIP_EXTENSIONS = {
     ".html",
     ".jar",
     ".json",
+    ".lock",
     ".md",
     ".properties",
     ".props",
@@ -121,6 +124,9 @@ def insertion_offset(text: str) -> int:
         first_newline = text.find("\n")
         if first_newline != -1:
             return first_newline + 1
+    if text.startswith("<?php\n"):
+        # A comment before the opening tag would be output.
+        return len("<?php\n\n") if text.startswith("<?php\n\n") else len("<?php\n")
     return 0
 
 
