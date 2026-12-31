@@ -29,7 +29,10 @@ final class ContractRegistryTest extends TestCase
         self::assertSame('epistola-contract', ContractIdentity::CONTRACT_PRODUCT);
         self::assertSame('application/vnd.epistola.v2+json', ContractMediaTypes::VENDOR_JSON);
         self::assertSame('application/vnd.epistola.v2+ndjson', ContractMediaTypes::VENDOR_NDJSON);
-        self::assertCount(73, new \ReflectionClass(KnownValidationCodes::class)->getConstants());
+        self::assertSame('text-value-missing', KnownValidationCodes::TEXT_VALUE_MISSING);
+        self::assertSame('text-value-unknown', KnownValidationCodes::TEXT_VALUE_UNKNOWN);
+        self::assertSame('text-blank-unfilled', KnownValidationCodes::TEXT_BLANK_UNFILLED);
+        self::assertCount(76, new \ReflectionClass(KnownValidationCodes::class)->getConstants());
         // 41 problem types and the type base.
         self::assertCount(42, new \ReflectionClass(KnownProblemSlugs::class)->getConstants());
     }
