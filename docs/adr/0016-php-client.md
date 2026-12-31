@@ -195,7 +195,8 @@ The source, tests and pull requests are in this repository, as for every client.
 ## To decide
 
 - [x] **The package name** is `epistola/client`.
-- [ ] **When to go to Packagist**, and with it the second repository (decision 7).
+- [ ] **When to go to Packagist**, and with it the second repository (decision 7). Until the name `epistola` is
+  ours there, the install steps tell Composer not to look for it on Packagist.
 - [ ] **PHP 8.5 as the minimum** (decision 2). The Nextcloud app allows 8.3 today and would have to raise its own.
 - [ ] **No checking of model constraints before sending** (decision 6), which other clients offer.
 - [ ] **Acknowledging once** (decision 4) is what the PHP client does. Should the other clients, which

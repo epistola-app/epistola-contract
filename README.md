@@ -706,8 +706,12 @@ in a folder `packages` of your project:
 
 ```bash
 composer config repositories.epistola artifact packages
+composer config repositories.packagist.org \
+  '{"type": "composer", "url": "https://repo.packagist.org", "exclude": ["epistola/*"]}'
 composer require epistola/client
 ```
+
+The second command keeps Composer from looking for it on Packagist, where the name is not ours yet.
 
 ```php
 use Epistola\Client\Auth\ApiKey;

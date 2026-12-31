@@ -18,8 +18,13 @@ It is not on Packagist yet. Take `epistola-client-php-<version>.zip` from the
 
 ```bash
 composer config repositories.epistola artifact packages
+composer config repositories.packagist.org \
+  '{"type": "composer", "url": "https://repo.packagist.org", "exclude": ["epistola/*"]}'
 composer require epistola/client
 ```
+
+The second command keeps Composer from looking for `epistola/client` on Packagist when the zip is not in the
+folder. The name is not ours there yet, so what it finds could be anyone's.
 
 Composer needs the `zip` extension for this. For a pre-release, name its version:
 `composer require epistola/client:2.2.0-rc.4`. The zip is signed; see
