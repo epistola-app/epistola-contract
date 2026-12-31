@@ -65,7 +65,7 @@ epistola-contract/
 │   │   ├── openapi.yaml               # Authored REST API entry point
 │   │   ├── paths/                     # Endpoint definitions
 │   │   ├── components/                # API schemas and responses
-│   │   ├── clients/                   # Kotlin, Jakarta EE, .NET, Python, Node.js, and PHP clients
+│   │   ├── clients/                   # Kotlin, Jakarta EE, Java, .NET, Python, Node.js, and PHP clients
 │   │   ├── server-stubs/              # Generated server contracts
 │   │   ├── docs/                      # API design documentation
 │   │   └── tools/                     # Pinned API build tools
@@ -146,6 +146,17 @@ cd contracts/api/clients/jakarta
 This generates MicroProfile Rest Client interfaces and JSON-B models from the bundled
 spec, compiles them together with the hand-written conventions, and runs the tests.
 
+### Build Java Client
+
+```bash
+cd contracts/api/clients/java
+./gradlew build
+```
+
+This generates the operations and models on the JDK's HTTP client, compiles them together with the
+hand-written conventions, some of which it takes from the Jakarta EE client's source, and runs the
+tests.
+
 ### Build Kotlin Server Stubs
 
 ```bash
@@ -163,10 +174,10 @@ This will:
 ## Generated Artifacts
 
 **Take one per application.** An application either calls Epistola — with the Kotlin, Jakarta EE,
-.NET, Python, Node.js or PHP client matching its runtime — or implements the API with the server stubs.
+Java, .NET, Python, Node.js or PHP client matching its runtime — or implements the API with the server stubs.
 It is not expected to hold two.
 
-The three JVM artifacts rely on that: each compiles in its own copy of the shared wire-protocol
+The JVM artifacts rely on that: each compiles in its own copy of the shared wire-protocol
 logic (partition routing, poll backoff, the `User-Agent` grammar, problem type URIs) under the same
 package, which keeps it out of every published POM. Two of them on one classpath would therefore be
 a split package — harmless on a flat classpath, since they are released in lockstep and the
@@ -207,6 +218,17 @@ Quarkus) using:
 It ships **no runtime dependencies**: every container-supplied API is `compileOnly`, so
 nothing is added to a consumer's WAR and no REST implementation is bundled. See the
 [Jakarta client README](contracts/api/clients/jakarta/README.md).
+
+### Java Client (`app.epistola.contract:client-java`)
+
+A Java client library for applications without Spring or a Jakarta EE server, such as a tool, a plugin
+or a desktop application, using:
+- **The JDK's own `java.net.http.HttpClient`**, on Java 17 or newer
+- **Jackson 2** for JSON serialization, its only runtime dependency
+- The same conventions as the other clients, and `DocumentGenerator`, which generates one document and
+  waits for it
+
+See the [Java client README](contracts/api/clients/java/README.md).
 
 ### Kotlin Server Stubs (`app.epistola.contract:server-kotlin-springboot4`)
 
@@ -757,11 +779,12 @@ All artifacts are built and tested in parallel via GitHub Actions:
 1. **Spec Validation**: Validates OpenAPI spec with Redocly CLI
 2. **Kotlin Client**: Generates and builds the Spring RestClient-based client
 3. **Jakarta EE Client**: Generates and builds the MicroProfile Rest Client-based client
-4. **Kotlin Server**: Generates and builds the Spring server stubs
-5. **.NET Client**: Generates, builds, and tests the HttpClient-based client
-6. **Python Client**: Generates, builds, and tests the urllib3-based client
-7. **Node.js Client**: Generates, builds, and tests the fetch-based client
-8. **PHP Client**: Generates, analyses, and tests the client, also over Guzzle and Symfony's HTTP client
+4. **Java Client**: Generates and builds the client on the JDK's HttpClient
+5. **Kotlin Server**: Generates and builds the Spring server stubs
+6. **.NET Client**: Generates, builds, and tests the HttpClient-based client
+7. **Python Client**: Generates, builds, and tests the urllib3-based client
+8. **Node.js Client**: Generates, builds, and tests the fetch-based client
+9. **PHP Client**: Generates, analyses, and tests the client, also over Guzzle and Symfony's HTTP client
 
 ## License
 

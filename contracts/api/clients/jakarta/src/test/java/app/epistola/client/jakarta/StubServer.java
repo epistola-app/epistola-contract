@@ -19,12 +19,14 @@ import java.util.Map;
 import java.util.function.Function;
 
 /**
- * A JDK {@link HttpServer} the tests drive the real MicroProfile Rest Client against.
+ * A JDK {@link HttpServer} the tests drive the real client against.
  *
- * <p>The point is fidelity: the generated interfaces, the JSON-B binding, the request filters and
- * the exception mapper are all exercised over an actual socket, by an actual MicroProfile Rest
- * Client implementation. A mocked proxy would prove none of that — and "does the generated client
- * send the vendor media type" is exactly the kind of question a mock answers wrongly.
+ * <p>The point is fidelity: the generated operations, the JSON binding, the identity and
+ * authentication headers and the error handling are all exercised over an actual socket. A mocked
+ * proxy would prove none of that — and "does the generated client send the vendor media type" is
+ * exactly the kind of question a mock answers wrongly.
+ *
+ * <p>Shared source: {@code client-java} tests against this server too.
  */
 public final class StubServer implements AutoCloseable {
 

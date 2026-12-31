@@ -4,7 +4,6 @@
 
 package app.epistola.conformance;
 
-import app.epistola.client.jakarta.EpistolaRestClients;
 import app.epistola.client.jakarta.api.AttributesApi;
 import app.epistola.client.jakarta.api.CatalogsApi;
 import app.epistola.client.jakarta.api.ConsumersApi;
@@ -139,9 +138,6 @@ import app.epistola.client.jakarta.validation.schema.TemplateSchemaValidator;
 import jakarta.json.Json;
 import jakarta.json.JsonObject;
 import jakarta.json.JsonValue;
-import jakarta.json.bind.JsonbBuilder;
-import jakarta.ws.rs.core.Response;
-import java.io.File;
 import java.io.StringReader;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -161,7 +157,11 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.stream.Collectors;
 
 /**
- * The Jakarta EE client's conformance driver.
+ * The conformance driver of the two Java clients, {@code client-jakarta} and {@code client-java}.
+ *
+ * <p>Their generated operations, models and helpers have the same names, so one driver holds both to
+ * the same scenarios. What differs between them is in {@link Client} and {@link Reply}, of which each
+ * driver has its own; ../../../java/build.gradle.kts compiles this file against the other client.
  *
  * <p>Asks the conformance server what to do, does it with the published client, and reports back.
  * It asserts nothing — the server judges the requests, so the four clients are held to one set of
@@ -270,7 +270,7 @@ public final class Driver {
                 .api(SystemApi.class)
                 .ping(new PingRequest()
                         .name("Conformance Driver")
-                        .description("Drives the Jakarta client through one conformance scenario")
+                        .description("Drives a Java client through one conformance scenario")
                         .contact("conformance@epistola.app"));
 
         if (config.containsKey("feature")) {
@@ -356,7 +356,7 @@ public final class Driver {
                     config.getString("tenantKey"),
                     config.getString("registry"), config.getString("namespace"), config.getString("catalogKey"),
                     config.getString("templateKey"),
-                    config.containsKey("data") ? config.getJsonObject("data") : JsonValue.EMPTY_JSON_OBJECT);
+                    Client.data(config.containsKey("data") ? config.getJsonObject("data") : JsonValue.EMPTY_JSON_OBJECT));
             report(
                     baseUrl,
                     Map.of(
@@ -413,7 +413,7 @@ public final class Driver {
                         "resultsHandled", handled.size(),
                         "statuses",
                                 handled.stream()
-                                        .map(result -> result.getStatus().value())
+                                        .map(result -> String.valueOf(result.getStatus()))
                                         .collect(Collectors.joining(",")),
                         "correlationIds",
                                 handled.stream()
@@ -493,7 +493,7 @@ public final class Driver {
                 .catalogKey(config.getString("catalogKey"))
                 .templateKey(config.getString("templateKey"))
                 .variantKey(optional(config, "variantKey"))
-                .data(config.getJsonObject("data"))
+                .data(Client.data(config.getJsonObject("data")))
                 .versionRange(optional(config, "versionRange"))
                 .environmentKey(optional(config, "environmentKey"))
                 .correlationId(optional(config, "correlationId"))
@@ -525,16 +525,16 @@ public final class Driver {
      * with, or from the problem it raised.
      */
     private static void reportGeneration(String baseUrl, JsonObject config, GenerateDocumentRequest request) {
-        try (Response response = clients(baseUrl, config)
+        try (Reply response = Reply.of(clients(baseUrl, config)
                 .api(GenerationApi.class)
-                .generateDocumentWithHttpInfo(config.getString("tenantKey"), request)) {
-            GenerationJobResponse job = response.readEntity(GenerationJobResponse.class);
+                .generateDocumentWithHttpInfo(config.getString("tenantKey"), request))) {
+            GenerationJobResponse job = response.body(GenerationJobResponse.class);
             Map<String, Object> values = new java.util.LinkedHashMap<>();
             values.put("requestId", String.valueOf(job.getRequestId()));
             values.put("status", String.valueOf(job.getStatus()));
             values.put("jobType", String.valueOf(job.getJobType()));
             values.put("total", job.getTotal() == null ? "null" : job.getTotal());
-            values.put("location", String.valueOf(response.getHeaderString("Location")));
+            values.put("location", String.valueOf(response.header("Location")));
             values.put("cancelReason", String.valueOf(job.getCancelReason()));
             values.putAll(interactiveFields(job.getInteractive()));
             values.put(
@@ -630,7 +630,7 @@ public final class Driver {
     private static void updateConsumer(String baseUrl, JsonObject config) {
         conditionalUpdate(
                 baseUrl,
-                () -> clients(baseUrl, config)
+                () -> Reply.of(clients(baseUrl, config)
                         .api(ConsumersApi.class)
                         .updateConsumerWithHttpInfo(
                                 config.getString("tenantKey"),
@@ -640,9 +640,9 @@ public final class Driver {
                                         .description(optional(config, "description"))
                                         .clearExpiresAt(optionalBoolean(config, "clearExpiresAt"))
                                         .grantedPermissions(grantedPermissions(config)),
-                                optional(config, "ifMatch")),
+                                optional(config, "ifMatch"))),
                 response -> {
-                    ConsumerDto consumer = response.readEntity(ConsumerDto.class);
+                    ConsumerDto consumer = response.body(ConsumerDto.class);
                     return Map.of(
                             "id", String.valueOf(consumer.getId()),
                             "name", String.valueOf(consumer.getName()),
@@ -655,11 +655,7 @@ public final class Driver {
         if (!config.containsKey("grantedPermissions") || config.isNull("grantedPermissions")) {
             return null;
         }
-        try (var jsonb = JsonbBuilder.create()) {
-            return jsonb.fromJson(config.get("grantedPermissions").toString(), ConsumerPermissions.class);
-        } catch (Exception e) {
-            throw new IllegalStateException(e);
-        }
+        return Client.read(config.get("grantedPermissions"), ConsumerPermissions.class);
     }
 
     /**
@@ -669,12 +665,12 @@ public final class Driver {
      */
     private static void conditionalUpdate(
             String baseUrl,
-            java.util.function.Supplier<Response> call,
-            java.util.function.Function<Response, Map<String, Object>> fields) {
+            java.util.function.Supplier<Reply> call,
+            java.util.function.Function<Reply, Map<String, Object>> fields) {
         Map<String, Object> values = new java.util.LinkedHashMap<>();
-        try (Response response = call.get()) {
+        try (Reply response = call.get()) {
             values.putAll(fields.apply(response));
-            values.put("etag", String.valueOf(response.getHeaderString("ETag")));
+            values.put("etag", String.valueOf(response.header("ETag")));
         } catch (ProblemDetailException e) {
             values.clear();
             values.put("problemTypeSlug", e.getTypeSlug() == null ? "<null>" : e.getTypeSlug());
@@ -732,10 +728,9 @@ public final class Driver {
      * deliberately not valid UTF-8.
      */
     private static void downloadDocument(String baseUrl, JsonObject config) throws Exception {
-        File file = clients(baseUrl, config)
+        reportBytes(baseUrl, Client.bytes(clients(baseUrl, config)
                 .api(GenerationApi.class)
-                .downloadDocument(config.getString("tenantKey"), UUID.fromString(config.getString("documentId")));
-        reportBytes(baseUrl, Files.readAllBytes(file.toPath()));
+                .downloadDocument(config.getString("tenantKey"), UUID.fromString(config.getString("documentId")))));
     }
 
     /**
@@ -834,7 +829,7 @@ public final class Driver {
                 .catalogKey(config.getString("catalogKey"))
                 .templateKey(config.getString("templateKey"))
                 .releaseId(optional(config, "releaseId"))
-                .data(config.getJsonObject("data"));
+                .data(Client.data(config.getJsonObject("data")));
         JsonObject members = config.getJsonObject("dataHandling");
         if (members != null) {
             PreviewDataHandling handling = new PreviewDataHandling();
@@ -849,10 +844,9 @@ public final class Driver {
             }
             request.dataHandling(handling);
         }
-        File file = clients(baseUrl, config)
+        reportBytes(baseUrl, Client.bytes(clients(baseUrl, config)
                 .api(GenerationApi.class)
-                .previewDocument(config.getString("tenantKey"), request);
-        reportBytes(baseUrl, Files.readAllBytes(file.toPath()));
+                .previewDocument(config.getString("tenantKey"), request)));
     }
 
     /**
@@ -996,17 +990,16 @@ public final class Driver {
      */
     private static void uploadImage(String baseUrl, JsonObject config) throws Exception {
         Path directory = Files.createTempDirectory("conformance-upload");
-        File file = Files.write(
+        Path file = Files.write(
                         directory.resolve(config.getString("filename")),
-                        Base64.getDecoder().decode(config.getString("fileBase64")))
-                .toFile();
+                        Base64.getDecoder().decode(config.getString("fileBase64")));
         try {
             ImageDto image = clients(baseUrl, config)
                     .api(ImagesApi.class)
-                    .uploadImage(config.getString("tenantKey"), config.getString("registry"), config.getString("namespace"), config.getString("catalogKey"), config.getString("release"), file, config.getString("name"), null);
+                    .uploadImage(config.getString("tenantKey"), config.getString("registry"), config.getString("namespace"), config.getString("catalogKey"), config.getString("release"), Client.upload(file), config.getString("name"), null);
             report(baseUrl, Map.of("imageKey", image.getKey(), "imageName", image.getName()));
         } finally {
-            Files.deleteIfExists(file.toPath());
+            Files.deleteIfExists(file);
             Files.deleteIfExists(directory);
         }
     }
@@ -1018,10 +1011,9 @@ public final class Driver {
      */
     private static void importCatalog(String baseUrl, JsonObject config) throws Exception {
         Path directory = Files.createTempDirectory("conformance-import");
-        File file = Files.write(
+        Path file = Files.write(
                         directory.resolve(config.getString("filename")),
-                        Base64.getDecoder().decode(config.getString("fileBase64")))
-                .toFile();
+                        Base64.getDecoder().decode(config.getString("fileBase64")));
         try {
             ImportCatalogResponse imported;
             try {
@@ -1029,7 +1021,7 @@ public final class Driver {
                         .api(CatalogsApi.class)
                         .importCatalog(
                                 config.getString("tenantKey"),
-                                file,
+                                Client.upload(file),
                                 optional(config, "registry"),
                                 optional(config, "namespace"));
             } catch (ProblemDetailException e) {
@@ -1050,7 +1042,7 @@ public final class Driver {
                             "newlyInstalled", String.valueOf(imported.getNewlyInstalled()),
                             "total", String.valueOf(imported.getTotal())));
         } finally {
-            Files.deleteIfExists(file.toPath());
+            Files.deleteIfExists(file);
             Files.deleteIfExists(directory);
         }
     }
@@ -1171,10 +1163,9 @@ public final class Driver {
     }
 
     private static void downloadImage(String baseUrl, JsonObject config) throws Exception {
-        File file = clients(baseUrl, config)
+        reportBytes(baseUrl, Client.bytes(clients(baseUrl, config)
                 .api(ImagesApi.class)
-                .downloadImageContent(config.getString("tenantKey"), config.getString("registry"), config.getString("namespace"), config.getString("catalogKey"), config.getString("release"), config.getString("imageKey"));
-        reportBytes(baseUrl, Files.readAllBytes(file.toPath()));
+                .downloadImageContent(config.getString("tenantKey"), config.getString("registry"), config.getString("namespace"), config.getString("catalogKey"), config.getString("release"), config.getString("imageKey"))));
     }
 
     private static void deleteImage(String baseUrl, JsonObject config) {
@@ -1212,7 +1203,7 @@ public final class Driver {
 
         conditionalUpdate(
                 baseUrl,
-                () -> clients(baseUrl, config)
+                () -> Reply.of(clients(baseUrl, config)
                         .api(CatalogsApi.class)
                         .updateCatalogDependenciesWithHttpInfo(
                                 config.getString("tenantKey"),
@@ -1221,9 +1212,9 @@ public final class Driver {
                                 config.getString("catalogKey"),
                                 config.getString("release"),
                                 new UpdateCatalogDependenciesRequest().dependencies(dependencies),
-                                optional(config, "ifMatch")),
+                                optional(config, "ifMatch"))),
                 response -> dependencyFields(
-                        response.readEntity(CatalogDependencyListResponse.class).getItems()));
+                        response.body(CatalogDependencyListResponse.class).getItems()));
     }
 
     /**
@@ -1247,7 +1238,7 @@ public final class Driver {
     }
 
     private static void createCatalogRelease(String baseUrl, JsonObject config) {
-        try (Response response = clients(baseUrl, config)
+        try (Reply response = Reply.of(clients(baseUrl, config)
                 .api(CatalogsApi.class)
                 .createCatalogReleaseWithHttpInfo(
                         config.getString("tenantKey"),
@@ -1256,8 +1247,8 @@ public final class Driver {
                         config.getString("catalogKey"),
                         new CreateCatalogReleaseRequest()
                                 .name(config.getString("name"))
-                                .from(optional(config, "from")))) {
-            CatalogReleaseDto release = response.readEntity(CatalogReleaseDto.class);
+                                .from(optional(config, "from"))))) {
+            CatalogReleaseDto release = response.body(CatalogReleaseDto.class);
             report(
                     baseUrl,
                     Map.of(
@@ -1268,7 +1259,7 @@ public final class Driver {
                             "base", String.valueOf(release.getBase()),
                             "createdFrom", String.valueOf(release.getCreatedFrom()),
                             "releasedAt", instant(release.getReleasedAt()),
-                            "location", String.valueOf(response.getHeaderString("Location"))));
+                            "location", String.valueOf(response.header("Location"))));
         }
     }
 
@@ -1381,7 +1372,7 @@ public final class Driver {
     private static void updateCatalogRelease(String baseUrl, JsonObject config) {
         conditionalUpdate(
                 baseUrl,
-                () -> clients(baseUrl, config)
+                () -> Reply.of(clients(baseUrl, config)
                         .api(CatalogsApi.class)
                         .updateCatalogReleaseWithHttpInfo(
                                 config.getString("tenantKey"),
@@ -1390,9 +1381,9 @@ public final class Driver {
                                 config.getString("catalogKey"),
                                 config.getString("release"),
                                 new UpdateCatalogReleaseRequest().name(config.getString("name")),
-                                optional(config, "ifMatch")),
+                                optional(config, "ifMatch"))),
                 response -> {
-                    CatalogReleaseDto release = response.readEntity(CatalogReleaseDto.class);
+                    CatalogReleaseDto release = response.body(CatalogReleaseDto.class);
                     return Map.of(
                             "version", String.valueOf(release.getVersion()),
                             "releaseId", String.valueOf(release.getReleaseId()),
@@ -2021,18 +2012,14 @@ public final class Driver {
                 .themeRef(new ThemeRef().type(ThemeRef.TypeEnum.INHERIT));
     }
 
-    /** The {@code type} member of a free-form JSON Schema object, which JSON-B reads as a Map. */
+    /** The {@code type} member of a free-form JSON Schema object, which the client reads as a Map. */
     private static String schemaType(Object schema) {
         return schema instanceof Map<?, ?> map ? String.valueOf(map.get("type")) : "null";
     }
 
     /** A free-form JSON object from the scenario, as the plain Map a caller would hand the client. */
     private static Object freeForm(JsonValue value) {
-        try (var jsonb = JsonbBuilder.create()) {
-            return jsonb.fromJson(value.toString(), Map.class);
-        } catch (Exception e) {
-            throw new IllegalStateException("could not read " + value, e);
-        }
+        return Client.read(value, Map.class);
     }
 
     /**
@@ -2040,7 +2027,7 @@ public final class Driver {
      * reaches the response headers: the {@code ETag} is reported exactly as received, quotes included.
      */
     private static void getVariantContent(String baseUrl, JsonObject config) {
-        try (Response response = clients(baseUrl, config)
+        try (Reply response = Reply.of(clients(baseUrl, config)
                 .api(VariantsApi.class)
                 .getVariantContentWithHttpInfo(
                         config.getString("tenantKey"),
@@ -2049,8 +2036,8 @@ public final class Driver {
                         config.getString("catalogKey"),
                         config.getString("release"),
                         config.getString("templateKey"),
-                        config.getString("variantKey"))) {
-            VariantContentDto content = response.readEntity(VariantContentDto.class);
+                        config.getString("variantKey")))) {
+            VariantContentDto content = response.body(VariantContentDto.class);
             report(
                     baseUrl,
                     Map.of(
@@ -2059,7 +2046,7 @@ public final class Driver {
                             "status", String.valueOf(content.getStatus()),
                             "lastModified", instant(content.getLastModified()),
                             "readyAt", instant(content.getReadyAt()),
-                            "etag", String.valueOf(response.getHeaderString("ETag"))));
+                            "etag", String.valueOf(response.header("ETag"))));
         }
     }
 
@@ -2104,7 +2091,7 @@ public final class Driver {
 
     /** Reads a stencil's content through {@code getStencilContentWithHttpInfo}, reporting the {@code ETag} as received. */
     private static void getStencilContent(String baseUrl, JsonObject config) {
-        try (Response response = clients(baseUrl, config)
+        try (Reply response = Reply.of(clients(baseUrl, config)
                 .api(StencilsApi.class)
                 .getStencilContentWithHttpInfo(
                         config.getString("tenantKey"),
@@ -2112,8 +2099,8 @@ public final class Driver {
                         config.getString("namespace"),
                         config.getString("catalogKey"),
                         config.getString("release"),
-                        config.getString("stencilKey"))) {
-            StencilContentDto content = response.readEntity(StencilContentDto.class);
+                        config.getString("stencilKey")))) {
+            StencilContentDto content = response.body(StencilContentDto.class);
             report(
                     baseUrl,
                     Map.of(
@@ -2123,7 +2110,7 @@ public final class Driver {
                             "status", String.valueOf(content.getStatus()),
                             "lastModified", instant(content.getLastModified()),
                             "readyAt", instant(content.getReadyAt()),
-                            "etag", String.valueOf(response.getHeaderString("ETag"))));
+                            "etag", String.valueOf(response.header("ETag"))));
         }
     }
 
@@ -2133,7 +2120,7 @@ public final class Driver {
      * answered with.
      */
     private static void updateStencilContent(String baseUrl, JsonObject config) {
-        try (Response response = clients(baseUrl, config)
+        try (Reply response = Reply.of(clients(baseUrl, config)
                 .api(StencilsApi.class)
                 .updateStencilContentWithHttpInfo(
                         config.getString("tenantKey"),
@@ -2145,15 +2132,15 @@ public final class Driver {
                         new UpdateStencilContentRequest()
                                 .content(oneNodeModel())
                                 .parameterSchema(freeForm(config.get("parameterSchema"))),
-                        optional(config, "ifMatch"))) {
-            StencilContentDto content = response.readEntity(StencilContentDto.class);
+                        optional(config, "ifMatch")))) {
+            StencilContentDto content = response.body(StencilContentDto.class);
             report(
                     baseUrl,
                     Map.of(
                             "stencilKey", String.valueOf(content.getStencilKey()),
                             "status", String.valueOf(content.getStatus()),
                             "readyAt", instant(content.getReadyAt()),
-                            "etag", String.valueOf(response.getHeaderString("ETag"))));
+                            "etag", String.valueOf(response.header("ETag"))));
         }
     }
 
@@ -2245,7 +2232,7 @@ public final class Driver {
                 .schema(freeForm(config.get("schema")))
                 .description(optional(config, "description"))
                 .dataExamples(dataTypeExamples(config));
-        try (Response response = clients(baseUrl, config)
+        try (Reply response = Reply.of(clients(baseUrl, config)
                 .api(DataTypesApi.class)
                 .createDataTypeWithHttpInfo(
                         config.getString("tenantKey"),
@@ -2253,15 +2240,15 @@ public final class Driver {
                         config.getString("namespace"),
                         config.getString("catalogKey"),
                         config.getString("release"),
-                        request)) {
-            Map<String, Object> values = new java.util.LinkedHashMap<>(dataTypeFields(response.readEntity(DataTypeDto.class)));
-            values.put("location", String.valueOf(response.getHeaderString("Location")));
+                        request))) {
+            Map<String, Object> values = new java.util.LinkedHashMap<>(dataTypeFields(response.body(DataTypeDto.class)));
+            values.put("location", String.valueOf(response.header("Location")));
             report(baseUrl, values);
         }
     }
 
     private static void getDataType(String baseUrl, JsonObject config) {
-        try (Response response = clients(baseUrl, config)
+        try (Reply response = Reply.of(clients(baseUrl, config)
                 .api(DataTypesApi.class)
                 .getDataTypeWithHttpInfo(
                         config.getString("tenantKey"),
@@ -2269,9 +2256,9 @@ public final class Driver {
                         config.getString("namespace"),
                         config.getString("catalogKey"),
                         config.getString("release"),
-                        config.getString("dataTypeKey"))) {
-            Map<String, Object> values = new java.util.LinkedHashMap<>(dataTypeFields(response.readEntity(DataTypeDto.class)));
-            values.put("etag", String.valueOf(response.getHeaderString("ETag")));
+                        config.getString("dataTypeKey")))) {
+            Map<String, Object> values = new java.util.LinkedHashMap<>(dataTypeFields(response.body(DataTypeDto.class)));
+            values.put("etag", String.valueOf(response.header("ETag")));
             report(baseUrl, values);
         }
     }
@@ -2286,7 +2273,7 @@ public final class Driver {
         }
         conditionalUpdate(
                 baseUrl,
-                () -> clients(baseUrl, config)
+                () -> Reply.of(clients(baseUrl, config)
                         .api(DataTypesApi.class)
                         .updateDataTypeWithHttpInfo(
                                 config.getString("tenantKey"),
@@ -2296,8 +2283,8 @@ public final class Driver {
                                 config.getString("release"),
                                 config.getString("dataTypeKey"),
                                 request,
-                                optional(config, "ifMatch")),
-                response -> dataTypeFields(response.readEntity(DataTypeDto.class)));
+                                optional(config, "ifMatch"))),
+                response -> dataTypeFields(response.body(DataTypeDto.class)));
     }
 
     private static void deleteDataType(String baseUrl, JsonObject config) {
@@ -2418,11 +2405,7 @@ public final class Driver {
     /** Any JSON value from the scenario, as the plain Java value a caller would hand the client. */
     private static Object anyJson(JsonValue value) {
         if (value == null || value.getValueType() == JsonValue.ValueType.NULL) return null;
-        try (var jsonb = JsonbBuilder.create()) {
-            return jsonb.fromJson(value.toString(), Object.class);
-        } catch (Exception e) {
-            throw new IllegalStateException("could not read " + value, e);
-        }
+        return Client.read(value, Object.class);
     }
 
     private static Integer optionalInt(JsonObject config, String key) {
@@ -2519,17 +2502,17 @@ public final class Driver {
 
     /** Creates an environment; {@code production} is sent only when the scenario names it. */
     private static void createEnvironment(String baseUrl, JsonObject config) {
-        try (Response response = clients(baseUrl, config)
+        try (Reply response = Reply.of(clients(baseUrl, config)
                 .api(EnvironmentsApi.class)
                 .createEnvironmentWithHttpInfo(
                         config.getString("tenantKey"),
                         new CreateEnvironmentRequest()
                                 .key(config.getString("key"))
                                 .name(config.getString("name"))
-                                .production(optionalBoolean(config, "production")))) {
+                                .production(optionalBoolean(config, "production"))))) {
             Map<String, Object> values = new java.util.LinkedHashMap<>(
-                    environmentFields(response.readEntity(EnvironmentDto.class)));
-            values.put("location", String.valueOf(response.getHeaderString("Location")));
+                    environmentFields(response.body(EnvironmentDto.class)));
+            values.put("location", String.valueOf(response.header("Location")));
             report(baseUrl, values);
         }
     }
@@ -2541,7 +2524,7 @@ public final class Driver {
     private static void updateEnvironment(String baseUrl, JsonObject config) {
         conditionalUpdate(
                 baseUrl,
-                () -> clients(baseUrl, config)
+                () -> Reply.of(clients(baseUrl, config)
                         .api(EnvironmentsApi.class)
                         .updateEnvironmentWithHttpInfo(
                                 config.getString("tenantKey"),
@@ -2549,8 +2532,8 @@ public final class Driver {
                                 new UpdateEnvironmentRequest()
                                         .name(optional(config, "name"))
                                         .production(optionalBoolean(config, "production")),
-                                optional(config, "ifMatch")),
-                response -> environmentFields(response.readEntity(EnvironmentDto.class)));
+                                optional(config, "ifMatch"))),
+                response -> environmentFields(response.body(EnvironmentDto.class)));
     }
 
     private static Map<String, Object> environmentFields(EnvironmentDto environment) {
@@ -2564,14 +2547,14 @@ public final class Driver {
     private static void updateTenant(String baseUrl, JsonObject config) {
         conditionalUpdate(
                 baseUrl,
-                () -> clients(baseUrl, config)
+                () -> Reply.of(clients(baseUrl, config)
                         .api(TenantsApi.class)
                         .updateTenantWithHttpInfo(
                                 config.getString("tenantKey"),
                                 new UpdateTenantRequest().name(config.getString("name")),
-                                optional(config, "ifMatch")),
+                                optional(config, "ifMatch"))),
                 response -> {
-                    TenantDto tenant = response.readEntity(TenantDto.class);
+                    TenantDto tenant = response.body(TenantDto.class);
                     return Map.of(
                             "key", String.valueOf(tenant.getKey()),
                             "name", String.valueOf(tenant.getName()));
@@ -2592,7 +2575,7 @@ public final class Driver {
         request.checkFormats(optionalBoolean(config, "checkFormats"));
         conditionalUpdate(
                 baseUrl,
-                () -> clients(baseUrl, config)
+                () -> Reply.of(clients(baseUrl, config)
                         .api(TemplatesApi.class)
                         .updateTemplateWithHttpInfo(
                                 config.getString("tenantKey"),
@@ -2602,8 +2585,8 @@ public final class Driver {
                                 config.getString("release"),
                                 config.getString("templateKey"),
                                 request,
-                                optional(config, "ifMatch")),
-                response -> templateFields(response.readEntity(TemplateDto.class)));
+                                optional(config, "ifMatch"))),
+                response -> templateFields(response.body(TemplateDto.class)));
     }
 
     /**
@@ -2620,7 +2603,7 @@ public final class Driver {
         if (config.containsKey("dataModel") && !config.isNull("dataModel")) {
             request.dataModel(freeForm(config.get("dataModel")));
         }
-        try (Response response = clients(baseUrl, config)
+        try (Reply response = Reply.of(clients(baseUrl, config)
                 .api(TemplatesApi.class)
                 .createTemplateWithHttpInfo(
                         config.getString("tenantKey"),
@@ -2628,10 +2611,10 @@ public final class Driver {
                         config.getString("namespace"),
                         config.getString("catalogKey"),
                         config.getString("release"),
-                        request)) {
+                        request))) {
             Map<String, Object> values = new java.util.LinkedHashMap<>(
-                    templateFields(response.readEntity(TemplateDto.class)));
-            values.put("location", String.valueOf(response.getHeaderString("Location")));
+                    templateFields(response.body(TemplateDto.class)));
+            values.put("location", String.valueOf(response.header("Location")));
             report(baseUrl, values);
         }
     }
@@ -2672,7 +2655,7 @@ public final class Driver {
     private static void updateCodeListEntryHidden(String baseUrl, JsonObject config) {
         conditionalUpdate(
                 baseUrl,
-                () -> clients(baseUrl, config)
+                () -> Reply.of(clients(baseUrl, config)
                         .api(CodeListsApi.class)
                         .updateCodeListEntryHiddenWithHttpInfo(
                                 config.getString("tenantKey"),
@@ -2683,9 +2666,9 @@ public final class Driver {
                                 config.getString("codeListKey"),
                                 config.getString("code"),
                                 new UpdateCodeListEntryHiddenRequest().hidden(config.getBoolean("hidden")),
-                                optional(config, "ifMatch")),
+                                optional(config, "ifMatch"))),
                 response -> {
-                    CodeListEntryDto entry = response.readEntity(CodeListEntryDto.class);
+                    CodeListEntryDto entry = response.body(CodeListEntryDto.class);
                     return Map.of(
                             "code", String.valueOf(entry.getCode()),
                             "hidden", String.valueOf(entry.getHidden()));
@@ -2706,7 +2689,7 @@ public final class Driver {
                         : null;
         conditionalUpdate(
                 baseUrl,
-                () -> clients(baseUrl, config)
+                () -> Reply.of(clients(baseUrl, config)
                         .api(AttributesApi.class)
                         .updateAttributeWithHttpInfo(
                                 config.getString("tenantKey"),
@@ -2719,9 +2702,9 @@ public final class Driver {
                                         .allowedValues(allowedValues)
                                         .codeListBinding(codeListBinding)
                                         .clearCodeListBinding(optionalBoolean(config, "clearCodeListBinding")),
-                                optional(config, "ifMatch")),
+                                optional(config, "ifMatch"))),
                 response -> {
-                    AttributeDto attribute = response.readEntity(AttributeDto.class);
+                    AttributeDto attribute = response.body(AttributeDto.class);
                     CodeListBindingRef binding = attribute.getCodeListBinding();
                     return Map.of(
                             "key", String.valueOf(attribute.getKey()),
@@ -2751,7 +2734,7 @@ public final class Driver {
 
     // --- Client assembly ---
 
-    private static EpistolaRestClients clients(String baseUrl, JsonObject config) {
+    private static Client clients(String baseUrl, JsonObject config) {
         ClientIdentity.Builder identity = ClientIdentity.builder().nodeId(config.getString("nodeId"));
         for (JsonValue product : config.getJsonArray("products") == null ? List.<JsonValue>of() : config.getJsonArray("products")) {
             JsonObject entry = product.asJsonObject();
@@ -2760,22 +2743,21 @@ public final class Driver {
 
         // The API base path is part of the contract's servers entry, so the driver appends it
         // rather than the harness serving the API at the root.
-        EpistolaRestClients.Builder builder =
-                EpistolaRestClients.builder().baseUri(baseUrl + "/api").identity(identity.build());
-
+        String apiKey = null;
+        JwtSigner jwtSigner = null;
         switch (config.getString("auth", "none")) {
-            case "api-key" -> builder.apiKey(config.getString("apiKey"));
-            case "jwt" -> builder.jwtSigner(JwtSigner.builder()
+            case "api-key" -> apiKey = config.getString("apiKey");
+            case "jwt" -> jwtSigner = JwtSigner.builder()
                     .consumerId(config.getString("consumerId"))
                     .privateKey(JwtSigner.parsePrivateKeyPem(config.getString("privateKeyPem")))
                     .tokenLifetime(Duration.ofSeconds(config.getInt("tokenLifetimeSeconds")))
-                    .build());
+                    .build();
             default -> {
                 // no authentication configured for this scenario
             }
         }
 
-        return builder.build();
+        return Client.connect(baseUrl + "/api", identity.build(), apiKey, jwtSigner);
     }
 
     // --- Control plane ---

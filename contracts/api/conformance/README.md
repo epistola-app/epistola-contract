@@ -6,27 +6,27 @@ SPDX-License-Identifier: EUPL-1.2
 
 # Client conformance suite
 
-Six clients — Kotlin/Spring, Jakarta EE, .NET, Python, Node.js, PHP — talk to one server. Their
+Seven clients — Kotlin/Spring, Jakarta EE, Java, .NET, Python, Node.js, PHP — talk to one server. Their
 internals differ and should: each is idiomatic for its platform, and each generates its models with
 a different generator. What must *not* differ is what the server sees. This suite pins that.
 
 ```bash
 pnpm install                       # once
-node src/run.mjs --client kotlin   # kotlin | jakarta | dotnet | python | node | php
+node src/run.mjs --client kotlin   # kotlin | kotlin-spring4 | jakarta | java | dotnet | python | node | php
 node src/run.mjs --list            # what the scenarios are
 node src/run.mjs --client python --scenario collect-backoff-floor
 ```
 
-Or `make conformance` from the repository root, which runs all six.
+Or `make conformance` from the repository root, which runs every one.
 
 ## How it works
 
 ```
-scenarios/*.yaml   the expectations — one file per behaviour, shared by all six clients
+scenarios/*.yaml   the expectations — one file per behaviour, shared by all clients
 src/server.mjs     a scripted Epistola API that records every request it is sent (and can proxy)
 src/expect.mjs     the judge: evaluates a scenario's `expect` against that record
 src/run.mjs        the harness: per scenario, start the server, run a driver, judge, report
-drivers/<client>/  a thin executable per client
+drivers/<client>/  a thin executable per client; the two Java clients share its source
 ```
 
 For each scenario the harness starts a server on a loopback port, plays the scenario's scripted
@@ -35,7 +35,7 @@ arrival time. When the driver finishes, the journal is judged against the scenar
 
 **The drivers assert nothing.** A driver asks the server what to do, does it with the published
 client, and says when it is done. Every expectation lives in `scenarios/`, so adding one holds all
-six clients to it at once — the thing six separate test suites cannot do, because they drift.
+clients to it at once — the thing separate test suites cannot do, because they drift.
 
 ## The driver contract
 

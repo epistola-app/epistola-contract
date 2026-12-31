@@ -1,4 +1,4 @@
-.PHONY: all lint license license-check conformance conformance-kotlin conformance-jakarta conformance-dotnet conformance-python conformance-node conformance-php bundle build-protocol build-client build-jakarta build-server build-catalog build-epistola-catalog build-dotnet build-python build-node build-php build clean publish-local sbom-dotnet breaking append-only mock validate-impl release docs help
+.PHONY: all lint license license-check conformance conformance-kotlin conformance-jakarta conformance-java conformance-dotnet conformance-python conformance-node conformance-php bundle build-protocol build-client build-jakarta build-java build-server build-catalog build-epistola-catalog build-dotnet build-python build-node build-php build clean publish-local sbom-dotnet breaking append-only mock validate-impl release docs help
 
 API_DIR := contracts/api
 API_SPEC := $(API_DIR)/openapi.yaml
@@ -42,9 +42,9 @@ bundle: $(REDOCLY)
 	@echo "==> Created $(API_BUNDLE)"
 
 # Build all modules
-build: build-protocol build-client build-jakarta build-server build-catalog build-dotnet build-python build-node build-php
+build: build-protocol build-client build-jakarta build-java build-server build-catalog build-dotnet build-python build-node build-php
 
-# Build the shared wire-protocol logic (consumed by both JVM clients and the server stubs)
+# Build the shared wire-protocol logic (consumed by the JVM clients and the server stubs)
 build-protocol:
 	@echo "==> Building shared protocol logic..."
 	cd $(API_DIR)/protocol-java && ./gradlew build
@@ -59,6 +59,11 @@ build-client: bundle
 build-jakarta: bundle
 	@echo "==> Building Jakarta EE client..."
 	cd $(API_DIR)/clients/jakarta && ./gradlew build
+
+# Build the Java client without a framework (part of its source is the Jakarta EE client's)
+build-java: bundle
+	@echo "==> Building Java client..."
+	cd $(API_DIR)/clients/java && ./gradlew build
 
 # Build Kotlin server
 build-server: bundle
@@ -104,13 +109,16 @@ $(CONFORMANCE_DIR)/node_modules: $(CONFORMANCE_DIR)/package.json $(CONFORMANCE_D
 	@echo "==> Installing conformance harness..."
 	pnpm -C $(CONFORMANCE_DIR) install --frozen-lockfile
 
-conformance: conformance-kotlin conformance-jakarta conformance-dotnet conformance-python conformance-node conformance-php
+conformance: conformance-kotlin conformance-jakarta conformance-java conformance-dotnet conformance-python conformance-node conformance-php
 
 conformance-kotlin: bundle $(CONFORMANCE_DIR)/node_modules
 	node $(CONFORMANCE_DIR)/src/run.mjs --client kotlin
 
 conformance-jakarta: bundle $(CONFORMANCE_DIR)/node_modules
 	node $(CONFORMANCE_DIR)/src/run.mjs --client jakarta
+
+conformance-java: bundle $(CONFORMANCE_DIR)/node_modules
+	node $(CONFORMANCE_DIR)/src/run.mjs --client java
 
 conformance-dotnet: bundle $(CONFORMANCE_DIR)/node_modules
 	node $(CONFORMANCE_DIR)/src/run.mjs --client dotnet
@@ -138,6 +146,7 @@ clean:
 	cd $(API_DIR)/clients/kotlin-spring-restclient && ./gradlew clean
 	cd $(API_DIR)/clients/kotlin-spring4-restclient && ./gradlew clean
 	cd $(API_DIR)/clients/jakarta && ./gradlew clean
+	cd $(API_DIR)/clients/java && ./gradlew clean
 	cd $(API_DIR)/server-stubs/kotlin-springboot4 && ./gradlew clean
 	cd contracts/catalog && ./gradlew clean
 	cd $(API_DIR)/clients/dotnet-httpclient && rm -rf Generated src/Epistola.Client/Generated bin obj src/*/bin src/*/obj test/*/bin test/*/obj
@@ -158,6 +167,7 @@ publish-local: build
 	cd $(API_DIR)/clients/kotlin-spring-restclient && ./gradlew publishToMavenLocal -Pversion=$(VERSION)
 	cd $(API_DIR)/clients/kotlin-spring4-restclient && ./gradlew publishToMavenLocal -Pversion=$(VERSION)
 	cd $(API_DIR)/clients/jakarta && ./gradlew publishToMavenLocal -Pversion=$(VERSION)
+	cd $(API_DIR)/clients/java && ./gradlew publishToMavenLocal -Pversion=$(VERSION)
 	cd $(API_DIR)/server-stubs/kotlin-springboot4 && ./gradlew publishToMavenLocal -Pversion=$(VERSION)
 	cd contracts/catalog && ./gradlew publishToMavenLocal -Pversion=$(VERSION)
 	@echo "==> Published to ~/.m2/repository/app/epistola/contract/"
@@ -287,6 +297,7 @@ help:
 	@echo "  build-protocol       - Build the shared protocol logic only"
 	@echo "  build-client         - Build Kotlin client only"
 	@echo "  build-jakarta        - Build Jakarta EE client only"
+	@echo "  build-java           - Build Java client (no framework) only"
 	@echo "  build-server         - Build Kotlin server only"
 	@echo "  build-catalog        - Build portable catalog only"
 	@echo "  build-dotnet         - Build .NET client only"
@@ -294,7 +305,7 @@ help:
 	@echo "  build-node           - Build Node.js client only"
 	@echo "  build-php            - Build PHP client only (with PHP 8.5+, or Podman or Docker)"
 	@echo "  conformance          - Run the cross-client conformance suite (every client)"
-	@echo "  conformance-<client> - Run it for one client (kotlin|jakarta|dotnet|python|node|php)"
+	@echo "  conformance-<client> - Run it for one client (kotlin|kotlin-spring4|jakarta|java|dotnet|python|node|php)"
 	@echo "  sbom-dotnet          - Generate a CycloneDX SBOM for the .NET client"
 	@echo "  clean          - Clean all build artifacts"
 	@echo "  publish-local  - Publish every artifact locally at the spec version (override: VERSION=x.y.z)"
