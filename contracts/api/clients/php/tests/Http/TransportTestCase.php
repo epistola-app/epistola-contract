@@ -16,6 +16,7 @@ use Epistola\Client\Http\Request;
 use Epistola\Client\Http\Response;
 use Epistola\Client\Http\Transport;
 use Epistola\Client\Identity\ClientIdentity;
+use Epistola\Client\Tests\Support\EchoTransport;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
@@ -81,6 +82,21 @@ abstract class TransportTestCase extends TestCase
         self::assertSame(static::CONTENT_TYPE_WITHOUT_BODY, $received->headers->{'content-type'} ?? '');
     }
 
+    /** A server refuses the type of a form, which Symfony's client sends when there is none. */
+    public function testAnOptionalBodyThatIsLeftOutKeepsItsContentType(): void
+    {
+        $transport = new EchoTransport($this->transport(), $this->url('/'));
+        try {
+            new EpistolaClient('https://e.example/api', new ClientIdentity('n'), transport: $transport)->system()->ping();
+            self::fail('no exception');
+        } catch (ApiException) {
+        }
+
+        self::assertNotNull($transport->received);
+        self::assertSame('', $transport->received->body);
+        self::assertSame('application/vnd.epistola.v2+json', $transport->received->headers->{'content-type'});
+    }
+
     public function testReturnsAnErrorAndARedirectAsResponses(): void
     {
         $missing = $this->transport()->send(new Request('GET', $this->url('/missing'), []));
@@ -133,22 +149,7 @@ abstract class TransportTestCase extends TestCase
     public function testAServerReadsAnUploadAsTheFileThatWasSent(): void
     {
         $bytes = "\x89PNG\r\n\x1a\n--" . implode('', array_map(chr(...), range(0, 255))) . "\r\n";
-        $transport = new class ($this->transport(), $this->url('/form')) implements Transport {
-            public ?\stdClass $received = null;
-
-            /** @param non-empty-string $url */
-            public function __construct(private readonly Transport $transport, private readonly string $url)
-            {
-            }
-
-            public function send(#[\SensitiveParameter] Request $request): Response
-            {
-                $received = json_decode($this->transport->send(new Request('POST', $this->url, $request->headers, $request->body))->contents());
-                $this->received = $received instanceof \stdClass ? $received : null;
-
-                return Response::fromString(500, [], '');
-            }
-        };
+        $transport = new EchoTransport($this->transport(), $this->url('/form'));
         try {
             new EpistolaClient('https://e.example/api', new ClientIdentity('n'), transport: $transport)->images()
                 ->uploadImage('acme', '~', 'ns', 'cat', 'draft', new FileUpload($bytes, 'gemeente "Één".png', 'image/png'), name: "Één\r\nregel");

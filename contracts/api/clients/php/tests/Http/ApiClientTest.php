@@ -95,7 +95,7 @@ final class ApiClientTest extends TestCase
         $transport = new FakeTransport(body: '{"status":"up","timestamp":"2026-04-21T10:30:00Z"}');
         $this->client($transport)->system()->ping();
         self::assertNull($transport->requests[0]->body);
-        self::assertArrayNotHasKey('Content-Type', $transport->requests[0]->headers);
+        self::assertSame('application/vnd.epistola.v2+json', $transport->requests[0]->headers['Content-Type']);
 
         $this->client($transport)->system()->ping(new PingRequest());
         self::assertSame('{}', $transport->sentBody());

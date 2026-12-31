@@ -30,7 +30,7 @@ final class Download
             // With an encoding, the length is that of the encoded bytes, which are not what is read here.
             $length = $this->response->header('Content-Encoding') === null ? $this->response->header('Content-Length') : null;
 
-            return $length !== null && ctype_digit($length) ? (int) $length : null;
+            return $length !== null && preg_match('/^[0-9]+$/D', $length) === 1 ? (int) $length : null;
         }
     }
 
@@ -91,15 +91,16 @@ final class Download
 
     /**
      * Saves the file, replacing one that is there. The path only ever holds a whole file: until it is
-     * complete it is next to it, with `.part` after its name.
+     * complete it is in a file next to it that ends in `.part`, with a name of its own for every call.
      *
      * @throws TransportException when part of it is missing
      * @throws \RuntimeException when it cannot be written
      */
     public function saveTo(string $path): void
     {
-        $partial = "$path.part";
-        $file = @fopen($partial, 'wb');
+        // No other process writes to it, and with `x` it is not a file or link that was put there before.
+        $partial = "$path." . bin2hex(random_bytes(8)) . '.part';
+        $file = @fopen($partial, 'xb');
         if ($file === false) {
             throw new \RuntimeException("Could not write to $path");
         }

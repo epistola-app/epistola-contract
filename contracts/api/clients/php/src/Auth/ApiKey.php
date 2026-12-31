@@ -8,7 +8,10 @@ declare(strict_types=1);
 
 namespace Epistola\Client\Auth;
 
-/** An API key, sent as `Authorization: ApiKey <key>`. The key does not show in dumps, traces or errors. */
+/**
+ * An API key, sent as `Authorization: ApiKey <key>`. The key does not show in `var_dump()`, `print_r()`,
+ * traces or errors. `var_export()` and a cast to an array do show it: PHP lets no class prevent that.
+ */
 final readonly class ApiKey implements Credentials
 {
     private string $key;

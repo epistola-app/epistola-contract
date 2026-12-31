@@ -108,7 +108,7 @@ final readonly class PsrTransport implements Transport
         }
         // With an encoding, the length is that of the encoded bytes, which the client may have decoded.
         $length = $response->getHeaderLine('Content-Length');
-        if ($method !== 'HEAD' && ctype_digit($length) && !$response->hasHeader('Content-Encoding') && $bytes !== (int) $length) {
+        if ($method !== 'HEAD' && preg_match('/^[0-9]+$/D', $length) === 1 && !$response->hasHeader('Content-Encoding') && $bytes !== (int) $length) {
             throw new TransportException("The response is incomplete: $bytes of $length bytes arrived");
         }
         rewind($body);

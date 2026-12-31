@@ -26,7 +26,7 @@ final readonly class FileUpload
         if ($filename === '') {
             throw new \InvalidArgumentException('An upload needs a filename: without one a server does not see a file');
         }
-        if (preg_match('~^[\w.+-]+/[\w.+-]+(\s*;[\x20-\x7e]*)?$~D', $contentType) !== 1) {
+        if (preg_match('~^[\w.+-]+/[\w.+-]+([ \t]*;[\x20-\x7e]*)?$~D', $contentType) !== 1) {
             throw new \InvalidArgumentException("'$contentType' is not a content type");
         }
     }

@@ -15,6 +15,7 @@ use Epistola\Client\Http\Download;
 use Epistola\Client\Http\Response;
 use Epistola\Client\Identity\ClientIdentity;
 use Epistola\Client\Tests\Support\FakeTransport;
+use Epistola\Client\Tests\Support\InterruptedStream;
 use PHPUnit\Framework\TestCase;
 
 final class DownloadTest extends TestCase
@@ -82,6 +83,30 @@ final class DownloadTest extends TestCase
         self::assertSame('hello', $download->contents());
         $this->expectException(\LogicException::class);
         $download->contents();
+    }
+
+    /** As when two requests save the same document: one is still busy when the other is done. */
+    public function testTwoThatSaveToTheSamePathDoNotMix(): void
+    {
+        $path = "$this->directory/letter.pdf";
+        $body = InterruptedStream::open('first, ', function () use ($path): void {
+            $this->download((string) strlen(self::PDF))->saveTo($path);
+            self::assertSame(self::PDF, file_get_contents($path));
+        }, 'complete');
+        new Download(new Response(200, ['Content-Length' => '15'], $body))->saveTo($path);
+
+        self::assertSame('first, complete', file_get_contents($path));
+        self::assertSame([$path], glob("$this->directory/*"));
+    }
+
+    public function testALinkWithTheNameOfAnUnfinishedFileIsNotFollowed(): void
+    {
+        file_put_contents("$this->directory/other", 'untouched');
+        symlink("$this->directory/other", "$this->directory/letter.pdf.part");
+        $this->download((string) strlen(self::PDF))->saveTo("$this->directory/letter.pdf");
+
+        self::assertSame('untouched', file_get_contents("$this->directory/other"));
+        self::assertSame(self::PDF, file_get_contents("$this->directory/letter.pdf"));
     }
 
     public function testAPathThatCannotBeWrittenIsAnException(): void

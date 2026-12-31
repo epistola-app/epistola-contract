@@ -35,6 +35,7 @@ final class FileUploadTest extends TestCase
     #[TestWith(['a.png', ''])]
     #[TestWith(['a.png', 'png'])]
     #[TestWith(['a.png', "image/png\r\nX-Evil: 1"])]
+    #[TestWith(['a.png', "image/png\r\n\r\n;charset=utf-8"])]
     public function testRefusesWhatAServerWouldNotSeeAsAFile(string $filename, string $contentType): void
     {
         $this->expectException(\InvalidArgumentException::class);

@@ -48,6 +48,8 @@ final class ResultCollector
 
     private bool $running = false;
 
+    private bool $stopRequested = false;
+
     /**
      * @internal Get this from {@see EpistolaClient::resultCollector()}.
      *
@@ -157,7 +159,7 @@ final class ResultCollector
         $interval = $minIntervalMs;
         $this->running = true;
         try {
-            do {
+            while (!$this->stopRequested) {
                 $jitter = 0;
                 try {
                     $result = $this->collectOnce();
@@ -169,8 +171,10 @@ final class ResultCollector
                     $interval = $backoff->afterNothing($interval);
                 }
                 $this->wait(($interval + $jitter) / 1000, $end);
-                // @phpstan-ignore booleanAnd.leftAlwaysTrue (the handler, or a signal handler, calls stop())
-            } while ($this->running && self::now() < $end);
+                if (self::now() >= $end) {
+                    break;
+                }
+            }
             try {
                 $this->acknowledge();
             } catch (EpistolaException $e) {
@@ -178,13 +182,17 @@ final class ResultCollector
             }
         } finally {
             $this->running = false;
+            $this->stopRequested = false;
         }
     }
 
-    /** Ends {@see run()} after the batch it is handling. Call it from the handler, or from a signal handler. */
+    /**
+     * Ends {@see run()} after the batch it is handling. Call it from the handler, or from a signal handler.
+     * When nothing runs yet, the next `run()` ends before it polls, so a signal that comes early counts too.
+     */
     public function stop(): void
     {
-        $this->running = false;
+        $this->stopRequested = true;
     }
 
     /**
@@ -270,7 +278,7 @@ final class ResultCollector
     {
         $until = min(self::now() + $seconds, $end);
         // In short turns, so that stop() from a signal handler takes effect soon.
-        while ($this->running && ($left = $until - self::now()) > 0) {
+        while (!$this->stopRequested && ($left = $until - self::now()) > 0) {
             usleep((int) ceil(min($left, 0.1) * 1_000_000));
         }
     }

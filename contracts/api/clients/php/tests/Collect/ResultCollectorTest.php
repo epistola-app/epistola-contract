@@ -139,6 +139,20 @@ final class ResultCollectorTest extends TestCase
         self::assertSame('{"acknowledgeUpTo":2,"limit":1}', $transport->bodies[3]);
     }
 
+    /** A signal can come between installing its handler and `run()`. */
+    public function testAStopThatComesBeforeRunCounts(): void
+    {
+        $transport = new ScriptedTransport(self::batch(1), self::batch());
+        $collector = $this->collector($transport, stopAt: 1);
+        $collector->stop();
+        $collector->run(fn (\Throwable $e) => throw $e);
+        self::assertSame([], $transport->bodies);
+
+        // It was for that run only.
+        $collector->run(fn (\Throwable $e) => throw $e);
+        self::assertSame([1], $this->handled);
+    }
+
     public function testRunReportsAnAcknowledgementThatFails(): void
     {
         $errors = [];

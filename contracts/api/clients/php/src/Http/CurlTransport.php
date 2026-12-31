@@ -45,7 +45,8 @@ final class CurlTransport implements Transport
         curl_reset($curl);
         curl_setopt_array($curl, [
             CURLOPT_URL => $request->url,
-            CURLOPT_PROTOCOLS_STR => 'http,https',
+            // Not CURLOPT_PROTOCOLS_STR, which PHP only has with libcurl 7.85 or later.
+            CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
             CURLOPT_PATH_AS_IS => true,
             CURLOPT_CUSTOMREQUEST => $request->method,
             CURLOPT_HTTPHEADER => self::headerLines($request),

@@ -80,9 +80,11 @@ final readonly class ApiClient
             }
         }
         $content = null;
-        if ($body !== null && $contentType !== null) {
+        if ($contentType !== null) {
+            // Also when an optional body is left out: Symfony's client would otherwise send the type of a
+            // form, which a server refuses.
             $sent['Content-Type'] = $contentType;
-            $content = self::encode($operation, $body);
+            $content = $body === null ? null : self::encode($operation, $body);
         } elseif ($form !== []) {
             // Random, so it is not in a file that is sent.
             $boundary = 'epistola-' . bin2hex(random_bytes(16));
