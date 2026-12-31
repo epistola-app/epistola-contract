@@ -16,6 +16,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.Flow;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.ReentrantLock;
 
 /**
  * Reads a response as it arrives, and gives up when it stops arriving.
@@ -45,8 +46,10 @@ public final class ResponseBodies {
         private final BodySubscriber<InputStream> body;
         private final Duration timeout;
 
-        // Guarded by this. The caller asks for parts on its own thread, the HTTP client delivers them
-        // on another, and the timer runs on a third.
+        // The caller asks for parts on its own thread, the HTTP client delivers them on another, and
+        // the timer runs on a third. A lock rather than `synchronized`, which keeps a virtual thread
+        // on its carrier up to Java 23.
+        private final ReentrantLock lock = new ReentrantLock();
         private Flow.Subscription subscription;
         private CompletableFuture<Void> timer;
         private long awaited;
@@ -64,60 +67,75 @@ public final class ResponseBodies {
 
         @Override
         public void onSubscribe(Flow.Subscription upstream) {
-            synchronized (this) {
-                subscription = upstream;
-            }
+            locked(() -> subscription = upstream);
             body.onSubscribe(new Flow.Subscription() {
                 @Override
                 public void request(long parts) {
-                    await(parts);
+                    locked(() -> await(parts));
                     // Outside the lock: this may deliver a part right away.
                     upstream.request(parts);
                 }
 
                 @Override
                 public void cancel() {
-                    end();
+                    locked(TimedSubscriber.this::end);
                     upstream.cancel();
                 }
             });
         }
 
         @Override
-        public synchronized void onNext(List<ByteBuffer> part) {
-            if (ended) {
-                return;
-            }
-            stopTimer();
-            awaited--;
-            body.onNext(part);
-            if (awaited > 0) {
-                startTimer();
-            }
+        public void onNext(List<ByteBuffer> part) {
+            locked(() -> {
+                if (ended) {
+                    return;
+                }
+                stopTimer();
+                awaited--;
+                body.onNext(part);
+                if (awaited > 0) {
+                    startTimer();
+                }
+            });
         }
 
         @Override
-        public synchronized void onError(Throwable error) {
-            if (end()) {
-                body.onError(error);
-            }
+        public void onError(Throwable error) {
+            locked(() -> {
+                if (end()) {
+                    body.onError(error);
+                }
+            });
         }
 
         @Override
-        public synchronized void onComplete() {
-            if (end()) {
-                body.onComplete();
+        public void onComplete() {
+            locked(() -> {
+                if (end()) {
+                    body.onComplete();
+                }
+            });
+        }
+
+        private void locked(Runnable action) {
+            lock.lock();
+            try {
+                action.run();
+            } finally {
+                lock.unlock();
             }
         }
 
-        private synchronized void await(long parts) {
+        // What follows runs with the lock held.
+
+        private void await(long parts) {
             awaited = awaited + parts < 0 ? Long.MAX_VALUE : awaited + parts;
             if (!ended && timer == null && awaited > 0) {
                 startTimer();
             }
         }
 
-        private synchronized void giveUp(CompletableFuture<Void> expired) {
+        private void giveUp(CompletableFuture<Void> expired) {
             if (timer == expired && end()) {
                 subscription.cancel();
                 body.onError(new HttpTimeoutException("the response stopped arriving: nothing came for " + timeout));
@@ -125,7 +143,7 @@ public final class ResponseBodies {
         }
 
         /** @return whether this ended it, rather than something before */
-        private synchronized boolean end() {
+        private boolean end() {
             boolean first = !ended;
             ended = true;
             stopTimer();
@@ -136,7 +154,8 @@ public final class ResponseBodies {
             // On the timer thread the JDK has for this, so there is none of our own to stop.
             CompletableFuture<Void> next = new CompletableFuture<>();
             timer = next;
-            next.completeOnTimeout(null, timeout.toNanos(), TimeUnit.NANOSECONDS).thenRun(() -> giveUp(next));
+            next.completeOnTimeout(null, timeout.toNanos(), TimeUnit.NANOSECONDS)
+                    .thenRun(() -> locked(() -> giveUp(next)));
         }
 
         private void stopTimer() {

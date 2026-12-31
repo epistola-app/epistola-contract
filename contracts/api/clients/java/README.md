@@ -101,6 +101,22 @@ your largest document fits in, and the batch that `ResultCollector` handles.
 Over plain `http` the client's own `HttpClient` speaks HTTP/1.1, because the JDK otherwise asks for an
 upgrade to HTTP/2 on the first request, which some servers and proxies refuse.
 
+## Threads
+
+A call blocks the thread that makes it until the answer is there. Share one `EpistolaClient` between as
+many threads as you like. It starts one thread that serves all connections, and a pool of workers that
+grows with the number of calls at the same moment and is empty again after a minute of rest. A pool of
+your own limits that, or replaces it with virtual threads on Java 21 and newer:
+
+```java
+HttpClient httpClient = HttpClient.newBuilder()
+        .connectTimeout(Duration.ofSeconds(10))
+        .executor(Executors.newVirtualThreadPerTaskExecutor())   // or Executors.newFixedThreadPool(4)
+        .build();
+```
+
+The calls themselves may be made from virtual threads too, which then hold no thread while they wait.
+
 ## Client identity
 
 The contract requires `User-Agent` and `X-EP-Node-Id` on every request; the client always sends them.
