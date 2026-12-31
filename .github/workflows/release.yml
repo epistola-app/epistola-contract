@@ -407,19 +407,34 @@ jobs:
           ref: refs/tags/${{ env.RELEASE_TAG }}
           fetch-depth: 0
 
+      # A release from before the PHP client can still be finished by hand, and then has nothing to build
+      # here. The publish jobs need this job to succeed, so it must not fail or be skipped.
+      - name: Look for the PHP client
+        id: client
+        run: |
+          if [ -d contracts/api/clients/php ]; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::$RELEASE_TAG has no PHP client"
+          fi
+
       - name: Download bundled spec
+        if: steps.client.outputs.exists == 'true'
         uses: actions/download-artifact@v7
         with:
           name: openapi-spec
           path: contracts/api/build
 
       - name: Setup tools
+        if: steps.client.outputs.exists == 'true'
         uses: ./.github/actions/setup-build-tools
         with:
           install-npm-deps: 'true'
           npm-working-directory: contracts/api/tools
 
       - name: Build, test and pack
+        if: steps.client.outputs.exists == 'true'
         working-directory: contracts/api/clients/php
         run: |
           ./generate.sh
@@ -428,6 +443,7 @@ jobs:
           ./pack.sh ${{ needs.validate-and-bundle.outputs.release_version }}
 
       - name: Upload tested PHP package
+        if: steps.client.outputs.exists == 'true'
         uses: actions/upload-artifact@v7
         with:
           name: php-epistola-client
