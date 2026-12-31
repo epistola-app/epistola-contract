@@ -194,8 +194,11 @@ public final class EpistolaClient {
         }
 
         /**
-         * How long to wait for the server to start answering a request (default: 60 seconds).
-         * {@code null} waits forever.
+         * How long to wait for the server to start answering a request, and then for each next part of
+         * the answer (default: 60 seconds). {@code null} waits forever.
+         *
+         * <p>From Java 26 on, the JDK counts the whole answer: there it is also the longest a document
+         * may take to arrive.
          */
         public Builder readTimeout(Duration readTimeout) {
             this.readTimeout = readTimeout;

@@ -181,6 +181,11 @@ tasks.openApiGenerate {
                 "new String(localVarResponseBody.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8)",
             )
 
+            // The JDK's timeout ends when the response starts; this one also covers what follows.
+            val body = "HttpResponse.BodyHandlers.ofInputStream()"
+            if (!source.contains(body)) changed("${file.name} reads no response as a stream")
+            source = source.replace(body, "ResponseBodies.ofInputStream(memberVarReadTimeout)")
+
             // An upload is built by the hand-written MultipartForm: no Apache HttpClient to ship, no
             // thread per request, and content that need not be a file on disk.
             val multipart = Regex(
@@ -207,6 +212,7 @@ tasks.openApiGenerate {
                 .replaceFirst(
                     "import $packageName.Pair;\n",
                     "import $packageName.Pair;\n" +
+                        "import $packageName.ResponseBodies;\n" +
                         "import $packageName.error.ApiExceptions;\n" +
                         "import $packageName.multipart.FileUpload;\n" +
                         "import $packageName.multipart.MultipartForm;\n",
@@ -214,7 +220,7 @@ tasks.openApiGenerate {
 
             // Whatever a rewrite above no longer recognised would still show one of these.
             val code = source.lines().filterNot { it.trimStart().startsWith("*") }.joinToString("\n")
-            listOf("""org\.apache""", """Pipe\.open""", """\bConfiguration\b""", """\bFile\b""", """new String\([^,\n]*\);""")
+            listOf("""org\.apache""", """Pipe\.open""", """\bConfiguration\b""", """\bFile\b""", """\bBodyHandlers\b""", """new String\([^,\n]*\);""")
                 .filter { Regex(it).containsMatchIn(code) }
                 .forEach { changed("${file.name} still matches `$it`") }
             file.writeText(source)

@@ -79,7 +79,7 @@ the hand-written helpers under
 | `identity` | the hostname as node ID | See below |
 | `apiKey` or `jwtSigner` | none | One of the two; see below |
 | `connectTimeout` | 10 seconds | |
-| `readTimeout` | 60 seconds | Until the server starts to answer; `null` waits forever |
+| `readTimeout` | 60 seconds | Until the server starts to answer, and then for each next part of the answer; `null` waits forever |
 | `requestInterceptor` | none | Changes each request just before it is sent |
 | `httpClient` | one of its own | Your own `HttpClient`, for a proxy, a certificate or an executor |
 
@@ -93,6 +93,10 @@ EpistolaClient epistola = EpistolaClient.builder()
         .requestInterceptor(request -> request.setHeader("traceparent", currentTraceParent()))
         .build();
 ```
+
+A large document may take longer than `readTimeout`, as long as it keeps arriving. That is different on
+**Java 26 and newer**, where the JDK's `HttpClient` counts the whole answer: set a `readTimeout` there that
+your largest document fits in, and the batch that `ResultCollector` handles.
 
 Over plain `http` the client's own `HttpClient` speaks HTTP/1.1, because the JDK otherwise asks for an
 upgrade to HTTP/2 on the first request, which some servers and proxies refuse.

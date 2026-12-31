@@ -7,6 +7,7 @@ package app.epistola.client.java.collect;
 import app.epistola.client.java.ApiClient;
 import app.epistola.client.java.ApiException;
 import app.epistola.client.java.ContractMediaTypes;
+import app.epistola.client.java.ResponseBodies;
 import app.epistola.client.java.error.ApiExceptions;
 import app.epistola.client.java.model.CollectRequest;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -17,7 +18,6 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpRequest.BodyPublishers;
 import java.net.http.HttpResponse;
-import java.net.http.HttpResponse.BodyHandlers;
 
 /**
  * The {@code /generation/collect} endpoint, answering with the response as it streams in.
@@ -64,7 +64,7 @@ public final class GenerationCollectApi {
 
         HttpResponse<InputStream> response;
         try {
-            response = httpClient.send(request.build(), BodyHandlers.ofInputStream());
+            response = httpClient.send(request.build(), ResponseBodies.ofInputStream(apiClient.getReadTimeout()));
         } catch (IOException e) {
             throw new ApiException(e);
         } catch (InterruptedException e) {
