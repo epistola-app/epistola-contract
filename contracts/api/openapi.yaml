@@ -481,7 +481,7 @@ info:
       an enum. The client libraries read it without failing: the Kotlin, Jakarta and .NET enums
       as their `unknown_default_open_api` member (`UNKNOWN_DEFAULT_OPEN_API` in Jakarta,
       `UnknownDefaultOpenApi` in .NET), the Python client as an unknown member that keeps the
-      value, and the Node.js client as the string received;
+      value, and the Node.js and PHP clients as the string received;
     - problem types and validation codes (see "Errors");
     - roles and permissions (`x-authorization`), and resources and levels of a consumer's
       permissions (`ConsumerPermissions`). An operation keeps requiring what it required: when a

@@ -395,6 +395,8 @@ Retrying does not help; a client offers no write on a catalog whose `editable` i
 - **Node.js (fetch):** `EpistolaClient` always parses problems; catch `ProblemDetailException`,
   switching on `e.typeSlug` (see
   [the client README](../clients/nodejs-fetch/README.md#error-handling)).
+- **PHP:** `EpistolaClient` always parses problems; catch `ProblemDetailException`, matching on
+  `$e->typeSlug` (see [the client README](../clients/php/README.md#errors)).
 - **Kotlin (Spring server):** build problem bodies with the opt-in
   `app.epistola.api.error.ProblemDetails` helper (see
   [the server README](../server-stubs/kotlin-springboot4/README.md#error-responses)).

@@ -50,6 +50,7 @@ jobs:
       dotnet: ${{ steps.filter.outputs.dotnet }}
       python: ${{ steps.filter.outputs.python }}
       node: ${{ steps.filter.outputs.node }}
+      php: ${{ steps.filter.outputs.php }}
     steps:
       - name: Checkout
         uses: actions/checkout@v6
@@ -109,6 +110,14 @@ jobs:
               - 'contracts/api/components/**'
               - 'contracts/catalog/schemas/**'
               - 'contracts/api/clients/nodejs-fetch/**'
+              - 'contracts/api/scripts/spec-model.mjs'
+            php:
+              - 'contracts/api/openapi.yaml'
+              - 'contracts/api/paths/**'
+              - 'contracts/api/components/**'
+              - 'contracts/catalog/schemas/**'
+              - 'contracts/api/clients/php/**'
+              - 'contracts/api/scripts/spec-model.mjs'
 
   # Build and test modules in parallel before publishing.
   # This prevents half-releases where one module publishes but the other fails.
@@ -526,6 +535,63 @@ jobs:
         with:
           name: npm-epistola-client-snapshot
           path: contracts/api/clients/nodejs-fetch/snapshot/npm/*.tgz
+          if-no-files-found: error
+          retention-days: 7
+
+  # Build and test the PHP client. Its package is kept as a workflow artifact, like the Node.js client's:
+  # there is no Composer registry for snapshots.
+  build-php:
+    name: Build PHP Client
+    needs: [spec-validation, detect-changes]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check if should run
+        id: should_run
+        env:
+          CHANGED: ${{ needs.detect-changes.outputs.php }}
+          SKIP_DETECTION: ${{ inputs.skip_detection }}
+        run: |
+          if [ "$CHANGED" == "true" ] || [ "$SKIP_DETECTION" == "true" ]; then
+            echo "enabled=true" >> $GITHUB_OUTPUT
+          else
+            echo "enabled=false" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Checkout
+        if: steps.should_run.outputs.enabled == 'true'
+        uses: actions/checkout@v6
+
+      - name: Download bundled spec
+        if: steps.should_run.outputs.enabled == 'true'
+        uses: actions/download-artifact@v7
+        with:
+          name: openapi-spec
+          path: contracts/api/build
+
+      - name: Setup tools
+        if: steps.should_run.outputs.enabled == 'true'
+        uses: ./.github/actions/setup-build-tools
+        with:
+          install-npm-deps: 'true'
+          npm-working-directory: contracts/api/tools
+
+      - name: Build, test and pack
+        if: steps.should_run.outputs.enabled == 'true'
+        working-directory: contracts/api/clients/php
+        run: |
+          ./generate.sh
+          ./php.sh composer install --no-interaction
+          ./php.sh composer test
+          # 1.2-SNAPSHOT is not a Composer version; its word for one is 1.2.0-dev.
+          VERSION="${{ needs.spec-validation.outputs.snapshot_version }}"
+          ./pack.sh "${VERSION%-SNAPSHOT}.0-dev"
+
+      - name: Upload packed snapshot
+        if: steps.should_run.outputs.enabled == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: php-epistola-client-snapshot
+          path: contracts/api/clients/php/release/*.zip
           if-no-files-found: error
           retention-days: 7
 
