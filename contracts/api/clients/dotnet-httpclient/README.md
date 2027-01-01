@@ -333,6 +333,26 @@ generation.GenerateDocument("acme-corp", new GenerateDocumentRequest(
 the backoff when a result is expected soon. Partition helpers: `PartitionFor`, `IsMyPartition`,
 `RoutingKeyToMe`.
 
+### Waiting for one document
+
+With `waitSeconds` (alpha, contract ADR 0017) the server answers when the job has ended, or after that
+many seconds, 25 at most. It may answer sooner, and a server that does not know the parameter answers at
+once, so pause before asking again. `HttpClient.Timeout` must be longer than the wait; its default of 100 seconds is.
+
+```csharp
+var deadline = DateTimeOffset.UtcNow.AddSeconds(120);
+var status = generation.GetGenerationJobStatus("acme-corp", job.RequestId, waitSeconds: 20);
+while ((status.Status == GenerationJobStatus.Pending || status.Status == GenerationJobStatus.InProgress)
+    && DateTimeOffset.UtcNow < deadline)
+{
+    Thread.Sleep(500);
+    status = generation.GetGenerationJobStatus("acme-corp", job.RequestId, waitSeconds: 20);
+}
+```
+
+A job that waits for a form (`awaiting-input`) can take days: do not hold a request for it.
+For many documents, collect the results instead.
+
 ### Interactive generation
 
 **Alpha** (`x-experimental`, contract ADR 0011). A caller that has only part of a template's data can

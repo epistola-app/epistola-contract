@@ -246,9 +246,35 @@ job-detail:
     description: |
       A generation job's status and progress: how many of its items completed and failed. Its items,
       up to 10000 of them, are listed a page at a time with `listGenerationJobItems`.
+
+      With `waitSeconds` (alpha, `x-experimental`, contract ADR 0017) the server holds the answer
+      until the job has ended, so a caller waiting for one document need not ask again and again.
     tags:
       - Generation
     x-required-permissions: [DOCUMENT_VIEW]
+    parameters:
+      - name: waitSeconds
+        in: query
+        required: false
+        x-experimental: true
+        description: |
+          How long the caller is willing to wait for the job to end, in seconds (alpha,
+          `x-experimental`, contract ADR 0017). The server answers as soon as the job is `completed`,
+          `failed` or `cancelled`, and otherwise after this time, with the status as it is then.
+          Without it, or with 0, the server answers at once.
+
+          The server may answer sooner: because it is busy or stopping, or because it does not know
+          this parameter. So never count on the wait. When the job has not ended, pause for half a
+          second or more before asking again, as you would without it; the caller then works with
+          every server. An authenticated `ping` lists `job-status-wait` when the server supports it.
+
+          Your HTTP client, and every proxy in between, must wait longer for a response than this. A
+          job `awaiting-input` has not ended, and a person may take days: ask for that one without
+          waiting.
+        schema:
+          type: integer
+          minimum: 0
+          maximum: 25
     responses:
       '200':
         description: The job's status

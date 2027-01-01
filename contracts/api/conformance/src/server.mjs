@@ -86,7 +86,9 @@ export async function startServer(scenario, action, upstream = null) {
       if (upstream) {
         proxy(upstream, req, bodyBuffer, res, entry)
       } else {
-        respond(res, nextScriptEntry())
+        const scripted = nextScriptEntry()
+        // A held answer, as a server gives one to `waitSeconds`.
+        setTimeout(() => respond(res, scripted), scripted.delayMs ?? 0)
       }
     })
   })

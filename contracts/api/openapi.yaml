@@ -83,7 +83,8 @@ info:
        It answers `202` with a `requestId` and, in `Location`, the job's address. Without a
        `versionRange` or an `environmentKey`, the catalog's highest release renders.
     5. **Poll the job**, `GET /tenants/{tenantKey}/documents/jobs/{requestId}`, until its `status`
-       is `completed` (or `failed` or `cancelled`). Its items,
+       is `completed` (or `failed` or `cancelled`). With `?waitSeconds=20` (alpha) the server holds
+       its answer until then, for at most that long. Its items,
        `GET /tenants/{tenantKey}/documents/jobs/{requestId}/items`, each name their `documentId`.
     6. **Download** the PDF: `GET /tenants/{tenantKey}/documents/{documentId}/content`.
 
@@ -494,10 +495,10 @@ info:
 
     It never removes or renames a member or an enum value, makes an optional request member
     required, or narrows what a request may send. A server refuses a request enum value it does
-    not know with 400, so never send `unknown_default_open_api`. Operations and members marked
-    `x-experimental` are outside these rules.
+    not know with 400, so never send `unknown_default_open_api`. Operations, parameters and members
+    marked `x-experimental` are outside these rules.
 
-    A server may ignore a request member it does not know. A member whose effect the caller must
+    A server may ignore a request member or query parameter it does not know. One whose effect the caller must
     rely on therefore has a name in `ServerFeature`, which `ping` lists when the server supports it,
     and may be echoed in the response as well, as `interactive` is: a response without it means the
     server did not honour it. `context` on a generation request came before that list and has no name:
@@ -515,7 +516,7 @@ info:
 
     ## Experimental parts and server support
 
-    Operations and members marked `x-experimental: true`, the consumer model (Bearer JWT and the
+    Operations, parameters and members marked `x-experimental: true`, the consumer model (Bearer JWT and the
     Consumers API) among them, may still change. Epistola Suite, the server that implements this
     contract, may not implement them yet, nor every part of the rest: installing missing dependency
     releases when deploying, recording who requested a document, listing a stencil's usage in a released release, listing a catalog's templates across its
@@ -523,8 +524,8 @@ info:
     generation, and `dataHandling` in a preview among them. An operation a server does not implement yet answers 501
     `operation-not-implemented`.
 
-    A member of a request is different: a server that does not know it may ignore it, and answer as
-    if it was not sent. Such a feature has a name in `ServerFeature` (`context` has none, see
+    A member or query parameter of a request is different: a server that does not know it may ignore
+    it, and answer as if it was not sent. Such a feature has a name in `ServerFeature` (`context` has none, see
     "Compatibility within 2.x"), and an authenticated `ping`
     lists the ones the server supports in `details.features` (contract ADR 0014). Check it before
     offering or relying on the feature; the API version does not say, since a server may support a

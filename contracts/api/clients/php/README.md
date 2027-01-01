@@ -63,6 +63,24 @@ parameters.
 
 `nodeId` names this installation of your application. Keep it the same from one run to the next.
 
+## Waiting for one document
+
+With `waitSeconds` (alpha, contract ADR 0017) the server answers when the job has ended, or after that
+many seconds, 25 at most. It may answer sooner, and a server that does not know the parameter answers at
+once, so pause before asking again. A web request that waits occupies a PHP worker all that time.
+
+```php
+$deadline = time() + 120;
+$status = $epistola->generation()->getGenerationJobStatus('acme', $job->requestId, waitSeconds: 20)->status;
+while (in_array($status, ['pending', 'in-progress'], true) && time() < $deadline) {
+    usleep(500_000);
+    $status = $epistola->generation()->getGenerationJobStatus('acme', $job->requestId, waitSeconds: 20)->status;
+}
+```
+
+A job that waits for a form (`awaiting-input`) can take days: do not hold a request for it.
+For many documents, collect the results instead.
+
 ## Collecting results
 
 Epistola keeps the result of every request until you have taken it. A collector asks for what is waiting

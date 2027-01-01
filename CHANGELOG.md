@@ -52,6 +52,13 @@ libraries.
   dependencies, and sends its requests with PHP's `curl` extension or with the application's own HTTP client,
   such as Guzzle 7 or 8. It collects results from cron or in a permanent worker. The package is a zip on the
   GitHub release; it is not on Packagist yet.
+- **A caller can let the server wait for a job to end** (alpha, contract ADR 0017, #168).
+  `getGenerationJobStatus` takes `waitSeconds`, 25 at most: the server answers when the job has ended, or
+  after that time. It may answer sooner, so a caller still pauses before asking again. An authenticated
+  `ping` lists `job-status-wait` when the server supports it; Epistola Suite may not yet. Without the
+  parameter nothing changes. The method has one more parameter in every client: in the Java and Jakarta EE
+  clients, existing calls must pass `null` for it to compile. Collecting results cannot wait yet; the ADR
+  says why.
 - The README says how to check that a package comes from us, with the fingerprint of our signing key.
 - **A theme can inherit from other themes** (contract ADR 0015, epistola-suite#1550). `inheritsFrom` lists
   themes of the same catalog, or of a declared dependency by its alias; the theme then holds only what

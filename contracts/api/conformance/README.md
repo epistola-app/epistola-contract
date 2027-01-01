@@ -70,7 +70,7 @@ These actions cover the scenarios. A driver implements these, and nothing else:
 | `routing` | poll once for a partition assignment, then report what the routing helpers compute |
 | `update-consumer` | `PATCH …/consumers/{id}` with `config.name`, `config.description` and `config.clearExpiresAt` each only when present (an empty `description` sent as is), sending `config.ifMatch` as `If-Match` when present and no `If-Match` otherwise, through the operation that exposes the response headers, reporting the `id`, `name` and `lastModified` it parsed and the `etag` response header exactly as received (`null` when absent). When the server answers with a problem, report `problemTypeSlug` and `problemStatus` instead |
 | `list-documents` | `GET …/documents` with `config.templateKey`, `config.registry`, `config.namespace` and `config.catalogKey` each sent only when present, reporting the `catalogs` (`registry/namespace/catalogKey`, a null value as `null`), `templateKeys` and `variantKeys` it parsed, comma-joined, in order |
-| `get-generation-job-status` | `GET …/documents/jobs/{requestId}`, reporting the `requestId`, `status`, `jobType`, `total`, `completedCount` and `failedCount` it parsed, `cancelReason`, and `interactiveTrigger`, `interactiveUrl`, `interactiveExpiresAt` and `interactiveUrlExpiresAt` as `generate-document` reports them |
+| `get-generation-job-status` | `GET …/documents/jobs/{requestId}`, with `waitSeconds` only when set, reporting the `requestId`, `status`, `jobType`, `total`, `completedCount` and `failedCount` it parsed, `cancelReason`, and `interactiveTrigger`, `interactiveUrl`, `interactiveExpiresAt` and `interactiveUrlExpiresAt` as `generate-document` reports them |
 | `list-generation-job-items` | `GET …/documents/jobs/{requestId}/items` with `config.status`, `config.page` and `config.size` each only when present, reporting the `itemIds`, `statuses`, `documentIds`, `correlationIds` and `cancelReasons` it parsed (comma-joined, in order, a missing value as `null`), `dataMembers` and `editedFields` as `collect` reports them, and the page's `total` |
 | `regenerate-from-item` | `GET …/documents/jobs/{requestId}/items` for `config.requestId`, then `POST …/documents/generate` with `config.namespace`, `config.catalogKey` and `config.templateKey`, the first item's `variantKey`, the first item's `data` handed to the request as the client returned it, with no conversion of its own, and `config.versionRange` and `config.interactive` as `generate-document` sends them, reporting what `generate-document` reports |
 | `get-template` | `GET …/templates/{templateKey}` in `config.release` of the catalog `config` addresses, reporting the template's `key` and its own default theme, `themeKey` and `themeCatalogKey` (`null` when absent) |
@@ -201,7 +201,8 @@ expect:
 ```
 
 **Script entries** take `status`, `contentType`, `headers`, and a body as `body` (JSON), `ndjson` (a
-list of lines) or `bodyText`; `gzip: true` compresses it and sets `Content-Encoding`. The last entry
+list of lines) or `bodyText`; `gzip: true` compresses it and sets `Content-Encoding`, and `delayMs`
+holds the answer that long, as a server does for `waitSeconds`. The last entry
 repeats, because a polling scenario runs for a wall-clock duration and how many requests it makes is
 the thing under test.
 

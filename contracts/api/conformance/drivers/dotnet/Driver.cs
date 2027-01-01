@@ -819,7 +819,8 @@ public static class Driver
     private static void GetGenerationJobStatus(string baseUrl, JsonElement config)
     {
         var (http, apiBase) = Client(baseUrl, config);
-        var job = new GenerationApi(http, apiBase).GetGenerationJobStatus(Str(config, "tenantKey"), Guid.Parse(Str(config, "requestId")));
+        var job = new GenerationApi(http, apiBase).GetGenerationJobStatus(
+            Str(config, "tenantKey"), Guid.Parse(Str(config, "requestId")), waitSeconds: OptInt(config, "waitSeconds"));
         var values = new Dictionary<string, object>
         {
             ["requestId"] = Show(job.RequestId),

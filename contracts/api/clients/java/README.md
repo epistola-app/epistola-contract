@@ -195,6 +195,12 @@ try {
 }
 ```
 
+It asks for the status every half second. The server can also hold its answer until the job has ended:
+`generation.getGenerationJobStatus(tenantKey, requestId, 20)` waits up to 20 seconds, 25 at most (alpha,
+contract ADR 0017). It may answer sooner, and a server that does not know the parameter answers at once, so
+pause before asking again. The `readTimeout` must be longer than the wait; its default of 60 seconds is.
+Without the wait, pass `null`.
+
 Epistola keeps the document. Delete it with `generation.deleteDocument(tenant, document.documentId())`
 if you store it yourself.
 

@@ -474,6 +474,26 @@ val batch = api.generateDocumentBatch("acme-corp", GenerateBatchRequest(
 ))
 ```
 
+### Waiting for one document
+
+With `waitSeconds` (alpha, contract ADR 0017) the server answers when the job has ended, or after that
+many seconds, 25 at most. It may answer sooner, and a server that does not know the parameter answers at
+once, so pause before asking again. The client's `readTimeout` must be longer than the wait; its default of 30 seconds is.
+
+```kotlin
+val deadline = Instant.now().plusSeconds(120)
+var status = api.getGenerationJobStatus("acme-corp", job.requestId, waitSeconds = 20)
+while (status.status in setOf(GenerationJobStatus.pending, GenerationJobStatus.inMinusProgress) &&
+    Instant.now() < deadline
+) {
+    Thread.sleep(500)
+    status = api.getGenerationJobStatus("acme-corp", job.requestId, waitSeconds = 20)
+}
+```
+
+A job that waits for a form (`awaiting-input`) can take days: do not hold a request for it.
+For many documents, collect the results instead.
+
 ### Interactive generation (alpha)
 
 When the caller has only part of the data, a person can complete it in a form Epistola serves

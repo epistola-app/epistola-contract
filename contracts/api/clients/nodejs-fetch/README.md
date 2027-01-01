@@ -319,6 +319,25 @@ decoded; zstd is offered and decoded where Node's zlib has it (22.15+). `partiti
 `isMyPartition` and `routingKeyToMe` compute, from the assignment the server reports, a routing key
 whose result comes back to this node.
 
+## Waiting for one document
+
+With `waitSeconds` (alpha, contract ADR 0017) the server answers when the job has ended, or after that
+many seconds, 25 at most. It may answer sooner, and a server that does not know the parameter answers at
+once, so pause before asking again. A `requestTimeoutMs` must be longer than the wait; by default there is none.
+
+```ts
+const deadline = Date.now() + 120_000
+const ask = () => generation.getGenerationJobStatus({ tenantKey: 'acme', requestId: job.requestId, waitSeconds: 20 })
+let status = await ask()
+while ((status.status === GenerationJobStatus.Pending || status.status === GenerationJobStatus.InProgress) && Date.now() < deadline) {
+  await new Promise((resolve) => setTimeout(resolve, 500))
+  status = await ask()
+}
+```
+
+A job that waits for a form (`awaiting-input`) can take days: do not hold a request for it.
+For many documents, collect the results instead.
+
 ## Interactive generation
 
 Interactive generation is **alpha**: Epistola Suite may not implement it yet, and it may still

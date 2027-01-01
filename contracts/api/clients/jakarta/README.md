@@ -430,6 +430,27 @@ generationApi.generateDocument(tenantKey, request.routingKey(routingKey));
 collector.kick();                              // a result is expected shortly
 ```
 
+### Waiting for one document
+
+With `waitSeconds` (alpha, contract ADR 0017) the server answers when the job has ended, or after that
+many seconds, 25 at most. It may answer sooner, and a server that does not know the parameter answers at
+once, so pause before asking again. The `readTimeout` must be longer than the wait.
+
+```java
+Instant deadline = Instant.now().plusSeconds(120);
+DocumentGenerationJobDto status = generationApi.getGenerationJobStatus(tenantKey, requestId, 20);
+while ((status.getStatus() == GenerationJobStatus.PENDING || status.getStatus() == GenerationJobStatus.IN_PROGRESS)
+        && Instant.now().isBefore(deadline)) {
+    Thread.sleep(500);
+    status = generationApi.getGenerationJobStatus(tenantKey, requestId, 20);
+}
+```
+
+Without the wait, pass `null`.
+
+A job that waits for a form (`awaiting-input`) can take days: do not hold a request for it.
+For many documents, collect the results instead.
+
 ### Interactive generation (alpha)
 
 When the caller has only part of the data, a person can complete it in a form Epistola serves

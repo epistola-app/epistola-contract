@@ -1,0 +1,49 @@
+# SPDX-FileCopyrightText: Epistola Nederland B.V.
+#
+# SPDX-License-Identifier: EUPL-1.2
+
+id: wait-for-generation-job
+title: A caller that says how long it will wait gets the answer once the job has ended
+why: >
+  With `waitSeconds` (alpha, contract ADR 0017) the server holds its answer until the job has ended,
+  so a caller waiting for one document asks once instead of every half second. A client must send the
+  number under the contract's name, and wait for an answer that does not come at once. Without the
+  parameter nothing is sent for it: `get-generation-job-status` holds the query to be empty.
+
+action:
+  name: get-generation-job-status
+  config:
+    nodeId: conformance-node-1
+    auth: api-key
+    apiKey: epk_conformance_0123456789
+    tenantKey: acme-corp
+    requestId: 550e8400-e29b-41d4-a716-446655440000
+    waitSeconds: 20
+
+script:
+  - status: 200
+    delayMs: 1500
+    contentType: application/vnd.epistola.v2+json
+    body:
+      requestId: 550e8400-e29b-41d4-a716-446655440000
+      jobType: single
+      status: completed
+      total: 1
+      completedCount: 1
+      failedCount: 0
+      errorMessage: null
+      createdAt: "2026-10-29T08:00:00Z"
+      startedAt: "2026-10-29T08:00:01Z"
+      completedAt: "2026-10-29T08:00:02Z"
+
+expect:
+  requestCount: 1
+  requests:
+    - method: GET
+      path: /api/tenants/acme-corp/documents/jobs/550e8400-e29b-41d4-a716-446655440000
+      query: waitSeconds=20
+  report:
+    requestId: 550e8400-e29b-41d4-a716-446655440000
+    status: completed
+    total: 1
+    completedCount: 1
