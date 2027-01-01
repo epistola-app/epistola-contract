@@ -33,6 +33,13 @@ libraries.
   `https://central.sonatype.com/repository/maven-snapshots/` must switch to the GitHub Packages
   repository above.
 
+- **`acknowledgeUpTo` is the `sequence` of the last result you handled, not the highest you ever
+  handled.** The collect endpoint's description said the latter, its schema the former. They differ
+  after a node takes over partitions of another: the next batch can hold lower sequences. The clients
+  in this repository already send the last one. A collector of your own that keeps the highest must be
+  changed: it can be given the same results again, and get stuck on them
+  (epistola-suite#1610).
+
 ### Added
 
 - **A Java client without a framework**, `app.epistola.contract:client-java` (#166), for tools, plugins
