@@ -105,7 +105,7 @@ public final class DocumentGenerator {
      */
     private boolean hasEnded(String tenantKey, UUID requestId, long deadline) {
         try {
-            DocumentGenerationJobDto job = generation.getGenerationJobStatus(tenantKey, requestId);
+            DocumentGenerationJobDto job = generation.getGenerationJobStatus(tenantKey, requestId, null);
             GenerationJobStatus status = job.getStatus();
             if (status == GenerationJobStatus.FAILED || status == GenerationJobStatus.CANCELLED) {
                 boolean failed = status == GenerationJobStatus.FAILED;

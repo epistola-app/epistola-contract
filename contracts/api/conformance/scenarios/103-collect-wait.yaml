@@ -1,0 +1,67 @@
+# SPDX-FileCopyrightText: Epistola Nederland B.V.
+#
+# SPDX-License-Identifier: EUPL-1.2
+
+id: collect-wait
+title: A collector that waits asks again at once when a wait is over, and backs off after nothing else
+why: >
+  With `waitSeconds` (alpha, contract ADR 0017) the server holds a poll that finds nothing. Backing off
+  after such an answer would be waiting twice, and a result would lie ready all that time. The minimum
+  interval here is longer than the whole run, so a client that backs off anyway sends one request. When
+  the collector stops it says so, with what it handled, and the other nodes get its partitions at once.
+
+action:
+  name: collect
+  config:
+    nodeId: conformance-node-1
+    tenantKey: acme-corp
+    batchSize: 10
+    minIntervalMs: 4000
+    maxIntervalMs: 5000
+    multiplier: 3
+    runForMs: 3700
+    waitSeconds: 1
+
+script:
+  # Held for the second the request asks for, twice, and then there is a result.
+  - status: 200
+    hold: true
+    contentType: application/vnd.epistola.v2+ndjson
+    ndjson:
+      - { _meta: true, hasMore: false, lastSequence: null, resultCount: 0, partitions: { total: 8, mine: [0, 3], hash: murmur3 } }
+  - status: 200
+    hold: true
+    contentType: application/vnd.epistola.v2+ndjson
+    ndjson:
+      - { _meta: true, hasMore: false, lastSequence: null, resultCount: 0, partitions: { total: 8, mine: [0, 3], hash: murmur3 } }
+  - status: 200
+    contentType: application/vnd.epistola.v2+ndjson
+    ndjson:
+      - { sequence: 1001, requestId: 11111111-1111-4111-8111-000000001001, registry: exchange.epistola.app, namespace: acme-corp, catalogKey: letters, templateKey: invoice, status: completed, correlationId: r-1001, completedAt: "2027-01-01T08:05:00Z" }
+      - { _meta: true, hasMore: false, lastSequence: 1001, resultCount: 1, partitions: { total: 8, mine: [0, 3], hash: murmur3 }, batchToken: t-1 }
+  - status: 200
+    contentType: application/vnd.epistola.v2+ndjson
+    ndjson:
+      - { _meta: true, hasMore: false, lastSequence: null, resultCount: 0, partitions: { total: 8, mine: [0, 3], hash: murmur3 } }
+
+expect:
+  # Three polls, and the message that the node leaves.
+  requestCount: 4
+  everyRequest:
+    method: POST
+    path: /api/tenants/acme-corp/generation/collect
+  requests:
+    - body:
+        json: { waitSeconds: 1 }
+        jsonAbsent: [acknowledgeUpTo]
+    - body:
+        json: { waitSeconds: 1 }
+    - body:
+        json: { waitSeconds: 1 }
+        jsonNullOrAbsent: [leaving]
+  lastRequest:
+    body:
+      json: { leaving: true, acknowledgeUpTo: 1001, batchToken: t-1 }
+      jsonNullOrAbsent: [waitSeconds]
+  report:
+    handledSequences: "1001"

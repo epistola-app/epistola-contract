@@ -9,6 +9,12 @@ records contract changes; this file records changes to the hand-written library 
 
 ## [Unreleased]
 
+### Added
+
+- `ResultCollector` can let the server hold a poll until there is a result: `waitSeconds(20)`, off by default (alpha,
+  contract ADR 0017). It then also tells the server when it stops. It sends the `batchToken` of a batch back
+  with its acknowledgement whenever the server gives one.
+
 ## [2.1.1] - 2026-11-20
 
 ## [2.1.0] - 2026-11-19

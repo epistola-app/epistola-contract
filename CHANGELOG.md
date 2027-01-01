@@ -33,6 +33,13 @@ libraries.
   `https://central.sonatype.com/repository/maven-snapshots/` must switch to the GitHub Packages
   repository above.
 
+- **`acknowledgeUpTo` is the `sequence` of the last result you handled, not the highest you ever
+  handled.** The collect endpoint's description said the latter, its schema the former. They differ
+  after a node takes over partitions of another: the next batch can hold lower sequences. The clients
+  in this repository already send the last one. A collector of your own that keeps the highest must be
+  changed: it can be given the same results again, and get stuck on them
+  (epistola-suite#1610).
+
 ### Added
 
 - **A Java client without a framework**, `app.epistola.contract:client-java` (#166), for tools, plugins
@@ -45,6 +52,19 @@ libraries.
   dependencies, and sends its requests with PHP's `curl` extension or with the application's own HTTP client,
   such as Guzzle 7 or 8. It collects results from cron or in a permanent worker. The package is a zip on the
   GitHub release; it is not on Packagist yet.
+- **Collecting results can wait for them** (long polling; alpha, contract ADR 0017, #168). With `waitSeconds`,
+  25 at most, `collectGenerationResults` holds a request that finds nothing and answers it as soon as there is a
+  result for the node. The `_meta` line can carry a `batchToken`, which a client sends back with
+  `acknowledgeUpTo`, so an acknowledgement always covers the batch it is about, whichever server it reaches. A node
+  that stops sends `leaving: true`, and the other nodes get its partitions at once instead of after a minute. Every
+  `ResultCollector` supports it, off by default: set `waitSeconds` on the collector. An authenticated `ping` lists
+  `collect-wait` when the server supports it; Epistola Suite may not yet.
+- **A caller can let the server wait for a job to end** (alpha, contract ADR 0017, #168).
+  `getGenerationJobStatus` takes `waitSeconds`, 25 at most: the server answers when the job has ended, or
+  after that time. It may answer sooner, so a caller still pauses before asking again. An authenticated
+  `ping` lists `job-status-wait` when the server supports it; Epistola Suite may not yet. Without the
+  parameter nothing changes. The method has one more parameter in every client: in the Java and Jakarta EE
+  clients, existing calls must pass `null` for it to compile.
 - The README says how to check that a package comes from us, with the fingerprint of our signing key.
 - **A theme can inherit from other themes** (contract ADR 0015, epistola-suite#1550). `inheritsFrom` lists
   themes of the same catalog, or of a declared dependency by its alias; the theme then holds only what

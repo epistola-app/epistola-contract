@@ -15,7 +15,8 @@ CollectRequest:
         - **First poll**: omit or set to null (nothing to acknowledge).
         - **Subsequent polls**: set to the `sequence` value of the last
           successfully processed result (or `lastSequence` from the meta line
-          if the entire batch was processed).
+          if the entire batch was processed). This can be lower than a value sent
+          before, when this node took over partitions of another node.
         - **After restart**: omit or set to null. The server delivers from the
           last acknowledged position — no data loss, no silent acknowledgment.
 
@@ -32,6 +33,46 @@ CollectRequest:
         Maximum number of results to stream in this response.
         Use for backpressure — only request as many results as you
         can process before the next poll.
+    waitSeconds:
+      type: integer
+      minimum: 0
+      maximum: 25
+      x-experimental: true
+      description: |
+        How long the caller is willing to wait for a result, in seconds (alpha, contract ADR 0017).
+        With results waiting for this node the server answers at once. Without any it holds the
+        request, answers as soon as there is one, and after this time answers with the meta line
+        only. Without this member, or with 0, it answers at once.
+
+        The server may answer sooner: because it is busy or stopping, or because it does not know
+        this member. So never count on the wait: after an empty answer that came sooner than asked,
+        back off as without it. An authenticated `ping` lists `collect-wait` when the server
+        supports it. Your HTTP client, and every proxy in between, must wait longer for a response
+        than this.
+    batchToken:
+      type: ['string', 'null']
+      maxLength: 1024
+      x-experimental: true
+      description: |
+        The `batchToken` from the meta line of the batch `acknowledgeUpTo` is about, unchanged
+        (alpha, contract ADR 0017). It says which batch is acknowledged, so the server need not
+        work that out from what it last gave this node. The acknowledgement then covers the results
+        of that batch up to `acknowledgeUpTo`, and nothing else.
+
+        Keep the two together: send the token of the batch you handled, not of a later one you
+        failed to handle. Both may be sent again with later polls, until you have handled a newer
+        batch. Leave it out when the batch came without one. An acknowledgement with a token the server
+        cannot read is ignored: its results come again. Without `acknowledgeUpTo` it does nothing.
+    leaving:
+      type: boolean
+      x-experimental: true
+      description: |
+        True when this node stops collecting (alpha, contract ADR 0017). The server applies the
+        acknowledgement, gives the node's partitions to the other nodes at once instead of after the
+        idle timeout, and answers with the meta line only. The node is back when it polls again.
+
+        A server that does not know this member answers as to any other poll. Do not handle results
+        in that answer: they come again, as nothing acknowledges them.
 
 GenerationResult:
   type: object
@@ -241,6 +282,15 @@ CollectMeta:
         should accept either.
     partitions:
       $ref: '#/PartitionAssignment'
+    batchToken:
+      type: ['string', 'null']
+      maxLength: 1024
+      x-experimental: true
+      description: |
+        Names this batch (alpha, contract ADR 0017). Send it back unchanged, as `batchToken` with
+        `acknowledgeUpTo`, to acknowledge results of this batch. Its content is the server's own:
+        do not interpret it. Null or absent for an empty batch, and from a server without it.
+      example: null
 
 PartitionAssignment:
   type: object

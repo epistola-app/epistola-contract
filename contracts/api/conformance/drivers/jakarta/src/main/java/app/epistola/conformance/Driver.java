@@ -388,6 +388,7 @@ public final class Driver {
                 .minInterval(Duration.ofMillis(config.getInt("minIntervalMs")))
                 .maxInterval(Duration.ofMillis(config.getInt("maxIntervalMs")))
                 .backoffMultiplier(config.getJsonNumber("multiplier").doubleValue())
+                .waitSeconds(config.getInt("waitSeconds", 0))
                 .registerShutdownHook(false)
                 .handler(result -> {
                     handled.add(result);
@@ -857,7 +858,10 @@ public final class Driver {
     private static void getGenerationJobStatus(String baseUrl, JsonObject config) {
         DocumentGenerationJobDto job = clients(baseUrl, config)
                 .api(GenerationApi.class)
-                .getGenerationJobStatus(config.getString("tenantKey"), java.util.UUID.fromString(config.getString("requestId")));
+                .getGenerationJobStatus(
+                        config.getString("tenantKey"),
+                        java.util.UUID.fromString(config.getString("requestId")),
+                        config.containsKey("waitSeconds") ? config.getInt("waitSeconds") : null);
         Map<String, Object> values = new LinkedHashMap<>();
         values.put("requestId", String.valueOf(job.getRequestId()));
         values.put("status", String.valueOf(job.getStatus()));

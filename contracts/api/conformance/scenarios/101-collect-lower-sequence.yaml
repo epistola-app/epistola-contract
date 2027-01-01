@@ -1,0 +1,57 @@
+# SPDX-FileCopyrightText: Epistola Nederland B.V.
+#
+# SPDX-License-Identifier: EUPL-1.2
+
+id: collect-lower-sequence
+title: A batch with lower sequences than the one before is acknowledged by its own last sequence
+why: >
+  Sequences are global and partitions move. When a node takes over the partitions of one that
+  stopped, its next batch can hold results below what it acknowledged before. A client that
+  remembers the highest sequence it ever handled would repeat that number, which is what a client
+  whose handler failed on the batch sends too. The server then has to give it the batch again, and
+  when such results fill the limit the client never gets a newer one.
+
+action:
+  name: collect
+  config:
+    nodeId: conformance-node-1
+    tenantKey: acme-corp
+    batchSize: 5
+    minIntervalMs: 120
+    maxIntervalMs: 2000
+    multiplier: 3
+    # Three polls and the JVM's warm-up.
+    runForMs: 1400
+
+script:
+  - status: 200
+    contentType: application/vnd.epistola.v2+ndjson
+    ndjson:
+      - { sequence: 1001, requestId: 11111111-1111-4111-8111-000000001001, registry: exchange.epistola.app, namespace: acme-corp, catalogKey: letters, templateKey: invoice, status: completed, correlationId: own, completedAt: "2026-02-01T08:05:00Z" }
+      - { _meta: true, hasMore: false, lastSequence: 1001, resultCount: 1, partitions: { total: 8, mine: [0], hash: murmur3 } }
+  # Partition 3 came from a node that stopped before it acknowledged these.
+  - status: 200
+    contentType: application/vnd.epistola.v2+ndjson
+    ndjson:
+      - { sequence: 999, requestId: 11111111-1111-4111-8111-000000000999, registry: exchange.epistola.app, namespace: acme-corp, catalogKey: letters, templateKey: invoice, status: completed, correlationId: taken-over-1, completedAt: "2026-02-01T08:04:00Z" }
+      - { sequence: 1000, requestId: 11111111-1111-4111-8111-000000001000, registry: exchange.epistola.app, namespace: acme-corp, catalogKey: letters, templateKey: invoice, status: completed, correlationId: taken-over-2, completedAt: "2026-02-01T08:04:00Z" }
+      - { _meta: true, hasMore: false, lastSequence: 1000, resultCount: 2, partitions: { total: 8, mine: [0, 3], hash: murmur3 } }
+  - status: 200
+    contentType: application/vnd.epistola.v2+ndjson
+    ndjson:
+      - { _meta: true, hasMore: false, lastSequence: null, resultCount: 0, partitions: { total: 8, mine: [0, 3], hash: murmur3 } }
+
+expect:
+  requestCountAtLeast: 3
+  everyRequest:
+    method: POST
+    path: /api/tenants/acme-corp/generation/collect
+  requests:
+    - body:
+        jsonAbsent: [acknowledgeUpTo]
+    - body:
+        json: { acknowledgeUpTo: 1001 }
+    - body:
+        json: { acknowledgeUpTo: 1000 }
+  report:
+    handledSequences: "1001,999,1000"

@@ -63,14 +63,14 @@ These actions cover the scenarios. A driver implements these, and nothing else:
 | --- | --- |
 | `ping` | `POST /ping` with client metadata, through the generated API, with the credentials `config.auth` configures (none when absent). With `config.feature`, the name of a `ServerFeature`, reports `supported`: whether `details.features` lists it (`false` when absent) |
 | `list-templates` | `GET …/templates`, `config.repeat` times, reporting the keys it parsed from the last response (`templateKeys`, comma-joined) and their descriptions (`templateDescriptions`, joined with `\|`, a missing one as `null`) |
-| `collect` | build a `ResultCollector` from `config`, run it for `config.runForMs`, stop it, report what it handled, including each result's catalog and release as `releases` (`registry/namespace/catalogKey@version#releaseId:releaseName`, a missing value as `null`), and per result, joined with `,`, its `cancelReasons` (a missing one as `null`), and joined with `;`, its `dataMembers` (the data's top-level member names sorted and joined with `+`, `null` when the data is null) and `editedFields` (the pointers joined with `+`, `null` when null) |
+| `collect` | build a `ResultCollector` from `config`, with `config.waitSeconds` when set (waiting is off otherwise), run it for `config.runForMs`, stop it, report what it handled, including each result's catalog and release as `releases` (`registry/namespace/catalogKey@version#releaseId:releaseName`, a missing value as `null`), and per result, joined with `,`, its `cancelReasons` (a missing one as `null`), and joined with `;`, its `dataMembers` (the data's top-level member names sorted and joined with `+`, `null` when the data is null) and `editedFields` (the pointers joined with `+`, `null` when null) |
 | `problem` | make a request the server answers with a problem, report the parsed slug and members: `problemTypeSlug`, `problemStatus`, `problemTitle`, `problemHelp` (the RFC 9457 base member `help`, exactly as received, `null` when absent), `problemFieldErrors` (`field:message` per entry of `errors[]`, comma-joined, in order), `problemFieldCodes` (`field:code` per entry, comma-joined, in order, a missing code as `null`), `problemMissingFields`, `problemInvalidFields`, and what a `forbidden` problem says was refused, `problemRequiredPermission`, `problemRefusedTenantKey`, `problemRequiredPlatformRole` and `problemRefusalReason` (`null` when absent) |
 | `validate-template-data` | validate `config.data` for a template through `TemplateSchemaValidator`, reporting the paths and keywords of the failures it surfaced |
 | `generate-document` | `POST …/documents/generate` with a real body, through the operation that exposes the response headers; `config.registry`, `config.variantKey`, `config.versionRange` and `config.environmentKey` are sent when present, and left unset otherwise; `config.attributes`, when present, is sent as the attribute criteria, each with its `key` and `value` and whichever of `catalogKey` (an alias) and `required` it sets. `config.interactive`, when present, is sent as the request's `interactive`, with each of its members only when the config gives it, `links` as objects. Reports the `requestId`, `status`, `jobType` and `total` it parsed, the `location` response header exactly as received (`null` when absent), `cancelReason`, and from the response's `interactive` its `interactiveTrigger`, `interactiveUrl`, `interactiveExpiresAt`, `interactiveUrlExpiresAt` and `interactiveMissingFields` (the paths, comma-joined, in order, empty when none), each `null` when the response has no `interactive` or the member is null. When the server answers with a problem, report `problemTypeSlug`, `problemStatus` and `problemTiedVariants` (comma-joined, in order) instead |
 | `routing` | poll once for a partition assignment, then report what the routing helpers compute |
 | `update-consumer` | `PATCH …/consumers/{id}` with `config.name`, `config.description` and `config.clearExpiresAt` each only when present (an empty `description` sent as is), sending `config.ifMatch` as `If-Match` when present and no `If-Match` otherwise, through the operation that exposes the response headers, reporting the `id`, `name` and `lastModified` it parsed and the `etag` response header exactly as received (`null` when absent). When the server answers with a problem, report `problemTypeSlug` and `problemStatus` instead |
 | `list-documents` | `GET …/documents` with `config.templateKey`, `config.registry`, `config.namespace` and `config.catalogKey` each sent only when present, reporting the `catalogs` (`registry/namespace/catalogKey`, a null value as `null`), `templateKeys` and `variantKeys` it parsed, comma-joined, in order |
-| `get-generation-job-status` | `GET …/documents/jobs/{requestId}`, reporting the `requestId`, `status`, `jobType`, `total`, `completedCount` and `failedCount` it parsed, `cancelReason`, and `interactiveTrigger`, `interactiveUrl`, `interactiveExpiresAt` and `interactiveUrlExpiresAt` as `generate-document` reports them |
+| `get-generation-job-status` | `GET …/documents/jobs/{requestId}`, with `waitSeconds` only when set, reporting the `requestId`, `status`, `jobType`, `total`, `completedCount` and `failedCount` it parsed, `cancelReason`, and `interactiveTrigger`, `interactiveUrl`, `interactiveExpiresAt` and `interactiveUrlExpiresAt` as `generate-document` reports them |
 | `list-generation-job-items` | `GET …/documents/jobs/{requestId}/items` with `config.status`, `config.page` and `config.size` each only when present, reporting the `itemIds`, `statuses`, `documentIds`, `correlationIds` and `cancelReasons` it parsed (comma-joined, in order, a missing value as `null`), `dataMembers` and `editedFields` as `collect` reports them, and the page's `total` |
 | `regenerate-from-item` | `GET …/documents/jobs/{requestId}/items` for `config.requestId`, then `POST …/documents/generate` with `config.namespace`, `config.catalogKey` and `config.templateKey`, the first item's `variantKey`, the first item's `data` handed to the request as the client returned it, with no conversion of its own, and `config.versionRange` and `config.interactive` as `generate-document` sends them, reporting what `generate-document` reports |
 | `get-template` | `GET …/templates/{templateKey}` in `config.release` of the catalog `config` addresses, reporting the template's `key` and its own default theme, `themeKey` and `themeCatalogKey` (`null` when absent) |
@@ -201,12 +201,14 @@ expect:
 ```
 
 **Script entries** take `status`, `contentType`, `headers`, and a body as `body` (JSON), `ndjson` (a
-list of lines) or `bodyText`; `gzip: true` compresses it and sets `Content-Encoding`. The last entry
+list of lines) or `bodyText`; `gzip: true` compresses it and sets `Content-Encoding`, and `delayMs`
+holds the answer that long. `hold: true` holds it as a server does for `waitSeconds`: for as long as the
+request's body asks, or until the next request arrives. The last entry
 repeats, because a polling scenario runs for a wall-clock duration and how many requests it makes is
 the thing under test.
 
 **Expectations** are `requestCount` / `requestCountAtMost` / `requestCountAtLeast`, a positional
-`requests` list, an `everyRequest` matcher, `gaps`, `jwt`, and `report`. Header and body values match
+`requests` list, an `everyRequest` and a `lastRequest` matcher, `gaps`, `jwt`, and `report`. Header and body values match
 literally, or as `{matches: regex}`, `{contains}`, `{oneOf}`, `{absent: true}`; bodies also take
 `{json: {...}}` for a deep subset, `{jsonAbsent: [keys]}` (a key may be a dotted path into
 nested objects) and `{jsonNullOrAbsent: [keys]}`. An array
@@ -227,7 +229,7 @@ is a value the contract does not allow, which is what these still catch.
 
 Two more are worth knowing about:
 
-- **`gaps`** is the only evidence of a client's polling policy. `minMs` floors every gap, `skipFirst`
+- **`gaps`** is the only evidence of a client's polling policy. `minMs` floors every gap, `maxMs` caps every gap, `skipFirst`
   excludes the deliberate immediate poll after `hasMore`, and `increasing` requires the backoff to
   actually grow. Nothing else catches a collapsed backoff: the results still arrive, just after
   thousands of requests.

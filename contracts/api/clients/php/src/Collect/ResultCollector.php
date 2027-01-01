@@ -44,6 +44,9 @@ final class ResultCollector
     /** What was handled and the server does not know yet. */
     private ?int $unacknowledged = null;
 
+    /** The token of the batch `$unacknowledged` is from, when the server gave one. */
+    private ?string $batchToken = null;
+
     private bool $collecting = false;
 
     private bool $running = false;
@@ -74,21 +77,27 @@ final class ResultCollector
      */
     public function collectOnce(): CollectResult
     {
+        return $this->collect(0);
+    }
+
+    private function collect(int $waitSeconds): CollectResult
+    {
         if ($this->collecting) {
             throw new \LogicException('The handler must not poll itself');
         }
         $this->collecting = true;
         try {
             // Read whole, and only then handled: a batch that was cut off is not one.
-            [$results, $meta] = $this->read($this->poll($this->batchSize));
+            [$results, $meta] = $this->read($this->poll($this->batchSize, $waitSeconds));
             // Not before this point. When the poll failed, the server may not have the acknowledgement.
-            $this->unacknowledged = null;
+            $this->unacknowledged = $this->batchToken = null;
             $this->partitionAssignment = $meta->partitions;
             foreach ($results as $result) {
                 ($this->handler)($result);
             }
             if ($results !== []) {
                 $this->unacknowledged = max(array_map(static fn (GenerationResult $result): int => $result->sequence, $results));
+                $this->batchToken = $meta->batchToken;
             }
 
             return new CollectResult(count($results), $meta->hasMore);
@@ -107,8 +116,18 @@ final class ResultCollector
     {
         if ($this->unacknowledged !== null) {
             $this->poll(1);
-            $this->unacknowledged = null;
+            $this->unacknowledged = $this->batchToken = null;
         }
+    }
+
+    /**
+     * Tells the server that this node stops collecting, and what was handled. A server that does not know
+     * `leaving` may answer with a result. It is not handled, and comes again.
+     */
+    private function leave(): void
+    {
+        $this->poll(1, leaving: true);
+        $this->unacknowledged = $this->batchToken = null;
     }
 
     /**
@@ -148,9 +167,18 @@ final class ResultCollector
      * @param int $maxIntervalMs the longest wait. Keep it well under 60 seconds: a node that does not poll
      *     for that long loses its partitions to the others
      * @param float $backoffMultiplier how much longer each wait is than the one before it
+     * @param int $waitSeconds lets the server hold a poll that finds nothing until there is a result, for at
+     *     most this many seconds, 25 at most (alpha, contract ADR 0017). A result then arrives as soon as it
+     *     is ready, with far fewer polls. With a server that does not wait, the intervals above apply. When
+     *     the worker stops, the other nodes get its partitions at once. {@see stop()} takes effect when the
+     *     wait is over, so give the worker longer than this to stop. Every worker needs a node id of its
+     *     own: two with the same one end each other's waits
      */
-    public function run(callable $onError, ?float $maxSeconds = null, int $minIntervalMs = 1_000, int $maxIntervalMs = 30_000, float $backoffMultiplier = 3.0): void
+    public function run(callable $onError, ?float $maxSeconds = null, int $minIntervalMs = 1_000, int $maxIntervalMs = 30_000, float $backoffMultiplier = 3.0, int $waitSeconds = 0): void
     {
+        if ($waitSeconds < 0 || $waitSeconds > 25) {
+            throw new \InvalidArgumentException('The wait is between 0 and 25 seconds');
+        }
         if ($this->running) {
             throw new \LogicException('This collector is running already');
         }
@@ -162,8 +190,22 @@ final class ResultCollector
             while (!$this->stopRequested) {
                 $jitter = 0;
                 try {
-                    $result = $this->collectOnce();
-                    $interval = $backoff->after($result, $interval);
+                    $asked = self::now();
+                    $wait = (int) min($waitSeconds, max(0, floor($end - $asked)));
+                    $result = $this->collect($wait);
+                    if ($wait > 0 && $result->count === 0 && !$result->hasMore) {
+                        // Half the time asked for counts as a wait: a server may wait shorter.
+                        if ((self::now() - $asked) * 2 >= $wait) {
+                            $interval = $minIntervalMs;
+                            continue;
+                        }
+                        $interval = $backoff->afterNothing($interval);
+                        // A server that stops answers all its waiting requests at once, so they must not
+                        // all come back at once.
+                        $jitter = -random_int(0, intdiv($interval, 2));
+                    } else {
+                        $interval = $backoff->after($result, $interval);
+                    }
                 } catch (\Throwable $e) {
                     $onError($e);
                     // So that many workers do not return together when a server is back.
@@ -176,7 +218,7 @@ final class ResultCollector
                 }
             }
             try {
-                $this->acknowledge();
+                $waitSeconds > 0 ? $this->leave() : $this->acknowledge();
             } catch (EpistolaException $e) {
                 $onError($e);
             }
@@ -224,7 +266,7 @@ final class ResultCollector
         return $this->partitionAssignment === null ? null : PartitionRouting::of($this->partitionAssignment);
     }
 
-    private function poll(int $limit): Response
+    private function poll(int $limit, int $waitSeconds = 0, bool $leaving = false): Response
     {
         return $this->client->send(
             'collectGenerationResults',
@@ -235,7 +277,13 @@ final class ResultCollector
             headers: ['Accept-Encoding' => 'gzip'],
             // Without `acknowledgeUpTo` the server goes on from what it knows. It is sent once: a repeated
             // one can reach partitions that have come from another node since (epistola-suite#1610).
-            body: new CollectRequest(acknowledgeUpTo: $this->unacknowledged, limit: $limit),
+            body: new CollectRequest(
+                acknowledgeUpTo: $this->unacknowledged,
+                limit: $limit,
+                waitSeconds: $waitSeconds > 0 ? $waitSeconds : null,
+                batchToken: $this->batchToken,
+                leaving: $leaving ? true : null,
+            ),
             contentType: ContractMediaTypes::VENDOR_JSON,
         );
     }

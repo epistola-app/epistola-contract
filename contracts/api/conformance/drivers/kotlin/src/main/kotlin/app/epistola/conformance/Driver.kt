@@ -313,6 +313,7 @@ object Driver {
             .minInterval(Duration.ofMillis(config["minIntervalMs"].asLong()))
             .maxInterval(Duration.ofMillis(config["maxIntervalMs"].asLong()))
             .backoffMultiplier(config["multiplier"].asDouble())
+            .waitSeconds(config.path("waitSeconds").asInt(0))
             .registerShutdownHook(false)
             .handler {
                 handled.add(it)
@@ -783,7 +784,11 @@ object Driver {
      */
     /** Reads a generation job's status and reports its counts; the job carries no items. */
     private fun getGenerationJobStatus(baseUrl: String, config: ObjectNode) {
-        val job = GenerationApi(restClient(baseUrl, config)).getGenerationJobStatus(config["tenantKey"].asText(), UUID.fromString(config["requestId"].asText()))
+        val job = GenerationApi(restClient(baseUrl, config)).getGenerationJobStatus(
+            config["tenantKey"].asText(),
+            UUID.fromString(config["requestId"].asText()),
+            waitSeconds = config.get("waitSeconds")?.asInt(),
+        )
         report(
             baseUrl,
             mapOf(

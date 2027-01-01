@@ -8,6 +8,7 @@ import app.epistola.client.jakarta.model.CollectMeta;
 import app.epistola.client.jakarta.model.CollectRequest;
 import app.epistola.client.jakarta.model.GenerationResult;
 import app.epistola.client.jakarta.model.PartitionAssignment;
+import app.epistola.protocol.CollectTurn;
 import app.epistola.protocol.Compression;
 import app.epistola.protocol.PartitionRouting;
 import app.epistola.protocol.PollBackoff;
@@ -47,6 +48,7 @@ import java.util.function.Consumer;
  *   <li>Adaptive polling — immediate while {@code hasMore}, exponential backoff when idle</li>
  *   <li>Sequence-based acknowledgement: safe across restarts, and a batch whose handler threw
  *       is redelivered rather than lost</li>
+ *   <li>Long polling with {@link Builder#waitSeconds(int)} (alpha, contract ADR 0017)</li>
  *   <li>Partition-aware routing-key helpers</li>
  *   <li>Observability through {@link MetricsListener}</li>
  *   <li>A thread-safe {@link #collectOnce()} for scheduling the polls yourself</li>
@@ -108,7 +110,12 @@ public final class ResultCollector {
 
     private volatile long currentInterval;
     private volatile PartitionAssignment partitionAssignment;
-    private Long lastAcknowledgedSequence;
+
+    // What the next poll acknowledges. One object, so that a sequence is never sent with the token of
+    // another batch; volatile, because stop() reads it on its own thread.
+    private volatile Acknowledgement acknowledgement;
+    private final int waitSeconds;
+    private final CollectTurn turn = new CollectTurn();
     private Thread shutdownHook;
 
     private ResultCollector(Builder builder) {
@@ -122,6 +129,7 @@ public final class ResultCollector {
         this.errorHandler = builder.errorHandler;
         this.metricsListener = builder.metricsListener;
         this.registerShutdownHook = builder.registerShutdownHook;
+        this.waitSeconds = builder.waitSeconds;
         this.backoff = PollBackoff.of(
                 builder.minInterval.toMillis(), builder.maxInterval.toMillis(), builder.backoffMultiplier);
         this.currentInterval = builder.minInterval.toMillis();
@@ -129,6 +137,18 @@ public final class ResultCollector {
 
     public static Builder builder() {
         return new Builder();
+    }
+
+    /** The last result handled, and the token of its batch when the server gave one. */
+    private static final class Acknowledgement {
+
+        private final long sequence;
+        private final String batchToken;
+
+        Acknowledgement(long sequence, String batchToken) {
+            this.sequence = sequence;
+            this.batchToken = batchToken;
+        }
     }
 
     /** The outcome of a single collection. */
@@ -216,6 +236,7 @@ public final class ResultCollector {
     /** Runs the adaptive poll loop, blocking the calling thread until {@link #stop()}. */
     public void start() {
         running.set(true);
+        turn.loopStarted();
         currentInterval = minInterval.toMillis();
 
         if (registerShutdownHook) {
@@ -226,16 +247,28 @@ public final class ResultCollector {
         try {
             while (running.get()) {
                 try {
+                    long askedAt = System.nanoTime();
                     CollectResult result = collectOnce();
                     if (!running.get()) {
                         break;
                     }
+                    long answeredAfter = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - askedAt);
                     if (result.isHasMore()) {
                         currentInterval = backoff.afterHasMore();
                     } else if (result.getCount() > 0) {
                         currentInterval = backoff.afterResults();
+                    } else if (PollBackoff.wasHeld(answeredAfter, waitSeconds)) {
+                        // The server did the waiting.
+                        currentInterval = backoff.initial();
+                        sleepInterruptibly(0);
+                        continue;
                     } else {
                         currentInterval = backoff.afterIdlePoll(currentInterval);
+                        if (waitSeconds > 0) {
+                            sleepInterruptibly(PollBackoff.spread(
+                                    currentInterval, ThreadLocalRandom.current().nextDouble()));
+                            continue;
+                        }
                     }
                     sleepInterruptibly(currentInterval);
                 } catch (InterruptedException e) {
@@ -256,6 +289,9 @@ public final class ResultCollector {
                 }
             }
         } finally {
+            if (turn.loopEnded()) {
+                leave();
+            }
             removeShutdownHook();
         }
     }
@@ -278,11 +314,54 @@ public final class ResultCollector {
         }
     }
 
-    /** Signals the poll loop to stop once the current collection completes. */
+    /**
+     * Signals the poll loop to stop once the current collection completes.
+     *
+     * <p>With {@link Builder#waitSeconds(int)}, the collector also tells the server that this node
+     * leaves, so the other nodes get its partitions at once. While the server is holding a request,
+     * {@code stop} sends that itself, which ends the wait; otherwise {@link #start()} sends it before it
+     * returns. Let {@link #start()} return before the process exits.
+     */
     public void stop() {
         running.set(false);
         // Wake the loop so shutdown is not delayed by an in-progress backoff.
         wakeUp.offer(Boolean.TRUE);
+        if (turn.stop()) {
+            leave();
+        }
+    }
+
+    /**
+     * Tells the server that this node stops collecting, with the acknowledgement of what it handled.
+     * The answer is not read: a server that does not know {@code leaving} puts results in it, and those
+     * come again. A failure costs time and no results, as the server then finds out by itself.
+     */
+    private void leave() {
+        if (waitSeconds == 0) {
+            return;
+        }
+        // An interrupted loop ends here as well, and an interrupted thread cannot send a request.
+        boolean interrupted = Thread.interrupted();
+        try {
+            CollectResponse.request(collectApi, tenantKey, request(1).leaving(true)).close();
+        } catch (RuntimeException e) {
+            if (errorHandler != null) {
+                errorHandler.accept(e);
+            }
+        } finally {
+            if (interrupted) {
+                Thread.currentThread().interrupt();
+            }
+        }
+    }
+
+    private CollectRequest request(int limit) {
+        CollectRequest request = new CollectRequest().limit(limit);
+        Acknowledgement handled = acknowledgement;
+        if (handled != null) {
+            request.acknowledgeUpTo(handled.sequence).batchToken(handled.batchToken);
+        }
+        return request;
     }
 
     /**
@@ -305,6 +384,7 @@ public final class ResultCollector {
                 }
                 return result;
             } catch (RuntimeException e) {
+                turn.failed();
                 if (metricsListener != null) {
                     metricsListener.onPoll(0, false, System.currentTimeMillis() - startTime, e);
                 }
@@ -316,12 +396,20 @@ public final class ResultCollector {
     }
 
     private CollectResult poll() {
-        CollectRequest request = new CollectRequest().limit(batchSize);
-        if (lastAcknowledgedSequence != null) {
-            request.setAcknowledgeUpTo(lastAcknowledgedSequence);
+        CollectRequest request = request(batchSize);
+        if (waitSeconds > 0) {
+            if (!turn.ask()) {
+                return new CollectResult(0, false);
+            }
+            request.setWaitSeconds(waitSeconds);
         }
 
         try (CollectResponse response = CollectResponse.request(collectApi, tenantKey, request)) {
+            if (waitSeconds > 0 && !turn.answered()) {
+                // stop() told the server that this node leaves while it held the request: what is in
+                // the answer goes to another node, and nothing acknowledges it here.
+                return new CollectResult(0, false);
+            }
             InputStream body = response.body();
             if (body == null) {
                 return new CollectResult(0, false);
@@ -330,6 +418,7 @@ public final class ResultCollector {
             int count = 0;
             boolean hasMore = false;
             Long lastSequenceInBatch = null;
+            String batchToken = null;
 
             try (BufferedReader reader = new BufferedReader(
                     new InputStreamReader(Compression.decompress(body), StandardCharsets.UTF_8))) {
@@ -341,7 +430,9 @@ public final class ResultCollector {
                     GenerationResult result = CollectResponse.readLine(line, GenerationResult.class);
                     if (result.getSequence() == null) {
                         // Only the trailing _meta line lacks a sequence; re-read it as such.
-                        hasMore = applyMeta(line);
+                        CollectMeta meta = CollectResponse.readLine(line, CollectMeta.class);
+                        hasMore = applyMeta(meta);
+                        batchToken = meta.getBatchToken();
                         break;
                     }
                     handler.accept(result);
@@ -355,15 +446,14 @@ public final class ResultCollector {
             // Only reached when every line was handled: a throwing handler leaves the cursor
             // where it was, so the whole batch is redelivered rather than silently dropped.
             if (lastSequenceInBatch != null) {
-                lastAcknowledgedSequence = lastSequenceInBatch;
+                acknowledgement = new Acknowledgement(lastSequenceInBatch, batchToken);
             }
 
             return new CollectResult(count, hasMore);
         }
     }
 
-    private boolean applyMeta(String line) {
-        CollectMeta meta = CollectResponse.readLine(line, CollectMeta.class);
+    private boolean applyMeta(CollectMeta meta) {
         PartitionAssignment assignment = meta.getPartitions();
         if (assignment != null && !Objects.equals(partitionAssignment, assignment)) {
             PartitionAssignment previous = partitionAssignment;
@@ -415,6 +505,7 @@ public final class ResultCollector {
         private Consumer<Exception> errorHandler;
         private MetricsListener metricsListener;
         private boolean registerShutdownHook = true;
+        private int waitSeconds;
 
         /** The collect endpoint; {@link GenerationCollectApi} says how to get one. */
         public Builder collectApi(GenerationCollectApi collectApi) {
@@ -496,6 +587,23 @@ public final class ResultCollector {
          */
         public Builder registerShutdownHook(boolean registerShutdownHook) {
             this.registerShutdownHook = registerShutdownHook;
+            return this;
+        }
+
+        /**
+         * Lets the server hold a poll that finds nothing until there is a result, for at most this many
+         * seconds (alpha, contract ADR 0017; default: 0, do not wait; 25 at most). A result then arrives
+         * as soon as it is ready, with far fewer polls. With a server that does not wait, the collector
+         * backs off as it does without this.
+         *
+         * <p>The client's read timeout must be longer. Every running process needs a node id of its own:
+         * two with the same one end each other's waits.
+         */
+        public Builder waitSeconds(int waitSeconds) {
+            if (waitSeconds < 0 || waitSeconds > 25) {
+                throw new IllegalArgumentException("waitSeconds must be between 0 and 25");
+            }
+            this.waitSeconds = waitSeconds;
             return this;
         }
 

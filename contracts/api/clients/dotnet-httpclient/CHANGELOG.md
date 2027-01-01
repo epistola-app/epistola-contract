@@ -9,6 +9,12 @@ records contract changes; this file records changes to the hand-written library 
 
 ## [Unreleased]
 
+### Added
+
+- `ResultCollector` can let the server hold a poll until there is a result: `WaitSeconds(20)`, off by default (alpha,
+  contract ADR 0017). It then also tells the server when it stops. It sends the `batchToken` of a batch back
+  with its acknowledgement whenever the server gives one.
+
 ### Changed
 
 - Raised package minimums within their majors: System.IdentityModel.Tokens.Jwt 8.26.0, Polly 8.9.1

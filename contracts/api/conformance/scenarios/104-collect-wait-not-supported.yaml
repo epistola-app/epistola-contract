@@ -1,0 +1,42 @@
+# SPDX-FileCopyrightText: Epistola Nederland B.V.
+#
+# SPDX-License-Identifier: EUPL-1.2
+
+id: collect-wait-not-supported
+title: A collector that waits backs off when the server does not hold its polls
+why: >
+  A server may not know `waitSeconds` (alpha, contract ADR 0017), or answer early because it is busy or
+  stopping. A client that took every empty answer for a wait that is over would then poll as fast as the
+  round trip allows, from every node, at a server that is in trouble already. It must back off as it does
+  without waiting. The pause is anywhere from half the interval to all of it, so that the nodes of many
+  applications do not return at the same moment.
+
+action:
+  name: collect
+  config:
+    nodeId: conformance-node-1
+    tenantKey: acme-corp
+    batchSize: 10
+    minIntervalMs: 200
+    maxIntervalMs: 5000
+    multiplier: 3
+    runForMs: 3500
+    waitSeconds: 20
+
+script:
+  - status: 200
+    contentType: application/vnd.epistola.v2+ndjson
+    ndjson:
+      - { _meta: true, hasMore: false, lastSequence: null, resultCount: 0, partitions: { total: 8, mine: [0, 3], hash: murmur3 } }
+
+expect:
+  # 300 to 600 ms, 900 to 1800 ms, 2500 to 5000 ms, and the message that the node leaves. The gaps are not
+  # judged for growing: the last one is cut short by the end of the run.
+  requestCountAtLeast: 3
+  requestCountAtMost: 5
+  everyRequest:
+    method: POST
+    path: /api/tenants/acme-corp/generation/collect
+  lastRequest:
+    body:
+      json: { leaving: true }

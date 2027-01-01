@@ -56,19 +56,47 @@ generation-collect:
 
       ## Acknowledgment
 
-      Each result includes a `sequence` number. Pass the highest successfully
-      processed sequence as `acknowledgeUpTo` in the next poll to advance the cursor:
+      Each result includes a `sequence` number, and a batch is in `sequence` order. Pass
+      the sequence of the last result you successfully processed as `acknowledgeUpTo` in
+      the next poll to advance the cursor:
 
       1. First poll: omit `acknowledgeUpTo` (nothing to acknowledge yet).
-      2. Process results. Track the highest `sequence` you successfully handled.
+      2. Process results in order. Remember the `sequence` of the last one you handled.
       3. Next poll: `{ "acknowledgeUpTo": 508, "limit": 100 }`.
       4. Server advances per-partition cursors, returns results after 508.
 
       **Partial acknowledgment**: if you processed results 500-505 out of 500-509,
       set `acknowledgeUpTo: 505`. Results 506-509 are redelivered.
 
+      **Send the last one, not the highest one ever.** When this node takes over
+      partitions of another node, the next batch can hold results with a lower
+      `sequence` than one you acknowledged before. Acknowledge them with that lower
+      number. A client that keeps sending its highest number looks like one that failed
+      to handle the batch: it can be given the same results again, and get no newer ones
+      while they fill its `limit`.
+
       **After restart**: omit `acknowledgeUpTo`. The server resumes from the last
       acknowledged position. No data loss, no silent acknowledgment.
+
+      ## Waiting for results (alpha)
+
+      With `waitSeconds` (`x-experimental`, contract ADR 0017) the server holds a poll that finds
+      nothing until there is a result for this node, and answers with that result. The
+      acknowledgement is applied before the wait.
+
+      - A node has one waiting request. A newer request with the same `X-EP-Node-Id` ends it: the
+        older one is answered with the meta line only.
+      - Waiting does not prolong a node's life: the server counts its idle timeout from when the
+        request arrived.
+      - Partitions that move during the wait are taken into account: the answer holds results of
+        the partitions the node has at that moment.
+
+      Send back the `batchToken` of the batch you acknowledge. Give **every running process its own
+      node id**: two with the same one end each other's waits and are given the same results.
+
+      When a node stops, send a last poll with `leaving: true` and the acknowledgement of what it
+      handled. The other nodes then have its partitions at once, and it ends the node's waiting
+      request.
 
       ## Compression
 
@@ -91,6 +119,8 @@ generation-collect:
       - `hasMore: false` — wait before next poll (caught up)
 
       Recommended: exponential backoff (1s → 2s → 4s → ... → 30s max), reset on results.
+      With `waitSeconds`, poll again at once after an empty answer that took the time you asked for,
+      and back off after one that came sooner.
     tags:
       - Generation
     x-required-permissions: [DOCUMENT_GENERATE]

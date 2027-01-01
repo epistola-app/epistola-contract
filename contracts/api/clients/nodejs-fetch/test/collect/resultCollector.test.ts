@@ -286,3 +286,31 @@ test('the builder guards its inputs', () => {
   assert.throws(() => ResultCollector.builder().minIntervalMs(0), RangeError)
   assert.throws(() => ResultCollector.builder().client(client).tenantKey('t').handler(() => undefined).minIntervalMs(500).maxIntervalMs(100).build(), RangeError)
 })
+
+test('stopped twice while it handles a batch, a waiting collector says once that it leaves, with that batch', async () => {
+  const batch = [RESULTS[0], { ...META, hasMore: false, resultCount: 1, lastSequence: 501, batchToken: 't-1' }]
+  const server = await startServer((_, res, index) => respond(res, index === 0 ? batch : [EMPTY_META]))
+  try {
+    let subject: ResultCollector
+    const handler = async () => {
+      subject.stop()
+      subject.stop()
+      await sleep(50)
+    }
+    subject = collector(server, [], (b) => b.waitSeconds(5).handler(handler))
+    await subject.start()
+
+    assert.deepEqual(server.requests.map(sentBody), [
+      { limit: 5, waitSeconds: 5 },
+      { acknowledgeUpTo: 501, batchToken: 't-1', limit: 1, leaving: true },
+    ])
+  } finally {
+    await server.close()
+  }
+})
+
+test('a wait the contract does not allow is refused', () => {
+  for (const seconds of [-1, 26, 1.5]) {
+    assert.throws(() => ResultCollector.builder().waitSeconds(seconds), RangeError)
+  }
+})

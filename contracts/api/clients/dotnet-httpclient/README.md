@@ -333,6 +333,48 @@ generation.GenerateDocument("acme-corp", new GenerateDocumentRequest(
 the backoff when a result is expected soon. Partition helpers: `PartitionFor`, `IsMyPartition`,
 `RoutingKeyToMe`.
 
+### Waiting for results (alpha)
+
+With `waitSeconds` (contract ADR 0017) the server holds a poll that finds nothing until there is a result, so
+results arrive as soon as they are ready and an idle collector sends a few requests per minute:
+
+```csharp
+var collector = ResultCollector.Builder()
+    .HttpClient(http)
+    .TenantKey("acme-corp")
+    .Handler(Process)
+    .WaitSeconds(20)
+    .Build();
+```
+
+- It is off by default, and 25 at most. `HttpClient.Timeout` must be longer; its default of 100 seconds is.
+- A server that does not support it answers at once, and the collector then backs off as it does without it.
+  An authenticated `ping` lists `collect-wait` when the server does.
+- `Stop()` tells the server that this node leaves, so the other nodes get its partitions at once. Let
+  `Start()` return before the process exits.
+- **Give every running process a node id of its own.** Two with the same one end each other's waits and are
+  given the same results.
+
+### Waiting for one document
+
+With `waitSeconds` (alpha, contract ADR 0017) the server answers when the job has ended, or after that
+many seconds, 25 at most. It may answer sooner, and a server that does not know the parameter answers at
+once, so pause before asking again. `HttpClient.Timeout` must be longer than the wait; its default of 100 seconds is.
+
+```csharp
+var deadline = DateTimeOffset.UtcNow.AddSeconds(120);
+var status = generation.GetGenerationJobStatus("acme-corp", job.RequestId, waitSeconds: 20);
+while ((status.Status == GenerationJobStatus.Pending || status.Status == GenerationJobStatus.InProgress)
+    && DateTimeOffset.UtcNow < deadline)
+{
+    Thread.Sleep(500);
+    status = generation.GetGenerationJobStatus("acme-corp", job.RequestId, waitSeconds: 20);
+}
+```
+
+A job that waits for a form (`awaiting-input`) can take days: do not hold a request for it.
+For many documents, collect the results instead.
+
 ### Interactive generation
 
 **Alpha** (`x-experimental`, contract ADR 0011). A caller that has only part of a template's data can

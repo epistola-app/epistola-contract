@@ -294,6 +294,7 @@ def _collect(base_url: str, config: dict) -> None:
         .min_interval(config["minIntervalMs"] / 1000)
         .max_interval(config["maxIntervalMs"] / 1000)
         .backoff_multiplier(config["multiplier"])
+        .wait_seconds(config.get("waitSeconds", 0))
         .register_shutdown_hook(False)
         .handler(handle)
         # Without this the loop swallows collection failures and simply backs off, which reaches
@@ -580,7 +581,10 @@ def _text_nodes(node, values: list[str], blanks: list[str]) -> None:
 def _get_generation_job_status(base_url: str, config: dict) -> None:
     """Reads a generation job's status and reports its counts and its form; the job carries no
     items."""
-    job = GenerationApi(_client(base_url, config)).get_generation_job_status(config["tenantKey"], config["requestId"])
+    optional = {"wait_seconds": config["waitSeconds"]} if "waitSeconds" in config else {}
+    job = GenerationApi(_client(base_url, config)).get_generation_job_status(
+        config["tenantKey"], config["requestId"], **optional
+    )
     _report(
         base_url,
         {

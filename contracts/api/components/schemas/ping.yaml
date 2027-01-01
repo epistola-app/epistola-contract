@@ -108,11 +108,14 @@ ServerFeature:
   type: string
   description: |
     A feature a server may lack without refusing a request that uses it, as it ignores a request
-    member it does not know. Ignore a value you do not recognize.
+    member or query parameter it does not know. Ignore a value you do not recognize.
 
     - `interactive-generation`: `interactive` on `generateDocument` (alpha, contract ADR 0011).
     - `preview-data-handling`: `dataHandling` on `previewDocument`, all of its members (alpha,
       contract ADR 0013).
     - `theme-inheritance`: `inheritsFrom` on `createTheme` and `updateTheme`, and rendering with it (contract
       ADR 0015).
-  enum: [interactive-generation, preview-data-handling, theme-inheritance]
+    - `job-status-wait`: `waitSeconds` on `getGenerationJobStatus` (alpha, contract ADR 0017).
+    - `collect-wait`: `waitSeconds`, `batchToken` and `leaving` on `collectGenerationResults` (alpha,
+      contract ADR 0017).
+  enum: [interactive-generation, preview-data-handling, theme-inheritance, job-status-wait, collect-wait]

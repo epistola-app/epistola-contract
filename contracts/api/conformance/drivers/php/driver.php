@@ -142,6 +142,7 @@ function collect(string $baseUrl, stdClass $config): void
         minIntervalMs: $config->minIntervalMs,
         maxIntervalMs: $config->maxIntervalMs,
         backoffMultiplier: $config->multiplier,
+        waitSeconds: $config->waitSeconds ?? 0,
     );
     report($baseUrl, [
         'resultsHandled' => count($handled),
@@ -353,7 +354,8 @@ function textNodes(mixed $node, array &$values, array &$blanks): void
 
 function getGenerationJobStatus(string $baseUrl, stdClass $config): void
 {
-    $job = client($baseUrl, $config)->generation()->getGenerationJobStatus($config->tenantKey, $config->requestId);
+    $job = client($baseUrl, $config)->generation()
+        ->getGenerationJobStatus($config->tenantKey, $config->requestId, ...given($config, 'waitSeconds'));
     report($baseUrl, [
         'requestId' => show($job->requestId),
         'status' => show($job->status),

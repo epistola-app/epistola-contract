@@ -195,6 +195,12 @@ try {
 }
 ```
 
+It asks for the status every half second. The server can also hold its answer until the job has ended:
+`generation.getGenerationJobStatus(tenantKey, requestId, 20)` waits up to 20 seconds, 25 at most (alpha,
+contract ADR 0017). It may answer sooner, and a server that does not know the parameter answers at once, so
+pause before asking again. The `readTimeout` must be longer than the wait; its default of 60 seconds is.
+Without the wait, pass `null`.
+
 Epistola keeps the document. Delete it with `generation.deleteDocument(tenant, document.documentId())`
 if you store it yourself.
 
@@ -228,6 +234,30 @@ new Thread(collector::start, "epistola-results").start();      // blocks; collec
 handler idempotent. `collectOnce()` collects one batch, for an application with a scheduler of its
 own. Results come compressed with gzip; put `net.jpountz.lz4:lz4-java` or
 `com.github.luben:zstd-jni` on the classpath and those are used as well.
+
+### Waiting for results (alpha)
+
+With `waitSeconds` (contract ADR 0017) the server holds a poll that finds nothing until there is a result, so
+results arrive as soon as they are ready and an idle collector sends a few requests per minute:
+
+```java
+ResultCollector collector = ResultCollector.builder()
+        .collectApi(epistola.api(GenerationCollectApi::new))
+        .tenantKey("acme-corp")
+        .handler(this::process)
+        .waitSeconds(20)
+        .build();
+```
+
+- It is off by default, and 25 at most. The `readTimeout` must be longer; its default of 60 seconds is.
+- A server that does not support it answers at once, and the collector then backs off as it does without it.
+  An authenticated `ping` lists `collect-wait` when the server does.
+- `stop()` tells the server that this node leaves, so the other nodes get its partitions at once. Let
+  `start()` return before the process exits.
+- **Give every running process a node id of its own.** Two with the same one end each other's waits and are
+  given the same results.
+
+### Several nodes
 
 With several nodes, `collector.routingKeyToMe(key)` gives a routing key whose results come back to the
 node that asked.

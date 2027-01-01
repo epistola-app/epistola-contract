@@ -228,6 +228,7 @@ async function collect(baseUrl, config) {
     .minIntervalMs(config.minIntervalMs)
     .maxIntervalMs(config.maxIntervalMs)
     .backoffMultiplier(config.multiplier)
+    .waitSeconds(config.waitSeconds ?? 0)
     .handler((result) => {
       handled.push(result)
       if (result.sequence === config.failHandlerOnSequence) {
@@ -467,7 +468,11 @@ async function previewDocument(baseUrl, config) {
  */
 /** Reads a generation job's status and reports its counts; the job carries no items. */
 async function getGenerationJobStatus(baseUrl, config) {
-  const job = await new GenerationApi(client(baseUrl, config)).getGenerationJobStatus({ tenantKey: config.tenantKey, requestId: config.requestId })
+  const job = await new GenerationApi(client(baseUrl, config)).getGenerationJobStatus({
+    tenantKey: config.tenantKey,
+    requestId: config.requestId,
+    ...(config.waitSeconds === undefined ? {} : { waitSeconds: config.waitSeconds }),
+  })
   await report(baseUrl, {
     requestId: show(job.requestId),
     status: show(job.status),

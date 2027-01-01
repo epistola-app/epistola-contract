@@ -1,0 +1,54 @@
+# SPDX-FileCopyrightText: Epistola Nederland B.V.
+#
+# SPDX-License-Identifier: EUPL-1.2
+
+id: collect-wait-failed-batch
+title: After a handler that fails, a waiting collector keeps acknowledging the batch before it
+why: >
+  The token and the sequence of a batch belong together (alpha, contract ADR 0017). A client that kept
+  the new token with the old sequence, or the other way round, would acknowledge a batch its handler did
+  not finish, and its results would be gone. The last message says that the node leaves; it must not
+  acknowledge the failed batch either.
+
+action:
+  name: collect
+  config:
+    nodeId: conformance-node-1
+    tenantKey: acme-corp
+    batchSize: 10
+    minIntervalMs: 150
+    maxIntervalMs: 5000
+    multiplier: 3
+    runForMs: 1800
+    waitSeconds: 5
+    failHandlerOnSequence: 1002
+
+script:
+  - status: 200
+    contentType: application/vnd.epistola.v2+ndjson
+    ndjson:
+      - { sequence: 1001, requestId: 11111111-1111-4111-8111-000000001001, registry: exchange.epistola.app, namespace: acme-corp, catalogKey: letters, templateKey: invoice, status: completed, correlationId: r-1001, completedAt: "2027-01-01T08:05:00Z" }
+      - { _meta: true, hasMore: false, lastSequence: 1001, resultCount: 1, partitions: { total: 8, mine: [0, 3], hash: murmur3 }, batchToken: t-1 }
+  - status: 200
+    contentType: application/vnd.epistola.v2+ndjson
+    ndjson:
+      - { sequence: 1002, requestId: 11111111-1111-4111-8111-000000001002, registry: exchange.epistola.app, namespace: acme-corp, catalogKey: letters, templateKey: invoice, status: completed, correlationId: r-1002, completedAt: "2027-01-01T08:05:00Z" }
+      - { _meta: true, hasMore: false, lastSequence: 1002, resultCount: 1, partitions: { total: 8, mine: [0, 3], hash: murmur3 }, batchToken: t-2 }
+
+expect:
+  requestCountAtLeast: 4
+  everyRequest:
+    method: POST
+    path: /api/tenants/acme-corp/generation/collect
+  requests:
+    - body:
+        jsonNullOrAbsent: [acknowledgeUpTo, batchToken]
+    - body:
+        json: { acknowledgeUpTo: 1001, batchToken: t-1 }
+    # A client may send an acknowledgement once (PHP) or repeat it (the others), never of this batch.
+    - body:
+        matches: '^(?!.*(1002|t-2)).*$'
+  lastRequest:
+    body:
+      json: { leaving: true }
+      matches: '^(?!.*(1002|t-2)).*$'
