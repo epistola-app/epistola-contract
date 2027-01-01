@@ -228,6 +228,7 @@ async function collect(baseUrl, config) {
     .minIntervalMs(config.minIntervalMs)
     .maxIntervalMs(config.maxIntervalMs)
     .backoffMultiplier(config.multiplier)
+    .waitSeconds(config.waitSeconds ?? 0)
     .handler((result) => {
       handled.push(result)
       if (result.sequence === config.failHandlerOnSequence) {

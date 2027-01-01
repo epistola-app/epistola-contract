@@ -430,6 +430,29 @@ generationApi.generateDocument(tenantKey, request.routingKey(routingKey));
 collector.kick();                              // a result is expected shortly
 ```
 
+### Waiting for results (alpha)
+
+With `waitSeconds` (contract ADR 0017) the server holds a poll that finds nothing until there is a result, so
+results arrive as soon as they are ready and an idle collector sends a few requests per minute:
+
+```java
+ResultCollector collector = ResultCollector.builder()
+        .collectApi(collectApi)
+        .tenantKey("acme-corp")
+        .registerShutdownHook(false)
+        .handler(this::process)
+        .waitSeconds(20)
+        .build();
+```
+
+- It is off by default, and 25 at most. The `readTimeout` must be longer.
+- A server that does not support it answers at once, and the collector then backs off as it does without it.
+  An authenticated `ping` lists `collect-wait` when the server does.
+- `stop()` tells the server that this node leaves, so the other nodes get its partitions at once. Let
+  `start()` return before the application stops.
+- **Give every running process a node id of its own.** Two with the same one end each other's waits and are
+  given the same results.
+
 ### Waiting for one document
 
 With `waitSeconds` (alpha, contract ADR 0017) the server answers when the job has ended, or after that

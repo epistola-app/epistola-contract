@@ -237,6 +237,7 @@ public static class Driver
             .MinInterval(TimeSpan.FromMilliseconds(Int(config, "minIntervalMs")))
             .MaxInterval(TimeSpan.FromMilliseconds(Int(config, "maxIntervalMs")))
             .BackoffMultiplier(config.GetProperty("multiplier").GetDouble())
+            .WaitSeconds(OptInt(config, "waitSeconds") ?? 0)
             .RegisterShutdownHook(false)
             .Handler(result =>
             {

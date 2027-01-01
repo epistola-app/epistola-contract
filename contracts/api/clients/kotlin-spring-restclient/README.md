@@ -655,6 +655,28 @@ The collector automatically adjusts its polling frequency:
 - **Empty response** → exponential backoff: 1s → 2s → 4s → ... → 30s max
 - **Error** → backoff with jitter
 
+### Waiting for results (alpha)
+
+With `waitSeconds` (contract ADR 0017) the server holds a poll that finds nothing until there is a result, so
+results arrive as soon as they are ready and an idle collector sends a few requests per minute:
+
+```kotlin
+val collector = ResultCollector.builder()
+    .restClient(restClient)
+    .tenantKey("acme-corp")
+    .handler { result -> process(result) }
+    .waitSeconds(20)
+    .build()
+```
+
+- It is off by default, and 25 at most. The client's `readTimeout` must be longer; its default of 30 seconds is.
+- A server that does not support it answers at once, and the collector then backs off as it does without it.
+  An authenticated `ping` lists `collect-wait` when the server does.
+- `stop()` tells the server that this node leaves, so the other nodes get its partitions at once. Let
+  `start()` return before the process exits.
+- **Give every running process a node id of its own.** Two with the same one end each other's waits and are
+  given the same results.
+
 ### Partition Routing Helpers
 
 After the first poll, the collector knows which partitions are assigned to this node. Use this to compute routing keys that target your own node:

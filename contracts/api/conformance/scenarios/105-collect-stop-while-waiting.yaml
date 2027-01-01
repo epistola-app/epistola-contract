@@ -1,0 +1,59 @@
+# SPDX-FileCopyrightText: Epistola Nederland B.V.
+#
+# SPDX-License-Identifier: EUPL-1.2
+
+id: collect-stop-while-waiting
+title: A collector stopped while the server holds its poll says so at once, and handles nothing after
+why: >
+  A process that is stopped gets little time. Waiting out the poll would use it up, and until the server
+  knows that the node is gone, results for its partitions reach nobody. The message that the node leaves
+  (alpha, contract ADR 0017) ends the wait. An answer that still brings results after it must be dropped:
+  another node is given them too, and nothing acknowledges them here.
+
+action:
+  name: collect
+  config:
+    nodeId: conformance-node-1
+    tenantKey: acme-corp
+    batchSize: 10
+    minIntervalMs: 150
+    maxIntervalMs: 5000
+    multiplier: 3
+    runForMs: 1500
+    waitSeconds: 10
+
+script:
+  # Held for as long as the request says, or until the node sends its next one. It then brings a result all
+  # the same, as an answer that was on its way already would.
+  - status: 200
+    hold: true
+    contentType: application/vnd.epistola.v2+ndjson
+    ndjson:
+      - { sequence: 1001, requestId: 11111111-1111-4111-8111-000000001001, registry: exchange.epistola.app, namespace: acme-corp, catalogKey: letters, templateKey: invoice, status: completed, correlationId: r-1001, completedAt: "2027-01-01T08:05:00Z" }
+      - { _meta: true, hasMore: false, lastSequence: 1001, resultCount: 1, partitions: { total: 8, mine: [0, 3], hash: murmur3 }, batchToken: t-1 }
+  - status: 200
+    contentType: application/vnd.epistola.v2+ndjson
+    ndjson:
+      - { _meta: true, hasMore: false, lastSequence: null, resultCount: 0, partitions: { total: 8, mine: [0, 3], hash: murmur3 } }
+
+# PHP has one thread. Its collector ends by its own time limit, which shortens the wait, or when the wait
+# is over; the other tests of its `run()` cover that.
+skip:
+  php: a PHP process cannot act while it waits for an answer, so stop() takes effect when the wait is over
+
+expect:
+  requestCount: 2
+  everyRequest:
+    method: POST
+    path: /api/tenants/acme-corp/generation/collect
+  gaps:
+    # Stopped after 1.5 seconds; the wait would have taken 10.
+    maxMs: 4000
+  requests:
+    - body:
+        json: { waitSeconds: 10 }
+    - body:
+        json: { leaving: true }
+        jsonNullOrAbsent: [acknowledgeUpTo, batchToken, waitSeconds]
+  report:
+    handledSequences: ""

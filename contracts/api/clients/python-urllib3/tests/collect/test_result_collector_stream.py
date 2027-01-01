@@ -133,7 +133,7 @@ def test_the_batch_is_acknowledged_up_to_the_last_result_handled(server):
 
     collector.collect_once()
 
-    assert collector._last_acknowledged_sequence == 503
+    assert collector._acknowledgement == (503, None)
 
 
 def test_each_result_names_the_catalog_release_it_was_generated_from(server):

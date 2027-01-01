@@ -171,6 +171,22 @@ final class ResultCollectorTest extends TestCase
         self::assertEqualsWithDelta(0.2, (hrtime(true) - $start) / 1e9, 0.5);
     }
 
+    public function testAWaitingRunAsksForNoMoreThanTheTimeLeftAndSaysThatItLeaves(): void
+    {
+        $transport = new ScriptedTransport(self::batch(1), self::batch());
+        $this->collector($transport, stopAt: 1)->run(static fn (\Throwable $e) => throw $e, maxSeconds: 10.9, waitSeconds: 25);
+
+        self::assertSame(['{"limit":100,"waitSeconds":10}', '{"acknowledgeUpTo":1,"limit":1,"leaving":true}'], $transport->bodies);
+    }
+
+    #[TestWith([-1])]
+    #[TestWith([26])]
+    public function testRefusesAWaitTheContractDoesNotAllow(int $seconds): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->collector(new ScriptedTransport())->run(static fn () => null, waitSeconds: $seconds);
+    }
+
     public function testAHandlerCannotPoll(): void
     {
         $collector = null;

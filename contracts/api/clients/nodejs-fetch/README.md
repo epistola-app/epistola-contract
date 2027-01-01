@@ -319,6 +319,28 @@ decoded; zstd is offered and decoded where Node's zlib has it (22.15+). `partiti
 `isMyPartition` and `routingKeyToMe` compute, from the assignment the server reports, a routing key
 whose result comes back to this node.
 
+### Waiting for results (alpha)
+
+With `waitSeconds` (contract ADR 0017) the server holds a poll that finds nothing until there is a result, so
+results arrive as soon as they are ready and an idle collector sends a few requests per minute:
+
+```ts
+const collector = ResultCollector.builder()
+  .client(client)
+  .tenantKey('acme')
+  .handler(process)
+  .waitSeconds(20)
+  .build()
+```
+
+- It is off by default, and 25 at most. A `requestTimeoutMs` must be longer; by default there is none.
+- A server that does not support it answers at once, and the collector then backs off as it does without it.
+  An authenticated `ping` lists `collect-wait` when the server does.
+- `stop()` tells the server that this node leaves, so the other nodes get its partitions at once. Await
+  the promise of `start()` before the process exits.
+- **Give every running process a node id of its own.** Two with the same one end each other's waits and are
+  given the same results.
+
 ## Waiting for one document
 
 With `waitSeconds` (alpha, contract ADR 0017) the server answers when the job has ended, or after that

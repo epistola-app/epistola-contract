@@ -388,6 +388,7 @@ public final class Driver {
                 .minInterval(Duration.ofMillis(config.getInt("minIntervalMs")))
                 .maxInterval(Duration.ofMillis(config.getInt("maxIntervalMs")))
                 .backoffMultiplier(config.getJsonNumber("multiplier").doubleValue())
+                .waitSeconds(config.getInt("waitSeconds", 0))
                 .registerShutdownHook(false)
                 .handler(result -> {
                     handled.add(result);

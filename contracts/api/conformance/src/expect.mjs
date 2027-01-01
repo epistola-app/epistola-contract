@@ -31,6 +31,15 @@ export function judge(scenario, { journal, reports }) {
     checkRequest(`request #${index + 1}`, matcher, actual, failures)
   }
 
+  if (expected.lastRequest) {
+    const last = journal[journal.length - 1]
+    if (last) {
+      checkRequest(`last request (#${journal.length})`, expected.lastRequest, last, failures)
+    } else {
+      failures.push('expected a last request, but the client sent none')
+    }
+  }
+
   if (expected.everyRequest) {
     for (const actual of journal) {
       checkRequest(`request #${actual.index + 1} (everyRequest)`, expected.everyRequest, actual, failures)
@@ -422,6 +431,12 @@ function checkGaps(gaps, journal, failures) {
           `${gaps.minMs}ms floor, the shortest ${worst.gap}ms after request #${worst.after}\n` +
           `gaps: ${summariseGaps(journal, firstChecked)}`,
       )
+    }
+  }
+  if (gaps.maxMs !== undefined) {
+    const longest = Math.max(0, ...gapList(journal).slice(firstChecked - 1))
+    if (longest > gaps.maxMs) {
+      failures.push(`expected every gap to be at most ${gaps.maxMs}ms, the longest was ${longest}ms\n` + `gaps: ${summariseGaps(journal, firstChecked)}`)
     }
   }
   if (gaps.increasing) {

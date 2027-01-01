@@ -54,6 +54,7 @@ export async function startServer(scenario, action, upstream = null) {
   const reports = []
   const script = scenario.script ?? []
   let scriptIndex = 0
+  let releaseHeld = null
   let done = null
   let resolveDone
   const doneSignal = new Promise((resolve) => {
@@ -86,9 +87,19 @@ export async function startServer(scenario, action, upstream = null) {
       if (upstream) {
         proxy(upstream, req, bodyBuffer, res, entry)
       } else {
+        // One waiting request per node: a newer one ends it, as the contract says.
+        releaseHeld?.()
         const scripted = nextScriptEntry()
-        // A held answer, as a server gives one to `waitSeconds`.
-        setTimeout(() => respond(res, scripted), scripted.delayMs ?? 0)
+        // A held answer, as a server gives one to `waitSeconds`: for a fixed time, or with `hold` for
+        // as long as the request says.
+        const heldMs = scripted.hold ? (parseJson(bodyBuffer)?.waitSeconds ?? 0) * 1000 : (scripted.delayMs ?? 0)
+        const answer = () => {
+          clearTimeout(timer)
+          if (releaseHeld === answer) releaseHeld = null
+          respond(res, scripted)
+        }
+        const timer = setTimeout(answer, heldMs)
+        if (scripted.hold) releaseHeld = answer
       }
     })
   })

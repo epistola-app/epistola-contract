@@ -313,6 +313,7 @@ object Driver {
             .minInterval(Duration.ofMillis(config["minIntervalMs"].asLong()))
             .maxInterval(Duration.ofMillis(config["maxIntervalMs"].asLong()))
             .backoffMultiplier(config["multiplier"].asDouble())
+            .waitSeconds(config.path("waitSeconds").asInt(0))
             .registerShutdownHook(false)
             .handler {
                 handled.add(it)

@@ -5,7 +5,9 @@
 package app.epistola.protocol;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
@@ -42,6 +44,23 @@ class PollBackoffTest {
         assertEquals(3_000L, backoff.afterKick(30_000, 3_000), "idle: shorten to the kick interval");
         assertEquals(1_000L, backoff.afterKick(1_000, 3_000), "already faster: leave it alone");
         assertEquals(3_000L, backoff.afterKick(3_000, 3_000), "exactly at it: leave it alone");
+    }
+
+    @Test
+    void an_empty_answer_counts_as_a_wait_from_half_the_time_asked_for() {
+        assertTrue(PollBackoff.wasHeld(20_000, 20));
+        assertTrue(PollBackoff.wasHeld(10_000, 20), "a server may wait shorter than asked");
+        assertFalse(PollBackoff.wasHeld(9_999, 20));
+        assertFalse(PollBackoff.wasHeld(3, 1), "answered at once: a server that does not wait");
+        assertFalse(PollBackoff.wasHeld(60_000, 0), "nobody asked to wait");
+    }
+
+    @Test
+    void a_spread_pause_is_between_half_the_interval_and_all_of_it() {
+        assertEquals(1_500L, PollBackoff.spread(3_000, 0.0));
+        assertEquals(2_250L, PollBackoff.spread(3_000, 0.5));
+        assertEquals(3_000L, PollBackoff.spread(3_000, 1.0));
+        assertEquals(1L, PollBackoff.spread(1, 1.0));
     }
 
     @Test

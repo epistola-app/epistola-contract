@@ -142,6 +142,7 @@ function collect(string $baseUrl, stdClass $config): void
         minIntervalMs: $config->minIntervalMs,
         maxIntervalMs: $config->maxIntervalMs,
         backoffMultiplier: $config->multiplier,
+        waitSeconds: $config->waitSeconds ?? 0,
     );
     report($baseUrl, [
         'resultsHandled' => count($handled),

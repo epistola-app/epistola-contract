@@ -122,6 +122,25 @@ results among them, and gives the share of one that has not polled for 60 second
 that takes longer than that over one batch is such a one, so give it smaller batches. Do not do this with
 cron: runs that come and go would keep taking over each other's share.
 
+### Waiting for results (alpha)
+
+With `waitSeconds` (contract ADR 0017) the server holds a poll that finds nothing until there is a result, so
+results arrive as soon as they are ready and an idle collector sends a few requests per minute:
+
+```php
+$collector->run(onError: $log, maxSeconds: 3600, waitSeconds: 20);
+```
+
+- It is off by default, and 25 at most. An HTTP client of your own must wait longer for a response.
+- A server that does not support it answers at once, and the collector then backs off as it does without it.
+  An authenticated `ping` lists `collect-wait` when the server does.
+- `stop()` takes effect when the wait is over, so give the worker longer than `waitSeconds` to stop. It then
+  tells the server that it leaves, and the other workers get its share at once.
+- **Give every running process a node id of its own.** Two with the same one end each other's waits and are
+  given the same results.
+
+### Results that come back to this worker
+
 With several workers, `$collector->routingKeyToMe($key)` gives a `routingKey` for a request whose result
 is to come back to this worker. It is known after the first poll.
 

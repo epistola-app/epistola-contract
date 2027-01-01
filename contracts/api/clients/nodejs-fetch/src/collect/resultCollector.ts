@@ -48,7 +48,17 @@ interface CollectorSettings {
   readonly errorHandler: CollectErrorHandler | undefined
   readonly metricsListener: MetricsListener | undefined
   readonly registerShutdownHook: boolean
+  readonly waitSeconds: number
 }
+
+/** The last result handled, and the token of its batch when the server gave one. */
+interface Acknowledgement {
+  readonly sequence: number
+  readonly batchToken: string | undefined
+}
+
+/** How long {@link ResultCollector.stop} gives the server to hear that the node leaves. */
+const LEAVE_TIMEOUT_MS = 5_000
 
 /**
  * Collects generation results via the `/generation/collect` endpoint with NDJSON streaming,
@@ -79,7 +89,14 @@ interface CollectorSettings {
 export class ResultCollector {
   private running = false
   private currentIntervalMs: number
-  private lastAcknowledged: number | undefined
+  // What the next poll acknowledges. One object, so that a sequence is never sent with the token of
+  // another batch.
+  private acknowledgement: Acknowledgement | undefined
+  // While the server may be holding a request, and whether it was told that this node leaves.
+  private looping = false
+  private asking = false
+  private asked = false
+  private leaving: Promise<void> | undefined
   private assignment: PartitionAssignment | undefined
   private routing: PartitionRouting | undefined
   private pollChain: Promise<unknown> = Promise.resolve()
@@ -107,7 +124,7 @@ export class ResultCollector {
 
   /** The highest sequence acknowledged so far — what the next poll sends as `acknowledgeUpTo`. */
   get lastAcknowledgedSequence(): number | undefined {
-    return this.lastAcknowledged
+    return this.acknowledgement?.sequence
   }
 
   /**
@@ -143,24 +160,34 @@ export class ResultCollector {
     }
     const { backoff, errorHandler } = this.settings
     this.running = true
+    this.looping = true
     this.currentIntervalMs = backoff.initial()
     this.installShutdownHook()
 
     try {
       while (this.running) {
         try {
+          const askedAt = performance.now()
           const result = await this.collectOnce()
           if (!this.running) {
             break
           }
+          const held = wasHeld(performance.now() - askedAt, this.settings.waitSeconds)
           if (result.hasMore) {
             this.currentIntervalMs = backoff.afterHasMore()
           } else if (result.count > 0) {
             this.currentIntervalMs = backoff.afterResults()
+          } else if (held) {
+            this.currentIntervalMs = backoff.initial()
+            // The server did the waiting.
+            continue
           } else {
             this.currentIntervalMs = backoff.afterIdlePoll(this.currentIntervalMs)
           }
-          await this.sleep(this.currentIntervalMs)
+          // A server that stops answers all its waiting requests at once, so they must not all come back
+          // at once.
+          const spread = this.settings.waitSeconds > 0 && !result.hasMore && result.count === 0
+          await this.sleep(spread ? this.currentIntervalMs * (0.5 + Math.random() / 2) : this.currentIntervalMs)
         } catch (error) {
           errorHandler?.(error)
           const jitter = Math.random() * (this.currentIntervalMs / 2 + 1)
@@ -170,14 +197,67 @@ export class ResultCollector {
       }
     } finally {
       this.running = false
+      this.looping = false
+      await this.leave()
       this.removeShutdownHook()
     }
   }
 
-  /** Signals the poll loop to stop after the current collection completes. Safe to call from anywhere. */
+  /**
+   * Signals the poll loop to stop after the current collection completes. Safe to call from anywhere.
+   *
+   * With `waitSeconds`, the collector also tells the server that this node leaves, so the other nodes get
+   * its partitions at once. While the server is holding a request that is sent now, which ends the wait;
+   * otherwise when the batch under way is handled. {@link start} resolves once it is sent: await it
+   * before the process exits.
+   */
   stop(): void {
     this.running = false
     this.wake?.()
+    if (this.asking || !this.looping) {
+      void this.leave()
+    }
+  }
+
+  /**
+   * Tells the server, once, that this node stops collecting, with the acknowledgement of what it handled.
+   * The answer is not read: a server that does not know `leaving` puts results in it, and those come
+   * again. A failure costs time and no results, as the server then finds out by itself.
+   */
+  private leave(): Promise<void> {
+    if (this.settings.waitSeconds === 0 || !this.asked) {
+      return Promise.resolve()
+    }
+    this.leaving ??= this.send(1, true)
+      .then(async (response) => {
+        await response.body?.cancel()
+        if (!response.ok) throw new Error(`leaving failed: HTTP ${response.status}`)
+      })
+      .catch((error: unknown) => this.settings.errorHandler?.(error))
+    return this.leaving
+  }
+
+  private send(limit: number, leaving: boolean): Promise<Response> {
+    const { client, tenantKey, waitSeconds } = this.settings
+    return client.fetch(`${client.baseUrl}/tenants/${encodeURIComponent(tenantKey)}/generation/collect`, {
+      method: 'POST',
+      headers: {
+        ...client.requestHeaders(),
+        'Content-Type': ContractMediaTypes.VENDOR_JSON,
+        Accept: ContractMediaTypes.VENDOR_NDJSON,
+        'Accept-Encoding': acceptEncoding(),
+      },
+      // No acknowledgeUpTo at all until something has been processed: sending 0 would acknowledge
+      // sequence 0 rather than mean "nothing". JSON.stringify leaves out what is undefined.
+      body: JSON.stringify({
+        acknowledgeUpTo: this.acknowledgement?.sequence,
+        batchToken: this.acknowledgement?.batchToken,
+        limit,
+        waitSeconds: waitSeconds > 0 && !leaving ? waitSeconds : undefined,
+        leaving: leaving ? true : undefined,
+      }),
+      ...(leaving ? { signal: AbortSignal.timeout(LEAVE_TIMEOUT_MS) } : {}),
+    })
   }
 
   /**
@@ -217,23 +297,19 @@ export class ResultCollector {
   }
 
   private async doCollect(): Promise<CollectResult> {
-    const { client, tenantKey, batchSize, handler } = this.settings
-    // No acknowledgeUpTo at all until something has been processed: sending 0 would acknowledge
-    // sequence 0 rather than mean "nothing".
-    const body = this.lastAcknowledged === undefined
-      ? { limit: batchSize }
-      : { acknowledgeUpTo: this.lastAcknowledged, limit: batchSize }
-
-    const response = await client.fetch(`${client.baseUrl}/tenants/${encodeURIComponent(tenantKey)}/generation/collect`, {
-      method: 'POST',
-      headers: {
-        ...client.requestHeaders(),
-        'Content-Type': ContractMediaTypes.VENDOR_JSON,
-        Accept: ContractMediaTypes.VENDOR_NDJSON,
-        'Accept-Encoding': acceptEncoding(),
-      },
-      body: JSON.stringify(body),
-    })
+    const { batchSize, handler } = this.settings
+    if (this.settings.waitSeconds > 0 && this.looping && !this.running) {
+      return { count: 0, hasMore: false }
+    }
+    this.asked = true
+    this.leaving = undefined
+    this.asking = true
+    let response: Response
+    try {
+      response = await this.send(batchSize, false)
+    } finally {
+      this.asking = false
+    }
 
     if (!response.ok) {
       const text = await response.text()
@@ -243,10 +319,17 @@ export class ResultCollector {
     if (response.body === null) {
       return { count: 0, hasMore: false }
     }
+    if (this.hasLeft()) {
+      // stop() told the server that this node leaves while it held the request: what is in the answer
+      // goes to another node, and nothing acknowledges it here.
+      await response.body.cancel()
+      return { count: 0, hasMore: false }
+    }
 
     let count = 0
     let hasMore = false
     let lastSequenceInBatch: number | undefined
+    let batchToken: string | undefined
 
     for await (const line of lines(decompress(response.body))) {
       const trimmed = line.trim()
@@ -254,6 +337,7 @@ export class ResultCollector {
       const node = JSON.parse(trimmed) as Record<string, unknown>
       if (node._meta === true) {
         hasMore = node.hasMore === true
+        batchToken = typeof node.batchToken === 'string' ? node.batchToken : undefined
         this.updatePartitionAssignment(node)
         break
       }
@@ -267,9 +351,14 @@ export class ResultCollector {
     // back. Acknowledging "what we managed" would strand the rest behind a cursor that cannot
     // retreat.
     if (lastSequenceInBatch !== undefined) {
-      this.lastAcknowledged = lastSequenceInBatch
+      this.acknowledgement = { sequence: lastSequenceInBatch, batchToken }
     }
     return { count, hasMore }
+  }
+
+  /** A method, so the compiler does not take the value from before an await. */
+  private hasLeft(): boolean {
+    return this.leaving !== undefined
   }
 
   private updatePartitionAssignment(meta: Record<string, unknown>): void {
@@ -336,6 +425,7 @@ export class ResultCollectorBuilder {
   private errorHandlerValue: CollectErrorHandler | undefined
   private metricsListenerValue: MetricsListener | undefined
   private registerShutdownHookValue = false
+  private waitSecondsValue = 0
 
   /** The {@link EpistolaClient} to poll with (reuses its base URL, identity and authentication). */
   client(client: EpistolaClient): this {
@@ -417,6 +507,23 @@ export class ResultCollectorBuilder {
     return this
   }
 
+  /**
+   * Lets the server hold a poll that finds nothing until there is a result, for at most this many seconds
+   * (alpha, contract ADR 0017; default: 0, do not wait; 25 at most). A result then arrives as soon as it
+   * is ready, with far fewer polls. With a server that does not wait, the collector backs off as it does
+   * without this.
+   *
+   * The client's `requestTimeoutMs` must be longer. Every running process needs a node id of its own: two
+   * with the same one end each other's waits.
+   */
+  waitSeconds(seconds: number): this {
+    if (!Number.isInteger(seconds) || seconds < 0 || seconds > 25) {
+      throw new RangeError('waitSeconds must be a whole number between 0 and 25')
+    }
+    this.waitSecondsValue = seconds
+    return this
+  }
+
   /** Builds the {@link ResultCollector}. */
   build(): ResultCollector {
     if (this.clientValue === undefined) {
@@ -438,8 +545,18 @@ export class ResultCollectorBuilder {
       errorHandler: this.errorHandlerValue,
       metricsListener: this.metricsListenerValue,
       registerShutdownHook: this.registerShutdownHookValue,
+      waitSeconds: this.waitSecondsValue,
     })
   }
+}
+
+/**
+ * Whether an empty answer took long enough to call it a wait, so the next poll can follow at once. Half
+ * the time asked for counts: a server may wait shorter. Polling again at once after an answer that came
+ * sooner would be a busy loop with a server that does not wait.
+ */
+function wasHeld(answeredAfterMs: number, waitSeconds: number): boolean {
+  return waitSeconds > 0 && answeredAfterMs * 2 >= waitSeconds * 1_000
 }
 
 function requirePositive(value: number, name: string): void {

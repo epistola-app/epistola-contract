@@ -60,7 +60,19 @@ public sealed class ResultCollector
 
     private int _running; // 0/1 flag
     private long _currentInterval;
-    private long? _lastAcknowledgedSequence;
+
+    /// <summary>
+    /// What the next poll acknowledges: the last result handled, and the token of its batch when the
+    /// server gave one. One object, so a sequence is never sent with the token of another batch;
+    /// volatile, because <see cref="Stop"/> reads it on its own thread.
+    /// </summary>
+    private volatile Acknowledgement? _acknowledgement;
+    private readonly int _waitSeconds;
+    private readonly CollectTurn _turn = new();
+    private static readonly TimeSpan LeaveTimeout = TimeSpan.FromSeconds(5);
+
+    private sealed record Acknowledgement(long Sequence, string? BatchToken);
+
     private readonly SemaphoreSlim _pollLock = new(1, 1);
     private readonly SemaphoreSlim _wake = new(0, 1);
     private EventHandler? _shutdownHook;
@@ -79,7 +91,8 @@ public sealed class ResultCollector
         Action<GenerationResult> handler,
         Action<Exception>? errorHandler,
         IMetricsListener? metricsListener,
-        bool registerShutdownHook)
+        bool registerShutdownHook,
+        int waitSeconds)
     {
         _http = http;
         _tenantKey = tenantKey;
@@ -92,6 +105,7 @@ public sealed class ResultCollector
         _errorHandler = errorHandler;
         _metricsListener = metricsListener;
         _registerShutdownHook = registerShutdownHook;
+        _waitSeconds = waitSeconds;
         _currentInterval = (long)minInterval.TotalMilliseconds;
     }
 
@@ -164,6 +178,7 @@ public sealed class ResultCollector
     public async Task StartAsync(CancellationToken cancellationToken = default)
     {
         Interlocked.Exchange(ref _running, 1);
+        _turn.LoopStarted();
         _currentInterval = (long)_minInterval.TotalMilliseconds;
 
         if (_registerShutdownHook)
@@ -178,16 +193,26 @@ public sealed class ResultCollector
             {
                 try
                 {
+                    var askedAt = Environment.TickCount64;
                     var result = await CollectOnceAsync(cancellationToken).ConfigureAwait(false);
                     if (Volatile.Read(ref _running) == 0) break;
+                    var held = WasHeld(Environment.TickCount64 - askedAt, _waitSeconds);
 
                     _currentInterval = result.HasMore
                         ? 0
-                        : result.Count > 0
+                        : result.Count > 0 || held
                             ? (long)_minInterval.TotalMilliseconds
                             : BackOff(_currentInterval);
+                    var pause = _currentInterval;
+                    if (_waitSeconds > 0 && !result.HasMore && result.Count == 0)
+                    {
+                        // When the server held the request, it did the waiting. Otherwise it does not
+                        // wait, or not now; a server that stops answers all its waiting requests at
+                        // once, so they must not all come back at once.
+                        pause = held ? 0 : pause / 2 + Random.Shared.NextInt64(pause / 2 + 1);
+                    }
 
-                    await SleepInterruptibly(_currentInterval, cancellationToken).ConfigureAwait(false);
+                    await SleepInterruptibly(pause, cancellationToken).ConfigureAwait(false);
                 }
                 catch (OperationCanceledException)
                 {
@@ -211,9 +236,18 @@ public sealed class ResultCollector
         }
         finally
         {
+            if (_turn.LoopEnded()) await LeaveAsync().ConfigureAwait(false);
             RemoveShutdownHook();
         }
     }
+
+    /// <summary>
+    /// Whether an empty answer took long enough to call it a wait, so the next poll can follow at once.
+    /// Half the time asked for counts: a server may wait shorter. Polling again at once after an answer
+    /// that came sooner would be a busy loop with a server that does not wait.
+    /// </summary>
+    internal static bool WasHeld(long answeredAfterMs, int waitSeconds) =>
+        waitSeconds > 0 && answeredAfterMs * 2 >= waitSeconds * 1000L;
 
     /// <summary>
     /// The next idle interval, floored at <c>minInterval</c> and capped at <c>maxInterval</c>.
@@ -276,10 +310,61 @@ public sealed class ResultCollector
     }
 
     /// <summary>Signals the poll loop to stop after the current collection completes.</summary>
+    /// <remarks>
+    /// With <see cref="ResultCollectorBuilder.WaitSeconds"/>, the collector also tells the server that
+    /// this node leaves, so the other nodes get its partitions at once. While the server is holding a
+    /// request, this method sends that itself, which ends the wait; otherwise <see cref="StartAsync"/>
+    /// sends it before it completes. Let <see cref="StartAsync"/> complete before the process exits.
+    /// </remarks>
     public void Stop()
     {
         Interlocked.Exchange(ref _running, 0);
         Signal();
+        if (_turn.Stop()) LeaveAsync().GetAwaiter().GetResult();
+    }
+
+    /// <summary>
+    /// Tells the server that this node stops collecting, with the acknowledgement of what it handled.
+    /// The answer is not read: a server that does not know <c>leaving</c> puts results in it, and those
+    /// come again. A failure costs time and no results, as the server then finds out by itself.
+    /// </summary>
+    private async Task LeaveAsync()
+    {
+        if (_waitSeconds == 0) return;
+        try
+        {
+            using var timeout = new CancellationTokenSource(LeaveTimeout);
+            using var request = CollectRequest(1, leaving: true);
+            using var response = await _http
+                .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token)
+                .ConfigureAwait(false);
+            response.EnsureSuccessStatusCode();
+        }
+        catch (Exception e)
+        {
+            _errorHandler?.Invoke(e);
+        }
+    }
+
+    private HttpRequestMessage CollectRequest(int limit, bool leaving = false)
+    {
+        var body = new JObject();
+        if (_acknowledgement is { } handled)
+        {
+            body["acknowledgeUpTo"] = handled.Sequence;
+            if (handled.BatchToken != null) body["batchToken"] = handled.BatchToken;
+        }
+        body["limit"] = limit;
+        if (leaving) body["leaving"] = true;
+        else if (_waitSeconds > 0) body["waitSeconds"] = _waitSeconds;
+
+        var request = new HttpRequestMessage(HttpMethod.Post, $"tenants/{_tenantKey}/generation/collect")
+        {
+            Content = new StringContent(body.ToString(Formatting.None), Encoding.UTF8, VendorJson),
+        };
+        request.Headers.Accept.ParseAdd(Ndjson);
+        request.Headers.TryAddWithoutValidation("Accept-Encoding", SupportedEncodings());
+        return request;
     }
 
     /// <summary>Performs a single collection call synchronously. See <see cref="CollectOnceAsync"/>.</summary>
@@ -296,21 +381,16 @@ public sealed class ResultCollector
         var startTime = Environment.TickCount64;
         try
         {
-            var body = _lastAcknowledgedSequence != null
-                ? $"{{\"acknowledgeUpTo\":{_lastAcknowledgedSequence},\"limit\":{_batchSize}}}"
-                : $"{{\"limit\":{_batchSize}}}";
+            if (_waitSeconds > 0 && !_turn.Ask()) return new CollectResult(0, false);
 
-            using var request = new HttpRequestMessage(HttpMethod.Post, $"tenants/{_tenantKey}/generation/collect")
-            {
-                Content = new StringContent(body, Encoding.UTF8, VendorJson),
-            };
-            request.Headers.Accept.ParseAdd(Ndjson);
-            request.Headers.TryAddWithoutValidation("Accept-Encoding", SupportedEncodings());
-
+            using var request = CollectRequest(_batchSize);
             using var response = await _http
                 .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
                 .ConfigureAwait(false);
             response.EnsureSuccessStatusCode();
+            // Stop() told the server that this node leaves while it held the request: what is in the
+            // answer goes to another node, and nothing acknowledges it here.
+            if (_waitSeconds > 0 && !_turn.Answered()) return new CollectResult(0, false);
 
             var encoding = response.Content.Headers.ContentEncoding.FirstOrDefault();
             await using var raw = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
@@ -320,6 +400,7 @@ public sealed class ResultCollector
             var count = 0;
             var hasMore = false;
             long? lastSequenceInBatch = null;
+            string? batchToken = null;
 
             string? line;
             while ((line = await reader.ReadLineAsync(cancellationToken).ConfigureAwait(false)) != null)
@@ -330,6 +411,7 @@ public sealed class ResultCollector
                 if (node["_meta"] != null && node["_meta"]!.Value<bool>())
                 {
                     hasMore = node["hasMore"]?.Value<bool>() ?? false;
+                    batchToken = node["batchToken"]?.Value<string>();
                     UpdatePartitionAssignment(node);
                     break;
                 }
@@ -342,7 +424,7 @@ public sealed class ResultCollector
 
             if (lastSequenceInBatch != null)
             {
-                _lastAcknowledgedSequence = lastSequenceInBatch;
+                _acknowledgement = new Acknowledgement(lastSequenceInBatch.Value, batchToken);
             }
 
             _metricsListener?.OnPoll(count, hasMore, Environment.TickCount64 - startTime, null);
@@ -350,6 +432,7 @@ public sealed class ResultCollector
         }
         catch (Exception e)
         {
+            _turn.Failed();
             _metricsListener?.OnPoll(0, false, Environment.TickCount64 - startTime, e);
             throw;
         }
@@ -642,6 +725,7 @@ public sealed class ResultCollector
         private Action<Exception>? _errorHandler;
         private IMetricsListener? _metricsListener;
         private bool _registerShutdownHook = true;
+        private int _waitSeconds;
 
         /// <summary>The <see cref="HttpClient"/> to poll with (build one via <see cref="EpistolaHttpClientBuilder"/>).</summary>
         public ResultCollectorBuilder HttpClient(HttpClient client) { _http = client; return this; }
@@ -686,6 +770,23 @@ public sealed class ResultCollector
         /// <summary>Register a process-exit hook to stop polling gracefully (default: true).</summary>
         public ResultCollectorBuilder RegisterShutdownHook(bool register) { _registerShutdownHook = register; return this; }
 
+        /// <summary>
+        /// Lets the server hold a poll that finds nothing until there is a result, for at most this many
+        /// seconds (alpha, contract ADR 0017; default: 0, do not wait; 25 at most). A result then arrives
+        /// as soon as it is ready, with far fewer polls. With a server that does not wait, the collector
+        /// backs off as it does without this.
+        /// </summary>
+        /// <remarks>
+        /// <c>HttpClient.Timeout</c> must be longer. Every running process needs a node id of its own:
+        /// two with the same one end each other's waits.
+        /// </remarks>
+        public ResultCollectorBuilder WaitSeconds(int seconds)
+        {
+            if (seconds is < 0 or > 25) throw new ArgumentException("waitSeconds must be between 0 and 25", nameof(seconds));
+            _waitSeconds = seconds;
+            return this;
+        }
+
         /// <summary>Builds the <see cref="ResultCollector"/>.</summary>
         public ResultCollector Build() => new(
             _http ?? throw new InvalidOperationException("httpClient is required"),
@@ -698,7 +799,8 @@ public sealed class ResultCollector
             _handler ?? throw new InvalidOperationException("handler is required"),
             _errorHandler,
             _metricsListener,
-            _registerShutdownHook);
+            _registerShutdownHook,
+            _waitSeconds);
 
         private static void RequirePositive(TimeSpan value, string name)
         {

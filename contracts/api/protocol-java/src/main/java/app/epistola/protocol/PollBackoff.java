@@ -81,6 +81,28 @@ public final class PollBackoff {
     }
 
     /**
+     * Whether an empty answer to a poll that asked the server to wait took long enough to call it a
+     * wait, so that the next poll can follow at once. Half the time asked for counts: a server may
+     * wait shorter than asked. An answer that came sooner is from a server that does not wait (it is
+     * busy, stopping, or does not know how), and polling it again at once would be a busy loop.
+     */
+    public static boolean wasHeld(long answeredAfterMillis, int waitSeconds) {
+        return waitSeconds > 0 && answeredAfterMillis * 2 >= waitSeconds * 1000L;
+    }
+
+    /**
+     * A pause somewhere between half of {@code intervalMillis} and all of it. A server that stops
+     * answers all its waiting requests at the same moment; without this they would all come back at
+     * the same moment too.
+     *
+     * @param random from 0 to 1
+     */
+    public static long spread(long intervalMillis, double random) {
+        long half = intervalMillis / 2;
+        return half + (long) ((intervalMillis - half) * random);
+    }
+
+    /**
      * The interval a "a result is expected shortly" hint should shorten to, or the current interval
      * when the caller is already polling at least that often — waking early then would burn a poll
      * for nothing.

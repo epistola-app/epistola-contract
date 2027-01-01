@@ -294,6 +294,7 @@ def _collect(base_url: str, config: dict) -> None:
         .min_interval(config["minIntervalMs"] / 1000)
         .max_interval(config["maxIntervalMs"] / 1000)
         .backoff_multiplier(config["multiplier"])
+        .wait_seconds(config.get("waitSeconds", 0))
         .register_shutdown_hook(False)
         .handler(handle)
         # Without this the loop swallows collection failures and simply backs off, which reaches

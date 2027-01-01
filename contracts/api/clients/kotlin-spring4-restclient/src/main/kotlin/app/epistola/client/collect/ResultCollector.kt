@@ -6,6 +6,7 @@ package app.epistola.client.collect
 
 import app.epistola.client.ContractMediaTypes
 import app.epistola.client.error.handleErrorResponse
+import app.epistola.protocol.CollectTurn
 import app.epistola.protocol.Compression
 import app.epistola.protocol.PartitionRouting
 import app.epistola.protocol.PollBackoff
@@ -38,6 +39,7 @@ import kotlin.concurrent.withLock
  * - Compression: gzip built-in, lz4/zstd auto-detected if libraries on classpath
  * - Adaptive polling (immediate on hasMore, exponential backoff when idle)
  * - Sequence-based acknowledgment (safe on restart, partial ack)
+ * - Long polling with [Builder.waitSeconds] (alpha, contract ADR 0017)
  * - Partition-aware routing key helpers
  * - Metrics via [MetricsListener]
  * - Thread-safe [collectOnce] for custom scheduling
@@ -76,6 +78,7 @@ class ResultCollector private constructor(
     private val metricsListener: MetricsListener?,
     private val objectMapper: ObjectMapper,
     private val registerShutdownHook: Boolean,
+    private val waitSeconds: Int,
 ) {
     // The polling policy — shared with the Jakarta client, because the collapse-to-zero bug lived
     // in this arithmetic in every client.
@@ -92,7 +95,12 @@ class ResultCollector private constructor(
 
     @Volatile
     private var currentInterval: Long = minInterval.toMillis()
-    private var lastAcknowledgedSequence: Long? = null
+
+    // What the next poll acknowledges. One object, so that a sequence is never sent with the token of
+    // another batch; volatile, because stop() reads it on its own thread.
+    @Volatile
+    private var acknowledgement: Acknowledgement? = null
+    private val turn = CollectTurn()
     private val pollLock = ReentrantLock()
     private var shutdownHook: Thread? = null
 
@@ -178,6 +186,9 @@ class ResultCollector private constructor(
         val context: Map<String, String>? = null,
     )
 
+    /** The last result handled, and the token of its batch when the server gave one. */
+    private class Acknowledgement(val sequence: Long, val batchToken: String?)
+
     data class CollectResult(
         val count: Int,
         val hasMore: Boolean,
@@ -244,6 +255,7 @@ class ResultCollector private constructor(
      */
     fun start() {
         running.set(true)
+        turn.loopStarted()
         currentInterval = minInterval.toMillis()
 
         if (registerShutdownHook) {
@@ -255,16 +267,25 @@ class ResultCollector private constructor(
         try {
             while (running.get()) {
                 try {
+                    val askedAt = System.nanoTime()
                     val result = collectOnce()
                     if (!running.get()) break
+                    val answeredAfter = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - askedAt)
 
                     currentInterval = when {
                         result.hasMore -> backoff.afterHasMore()
                         result.count > 0 -> backoff.afterResults()
+                        PollBackoff.wasHeld(answeredAfter, waitSeconds) -> backoff.initial()
                         else -> backoff.afterIdlePoll(currentInterval)
                     }
+                    val pause = when {
+                        waitSeconds == 0 || result.hasMore || result.count > 0 -> currentInterval
+                        // The server did the waiting.
+                        PollBackoff.wasHeld(answeredAfter, waitSeconds) -> 0L
+                        else -> PollBackoff.spread(currentInterval, ThreadLocalRandom.current().nextDouble())
+                    }
 
-                    sleepInterruptibly(currentInterval)
+                    sleepInterruptibly(pause)
                 } catch (e: InterruptedException) {
                     Thread.currentThread().interrupt()
                     break
@@ -281,6 +302,7 @@ class ResultCollector private constructor(
                 }
             }
         } finally {
+            if (turn.loopEnded()) leave()
             removeShutdownHook()
         }
     }
@@ -321,12 +343,64 @@ class ResultCollector private constructor(
         }
     }
 
-    /** Signals the poll loop to stop after the current collection completes. */
+    /**
+     * Signals the poll loop to stop after the current collection completes.
+     *
+     * With [Builder.waitSeconds], the collector also tells the server that this node leaves, so the
+     * other nodes get its partitions at once. While the server is holding a request, `stop` sends
+     * that itself, which ends the wait; otherwise [start] sends it before it returns. Let [start]
+     * return before the process exits.
+     */
     fun stop() {
         running.set(false)
         // Wake the loop so shutdown isn't delayed by an in-progress backoff.
         wakeUp.offer(Unit)
+        if (turn.stop()) leave()
     }
+
+    /**
+     * Tells the server that this node stops collecting, with the acknowledgement of what it handled.
+     * The answer is not read: a server that does not know `leaving` puts results in it, and those come
+     * again. A failure costs time and no results, as the server then finds out by itself.
+     */
+    private fun leave() {
+        if (waitSeconds == 0) return
+        // An interrupted loop ends here as well, and an interrupted thread cannot send a request.
+        val interrupted = Thread.interrupted()
+        try {
+            collectRequest(requestBody(limit = 1, leaving = true)).exchange { _, response ->
+                if (!response.statusCode.is2xxSuccessful) handleErrorResponse(response)
+            }
+        } catch (e: Exception) {
+            errorHandler?.invoke(e)
+        } finally {
+            if (interrupted) Thread.currentThread().interrupt()
+        }
+    }
+
+    private fun requestBody(limit: Int, leaving: Boolean = false): String = buildString {
+        append("{")
+        acknowledgement?.let {
+            append("\"acknowledgeUpTo\":").append(it.sequence).append(",")
+            if (it.batchToken != null) {
+                append("\"batchToken\":").append(objectMapper.writeValueAsString(it.batchToken)).append(",")
+            }
+        }
+        append("\"limit\":").append(limit)
+        if (leaving) {
+            append(",\"leaving\":true")
+        } else if (waitSeconds > 0) {
+            append(",\"waitSeconds\":").append(waitSeconds)
+        }
+        append("}")
+    }
+
+    private fun collectRequest(body: String) = restClient.method(HttpMethod.POST)
+        .uri("/tenants/{tenantKey}/generation/collect", tenantKey)
+        .contentType(EPISTOLA_JSON)
+        .accept(NDJSON)
+        .header("Accept-Encoding", Compression.acceptEncoding())
+        .body(body)
 
     /**
      * Performs a single collection call. Thread-safe — concurrent calls are serialized
@@ -341,22 +415,9 @@ class ResultCollector private constructor(
         var error: Exception? = null
 
         try {
-            val requestBody = buildString {
-                append("{")
-                if (lastAcknowledgedSequence != null) {
-                    append("\"acknowledgeUpTo\":").append(lastAcknowledgedSequence)
-                    append(",")
-                }
-                append("\"limit\":").append(batchSize)
-                append("}")
-            }
+            if (waitSeconds > 0 && !turn.ask()) return CollectResult(count = 0, hasMore = false)
 
-            val result = restClient.method(HttpMethod.POST)
-                .uri("/tenants/{tenantKey}/generation/collect", tenantKey)
-                .contentType(EPISTOLA_JSON)
-                .accept(NDJSON)
-                .header("Accept-Encoding", Compression.acceptEncoding())
-                .body(requestBody)
+            val result = collectRequest(requestBody(batchSize))
                 .exchange { _, response ->
                     // `exchange` does not raise on an error status, so an error body would otherwise
                     // be read as result lines: a 403 problem then surfaced as a NullPointerException
@@ -367,11 +428,17 @@ class ResultCollector private constructor(
                     // which is only correct if every request factory this client might be configured
                     // with either leaves the body encoded or strips the header when it decodes.
                     val stream = Compression.decompress(response.body)
+                    // stop() told the server that this node leaves while it held the request: what is
+                    // in the answer goes to another node, and nothing acknowledges it here.
+                    if (waitSeconds > 0 && !turn.answered()) {
+                        return@exchange CollectResult(count = 0, hasMore = false)
+                    }
                     val reader = BufferedReader(InputStreamReader(stream, Charsets.UTF_8))
 
                     var count = 0
                     var hasMore = false
                     var lastSequenceInBatch: Long? = null
+                    var batchToken: String? = null
 
                     reader.useLines { lines ->
                         for (line in lines) {
@@ -380,6 +447,7 @@ class ResultCollector private constructor(
 
                             if (node.has("_meta") && node["_meta"].asBoolean(false)) {
                                 hasMore = node["hasMore"]?.asBoolean(false) ?: false
+                                batchToken = node.optionalField("batchToken")?.asText()
                                 updatePartitionAssignment(node)
                                 break
                             }
@@ -391,9 +459,7 @@ class ResultCollector private constructor(
                         }
                     }
 
-                    if (lastSequenceInBatch != null) {
-                        lastAcknowledgedSequence = lastSequenceInBatch
-                    }
+                    lastSequenceInBatch?.let { acknowledgement = Acknowledgement(it, batchToken) }
 
                     val collectResult = CollectResult(count = count, hasMore = hasMore)
                     metricsListener?.onPoll(count, hasMore, System.currentTimeMillis() - startTime)
@@ -403,6 +469,7 @@ class ResultCollector private constructor(
             return result ?: CollectResult(count = 0, hasMore = false)
         } catch (e: Exception) {
             error = e
+            turn.failed()
             metricsListener?.onPoll(0, false, System.currentTimeMillis() - startTime, e)
             throw e
         }
@@ -486,6 +553,7 @@ class ResultCollector private constructor(
         private var metricsListener: MetricsListener? = null
         private var objectMapper: ObjectMapper? = null
         private var registerShutdownHook: Boolean = true
+        private var waitSeconds: Int = 0
 
         fun restClient(client: RestClient) = apply { this.restClient = client }
         fun tenantKey(tenantKey: String) = apply { this.tenantKey = tenantKey }
@@ -548,6 +616,20 @@ class ResultCollector private constructor(
         /** Register a JVM shutdown hook to stop polling gracefully (default: true). */
         fun registerShutdownHook(register: Boolean) = apply { this.registerShutdownHook = register }
 
+        /**
+         * Lets the server hold a poll that finds nothing until there is a result, for at most this many
+         * seconds (alpha, contract ADR 0017; default: 0, do not wait; 25 at most). A result then arrives
+         * as soon as it is ready, with far fewer polls. With a server that does not wait, the collector
+         * backs off as it does without this.
+         *
+         * The [restClient]'s read timeout must be longer. Every running process needs a node id of its
+         * own: two with the same one end each other's waits.
+         */
+        fun waitSeconds(seconds: Int) = apply {
+            require(seconds in 0..25) { "waitSeconds must be between 0 and 25" }
+            this.waitSeconds = seconds
+        }
+
         @Suppress("ktlint:standard:function-signature")
         fun build(): ResultCollector =
             ResultCollector(
@@ -563,6 +645,7 @@ class ResultCollector private constructor(
                 metricsListener = metricsListener,
                 objectMapper = objectMapper ?: JsonMapper(),
                 registerShutdownHook = registerShutdownHook,
+                waitSeconds = waitSeconds,
             )
     }
 }

@@ -176,8 +176,84 @@ def _try_load_zstd() -> Optional[Callable]:
         return None
 
 
+#: How long stop() waits for the server to hear that the node leaves.
+_LEAVE_TIMEOUT_SECONDS = 5
+
 _LZ4_DECOMPRESSOR = _try_load_lz4()
 _ZSTD_DECOMPRESSOR = _try_load_zstd()
+
+
+class _CollectTurn:
+    """Whose turn it is when a collector is stopped while the server may be holding its request: who
+    tells the server, once, that the node leaves, and whether an answer still under way may be handled.
+
+    Stopped while waiting: :meth:`stop` says to tell the server now, which ends the wait, and
+    :meth:`answered` says to drop the answer, as another node is given those results too. Stopped while
+    handling: the batch is finished first, and :meth:`loop_ended` says to tell the server, so the message
+    acknowledges that batch too. Equal to the JVM clients' ``CollectTurn``.
+    """
+
+    def __init__(self) -> None:
+        # Reentrant: a signal handler that calls stop() runs on the main thread, maybe in the middle of
+        # one of these methods.
+        self._lock = threading.RLock()
+        self._looping = False
+        self._stopping = False
+        self._asking = False
+        self._asked = False
+        self._left = False
+
+    def loop_started(self) -> None:
+        with self._lock:
+            self._looping = True
+            self._stopping = False
+
+    def ask(self) -> bool:
+        """About to poll. False when the loop was stopped in the meantime: do not poll."""
+        with self._lock:
+            if self._looping and self._stopping:
+                return False
+            self._asking = True
+            self._asked = True
+            self._left = False
+            return True
+
+    def answered(self) -> bool:
+        """The answer is there. False when the node has left since: do not handle its results."""
+        with self._lock:
+            self._asking = False
+            return not self._left
+
+    def failed(self) -> None:
+        with self._lock:
+            self._asking = False
+
+    def stop(self) -> bool:
+        """The collector is stopped. True when the caller must tell the server."""
+        with self._lock:
+            self._stopping = True
+            return (self._asking or not self._looping) and self._leave()
+
+    def loop_ended(self) -> bool:
+        """The poll loop has ended. True when the caller must tell the server."""
+        with self._lock:
+            self._looping = False
+            return self._leave()
+
+    def _leave(self) -> bool:
+        if self._left or not self._asked:
+            return False
+        self._left = True
+        return True
+
+
+def _was_held(answered_after: float, wait_seconds: int) -> bool:
+    """Whether an empty answer took long enough to call it a wait, so the next poll can follow at once.
+
+    Half the time asked for counts: a server may wait shorter. Polling again at once after an answer that
+    came sooner would be a busy loop with a server that does not wait.
+    """
+    return wait_seconds > 0 and answered_after * 2 >= wait_seconds
 
 
 class ResultCollector:
@@ -196,6 +272,7 @@ class ResultCollector:
         error_handler: Optional[Callable[[BaseException], None]],
         metrics_listener: Optional[MetricsListener],
         register_shutdown_hook: bool,
+        wait_seconds: int = 0,
     ) -> None:
         self._api_client = api_client
         self._tenant_key = tenant_key
@@ -211,7 +288,11 @@ class ResultCollector:
 
         self._running = False
         self._current_interval = min_interval
-        self._last_acknowledged_sequence: Optional[int] = None
+        # What the next poll acknowledges: the last sequence handled, and the token of its batch when the
+        # server gave one. One value, so a sequence is never sent with the token of another batch.
+        self._acknowledgement: Optional[tuple] = None
+        self._wait_seconds = wait_seconds
+        self._turn = _CollectTurn()
         self._poll_lock = threading.Lock()
         self._wake = threading.Event()
         self._shutdown_hook_registered = False
@@ -293,6 +374,7 @@ class ResultCollector:
     def start(self) -> None:
         """Start the adaptive poll loop, blocking the current thread until :meth:`stop`."""
         self._running = True
+        self._turn.loop_started()
         self._current_interval = self._min_interval
 
         if self._register_shutdown_hook and not self._shutdown_hook_registered:
@@ -302,18 +384,26 @@ class ResultCollector:
         try:
             while self._running:
                 try:
+                    asked_at = time.monotonic()
                     result = self.collect_once()
                     if not self._running:
                         break
+                    held = _was_held(time.monotonic() - asked_at, self._wait_seconds)
 
                     if result.has_more:
                         self._current_interval = 0.0
-                    elif result.count > 0:
+                    elif result.count > 0 or held:
                         self._current_interval = self._min_interval
                     else:
                         self._current_interval = self._back_off(self._current_interval)
 
-                    self._sleep_interruptibly(self._current_interval)
+                    pause = self._current_interval
+                    if self._wait_seconds > 0 and not result.has_more and result.count == 0:
+                        # When the server held the request, it did the waiting. Otherwise it does not
+                        # wait, or not now; a server that stops answers all its waiting requests at
+                        # once, so they must not all come back at once.
+                        pause = 0.0 if held else random.uniform(pause / 2, pause)
+                    self._sleep_interruptibly(pause)
                 except Exception as exc:  # noqa: BLE001 - poll loop must survive transient errors
                     if self._error_handler is not None:
                         self._error_handler(exc)
@@ -321,6 +411,8 @@ class ResultCollector:
                     self._current_interval = self._back_off(self._current_interval)
                     self._sleep_interruptibly(self._current_interval + jitter)
         finally:
+            if self._turn.loop_ended():
+                self._leave()
             self._remove_shutdown_hook()
 
     def _sleep_interruptibly(self, duration_seconds: float) -> None:
@@ -339,9 +431,69 @@ class ResultCollector:
             self._wake.set()
 
     def stop(self) -> None:
-        """Signal the poll loop to stop after the current collection completes."""
+        """Signal the poll loop to stop after the current collection completes.
+
+        With ``wait_seconds``, the collector also tells the server that this node leaves, so the other
+        nodes get its partitions at once. While the server is holding a request, this method sends that
+        itself, which ends the wait; otherwise :meth:`start` sends it before it returns. Let
+        :meth:`start` return before the process exits.
+        """
         self._running = False
         self._wake.set()
+        if self._turn.stop():
+            self._leave()
+
+    def _leave(self) -> None:
+        """Tell the server that this node stops collecting, with the acknowledgement of what it handled.
+
+        The answer is not read: a server that does not know ``leaving`` puts results in it, and those
+        come again. A failure costs time and no results, as the server then finds out by itself.
+        """
+        if self._wait_seconds == 0:
+            return
+        try:
+            response = self._send(1, leaving=True)
+            try:
+                if response.status < 200 or response.status > 299:
+                    raise _error_for(response)
+            finally:
+                response.close()
+        except Exception as exc:  # noqa: BLE001 - stopping must not fail on it
+            if self._error_handler is not None:
+                self._error_handler(exc)
+
+    def _send(self, limit: int, leaving: bool = False):
+        body: dict = {}
+        acknowledgement = self._acknowledgement
+        if acknowledgement is not None:
+            sequence, batch_token = acknowledgement
+            body["acknowledgeUpTo"] = sequence
+            if batch_token is not None:
+                body["batchToken"] = batch_token
+        body["limit"] = limit
+        if leaving:
+            body["leaving"] = True
+        elif self._wait_seconds > 0:
+            body["waitSeconds"] = self._wait_seconds
+
+        headers = self._api_client.epistola_request_headers()
+        headers["Content-Type"] = _VENDOR_JSON
+        headers["Accept"] = _NDJSON
+        headers["Accept-Encoding"] = _supported_encodings()
+
+        url = self._api_client.configuration.host.rstrip("/") + (
+            f"/tenants/{self._tenant_key}/generation/collect"
+        )
+        options = {"timeout": _LEAVE_TIMEOUT_SECONDS} if leaving else {}
+        return self._api_client.rest_client.pool_manager.request(
+            "POST",
+            url,
+            body=json.dumps(body).encode("utf-8"),
+            headers=headers,
+            preload_content=False,
+            decode_content=False,
+            **options,
+        )
 
     def collect_once(self) -> CollectResult:
         """Perform a single collection call. Thread-safe — concurrent calls are serialized
@@ -359,6 +511,7 @@ class ResultCollector:
                     )
                 return CollectResult(count, has_more)
             except BaseException as exc:
+                self._turn.failed()
                 if self._metrics_listener is not None:
                     self._metrics_listener.on_poll(
                         0, False, (time.monotonic() - start_time) * 1000, exc
@@ -366,33 +519,18 @@ class ResultCollector:
                 raise
 
     def _do_collect(self) -> tuple:
-        if self._last_acknowledged_sequence is not None:
-            body = json.dumps(
-                {"acknowledgeUpTo": self._last_acknowledged_sequence, "limit": self._batch_size}
-            )
-        else:
-            body = json.dumps({"limit": self._batch_size})
+        if self._wait_seconds > 0 and not self._turn.ask():
+            return 0, False
 
-        headers = self._api_client.epistola_request_headers()
-        headers["Content-Type"] = _VENDOR_JSON
-        headers["Accept"] = _NDJSON
-        headers["Accept-Encoding"] = _supported_encodings()
-
-        url = self._api_client.configuration.host.rstrip("/") + (
-            f"/tenants/{self._tenant_key}/generation/collect"
-        )
-
-        response = self._api_client.rest_client.pool_manager.request(
-            "POST",
-            url,
-            body=body.encode("utf-8"),
-            headers=headers,
-            preload_content=False,
-            decode_content=False,
-        )
+        response = self._send(self._batch_size)
         try:
             if response.status < 200 or response.status > 299:
                 raise _error_for(response)
+            if self._wait_seconds > 0 and not self._turn.answered():
+                # stop() told the server that this node leaves while it held the request: what is in the
+                # answer goes to another node, and nothing acknowledges it here.
+                response.close()
+                return 0, False
 
             encoding = response.headers.get("content-encoding")
             stream = _decompress(response, encoding)
@@ -401,6 +539,7 @@ class ResultCollector:
             count = 0
             has_more = False
             last_sequence_in_batch: Optional[int] = None
+            batch_token: Optional[str] = None
 
             for raw_line in reader:
                 line = raw_line.strip()
@@ -409,6 +548,7 @@ class ResultCollector:
                 node = json.loads(line)
                 if node.get("_meta") is True:
                     has_more = bool(node.get("hasMore", False))
+                    batch_token = node.get("batchToken")
                     self._update_partition_assignment(node)
                     break
                 parsed = _parse_result(node)
@@ -417,7 +557,7 @@ class ResultCollector:
                 count += 1
 
             if last_sequence_in_batch is not None:
-                self._last_acknowledged_sequence = last_sequence_in_batch
+                self._acknowledgement = (last_sequence_in_batch, batch_token)
 
             return count, has_more
         finally:
@@ -564,6 +704,7 @@ class ResultCollectorBuilder:
         self._error_handler: Optional[Callable[[BaseException], None]] = None
         self._metrics_listener: Optional[MetricsListener] = None
         self._register_shutdown_hook = True
+        self._wait_seconds = 0
 
     def api_client(self, api_client) -> "ResultCollectorBuilder":
         """The :class:`EpistolaApiClient` to poll with (reuses its base URL, identity, JWT)."""
@@ -627,6 +768,20 @@ class ResultCollectorBuilder:
         self._register_shutdown_hook = register
         return self
 
+    def wait_seconds(self, seconds: int) -> "ResultCollectorBuilder":
+        """Let the server hold a poll that finds nothing until there is a result, for at most this many
+        seconds (alpha, contract ADR 0017; default: 0, do not wait; 25 at most). A result then arrives as
+        soon as it is ready, with far fewer polls. With a server that does not wait, the collector backs
+        off as it does without this.
+
+        A timeout set on the client must be longer. Every running process needs a node id of its own: two
+        with the same one end each other's waits.
+        """
+        if not isinstance(seconds, int) or seconds < 0 or seconds > 25:
+            raise ValueError("wait_seconds must be a whole number between 0 and 25")
+        self._wait_seconds = seconds
+        return self
+
     def build(self) -> ResultCollector:
         """Build the :class:`ResultCollector`."""
         if self._api_client is None:
@@ -647,6 +802,7 @@ class ResultCollectorBuilder:
             self._error_handler,
             self._metrics_listener,
             self._register_shutdown_hook,
+            self._wait_seconds,
         )
 
 

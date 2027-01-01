@@ -116,4 +116,6 @@ ServerFeature:
     - `theme-inheritance`: `inheritsFrom` on `createTheme` and `updateTheme`, and rendering with it (contract
       ADR 0015).
     - `job-status-wait`: `waitSeconds` on `getGenerationJobStatus` (alpha, contract ADR 0017).
-  enum: [interactive-generation, preview-data-handling, theme-inheritance, job-status-wait]
+    - `collect-wait`: `waitSeconds`, `batchToken` and `leaving` on `collectGenerationResults` (alpha,
+      contract ADR 0017).
+  enum: [interactive-generation, preview-data-handling, theme-inheritance, job-status-wait, collect-wait]
