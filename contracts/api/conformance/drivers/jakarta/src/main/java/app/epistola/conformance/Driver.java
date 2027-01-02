@@ -276,7 +276,10 @@ public final class Driver {
         if (config.containsKey("feature")) {
             List<ServerFeature> features = pong.getDetails() == null ? null : pong.getDetails().getFeatures();
             boolean supported = features != null && features.contains(ServerFeature.fromValue(config.getString("feature")));
-            report(baseUrl, Map.of("supported", String.valueOf(supported)));
+            List<String> origins = pong.getDetails() == null ? null : pong.getDetails().getFormEmbedOrigins();
+            report(baseUrl, Map.of(
+                    "supported", String.valueOf(supported),
+                    "formEmbedOrigins", origins == null ? "null" : String.join(",", origins)));
         }
     }
 

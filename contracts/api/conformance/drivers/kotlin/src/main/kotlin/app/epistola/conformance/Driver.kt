@@ -219,7 +219,13 @@ object Driver {
 
         config.optionalText("feature")?.let { name ->
             val feature = ServerFeature.entries.single { it.value == name }
-            report(baseUrl, mapOf("supported" to (feature in pong.details?.features.orEmpty()).toString()))
+            report(
+                baseUrl,
+                mapOf(
+                    "supported" to (feature in pong.details?.features.orEmpty()).toString(),
+                    "formEmbedOrigins" to (pong.details?.formEmbedOrigins?.joinToString(",") ?: "null"),
+                ),
+            )
         }
     }
 

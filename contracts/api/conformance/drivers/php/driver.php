@@ -77,7 +77,11 @@ function ping(string $baseUrl, stdClass $config): void
     ));
 
     if (isset($config->feature)) {
-        report($baseUrl, ['supported' => show(in_array(ServerFeature::from($config->feature), $pong->details->features ?? [], true))]);
+        $origins = $pong->details?->formEmbedOrigins;
+        report($baseUrl, [
+            'supported' => show(in_array(ServerFeature::from($config->feature), $pong->details->features ?? [], true)),
+            'formEmbedOrigins' => $origins === null ? 'null' : implode(',', $origins),
+        ]);
     }
 }
 

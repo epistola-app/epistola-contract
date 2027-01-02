@@ -42,6 +42,13 @@ libraries.
 
 ### Added
 
+- **A form in the caller's own page** (alpha, `x-experimental`, contract ADR 0011, epistola-suite#1746).
+  A server may let the pages of an application show its interactive generation forms in a frame. An
+  authenticated `ping` lists the origins that may in the new, optional `details.formEmbedOrigins`: empty when
+  none may, absent when the server does not say. In a frame the form tells the page around it, with
+  `postMessage`, that it opened and how it ended, and does not send the browser to `returnUrl`. Nothing
+  changes for a form that is a page of its own. Epistola Suite may not support it yet. Conformance
+  scenarios 202, 203 and 204 hold every client to telling the three answers apart.
 - **A Java client without a framework**, `app.epistola.contract:client-java` (#166), for tools, plugins
   and applications without Spring or a Jakarta EE server. It uses the JDK's own HTTP client, needs
   Java 17, and brings Jackson 2 and nothing else. It has the conventions of the other clients and passes

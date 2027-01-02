@@ -153,7 +153,10 @@ async function ping(baseUrl, config) {
   })
 
   if (config.feature) {
-    await report(baseUrl, { supported: String(pong.details?.features?.includes(config.feature) ?? false) })
+    await report(baseUrl, {
+      supported: String(pong.details?.features?.includes(config.feature) ?? false),
+      formEmbedOrigins: pong.details?.formEmbedOrigins?.join(',') ?? 'null',
+    })
   }
 }
 

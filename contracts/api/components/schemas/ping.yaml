@@ -103,6 +103,21 @@ PongDetailsDto:
         description). In no particular order. Absent or empty: none, or a server that does not
         report them, which is to be read the same way: do not rely on any.
       example: [interactive-generation, preview-data-handling]
+    formEmbedOrigins:
+      type: array
+      x-experimental: true
+      items:
+        type: string
+      description: |
+        The origins (`scheme://host[:port]`) whose pages may show the form of an interactive
+        generation request in a frame, for requests made with these credentials (alpha, contract
+        ADR 0011, "In the caller's own page"). Empty: none, until an administrator of the server
+        allows the caller's pages. Absent: the server does not support it, or does not say. Either
+        way a form has to open as a page of its own.
+
+        An application can choose with it between a frame and a page of its own, and tell its own
+        administrator what is still to be set up, before anybody needs a form.
+      example: ["https://cases.example.org"]
 
 ServerFeature:
   type: string

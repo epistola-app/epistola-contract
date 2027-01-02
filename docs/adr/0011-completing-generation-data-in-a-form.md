@@ -2,7 +2,8 @@
 
 - **Status:** Proposed
 - **Date:** 2026-11-17; amended 2026-11-19 for 2.1.1 (short-lived links, issue #134); amended
-  2026-12-16 for 2.2.0 (a server that cannot serve a form, issue #136)
+  2026-12-16 for 2.2.0 (a server that cannot serve a form, issue #136); amended 2027-01-01 for
+  2.2.0 (in the caller's own page, epistola-suite#1746)
 - **Scope:** API contract (`contracts/api`), contract 2.x (additive, alpha)
 - **Related:** Epistola Bridge ADRs 0019 (complete the document on the wizard page), 0020 (a
   caller's handle never leaves the Bridge), 0021 (saving a half-filled wizard form, rejected)
@@ -184,8 +185,33 @@ contract fixes what the form must do, not how it looks:
   and restore it when the link is opened again, until it is submitted, cancelled or expired. How is
   the server's. Only submitting moves the job to `pending`, and nothing saved before that reaches
   the caller.
-- **A page of its own.** The caller opens it as a top-level page or in a new tab. An installation
-  that does not allow embedding refuses to be framed, so a caller cannot count on an iframe.
+- **A page of its own.** The caller opens it as a top-level page or in a new tab. It refuses to be
+  framed, unless the server allows the caller's pages to (below), so a caller always needs this way.
+
+### In the caller's own page
+
+_Added 2027-01-01, epistola-suite#1746._ A caller with a screen of its own, such as a case, may not want
+to send the user away from it. A server may let an application's pages show its forms in a frame. Three
+things are between the two, so they are in the contract:
+
+- **Who may, known beforehand.** `ping` lists the origins in `details.formEmbedOrigins`, for the
+  credentials that ask. Empty and absent both mean: open the form as a page of its own. They differ for
+  a person who sets the application up, as the first is to be solved on the server and the second by a
+  newer one. It is on `ping` and not on the job's `interactive`, because an application should be able to
+  say what is missing before anybody needs a form.
+- **What the form says to the page around it**, with `postMessage` and only to those origins: `opened`,
+  and `closed` with an `outcome` (`submitted`, `cancelled`, `expired` or `session-ended`). It carries the
+  request id and no data. Like the parameters on `returnUrl` it says what the user did, not that the
+  document exists.
+- **What it does not do in a frame**: send the browser to `returnUrl`, which would load the caller's
+  application inside itself.
+
+A form that cannot be shown says nothing, whatever the reason: the caller's address is not allowed, its
+own content security policy blocks the frame, or the link has expired. A caller that hears no `opened`
+within a few seconds offers the form as a page of its own. That also keeps the server from telling
+anybody which requests exist.
+
+Who may, and how the server keeps the session in a frame, is the server's business (Suite ADR 0055).
 
 ### Why a job was cancelled
 
@@ -447,8 +473,9 @@ above is the one chosen.
   Its content security policy (no inline scripts, no framing unless embedding is enabled) is why
   the form is specified as a page of its own. (2.1.0 said the page needed no session because the
   link lived as long as the wait; with short-lived links, 2.1.1, opening one starts a session the
-  server keeps, which an iframe with third-party cookies blocked may not hold. The contract already
-  says a caller cannot count on an iframe.)
+  server keeps, which an iframe with third-party cookies blocked may not hold. Since 2.2.0 a server
+  may allow it, see "In the caller's own page": a partitioned cookie is kept for each site around the
+  form.)
 - **Returning a link from `getGenerationJobStatus`** (2.1.1: a fresh one each time) needs nothing
   stored per link: a code signed by the server over the job and its expiry, redeemed when the page is
   opened, is enough, and the job's status still decides whether the form can be used.

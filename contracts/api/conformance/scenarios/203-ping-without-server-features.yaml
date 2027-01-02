@@ -6,7 +6,8 @@ id: ping-without-server-features
 title: A server that reports no features is read as supporting none
 why: >
   A server from before `details.features` (contract ADR 0014) leaves the list out. A client must read
-  that as no support, not fail on the absent list or take it for support.
+  that as no support, not fail on the absent list or take it for support. The same holds for
+  `details.formEmbedOrigins` (contract ADR 0011), where absent is not the same as an empty list.
 
 action:
   name: ping
@@ -35,3 +36,4 @@ expect:
         Authorization: ApiKey epk_conformance_0123456789
   report:
     supported: "false"
+    formEmbedOrigins: "null"

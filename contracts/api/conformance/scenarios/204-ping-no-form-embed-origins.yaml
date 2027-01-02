@@ -1,0 +1,41 @@
+# SPDX-FileCopyrightText: Epistola Nederland B.V.
+#
+# SPDX-License-Identifier: EUPL-1.2
+
+id: ping-no-form-embed-origins
+title: A server that lets no page show its forms is told from one that does not say
+why: >
+  `details.formEmbedOrigins` is empty when the caller's address is still to be allowed on the server,
+  and absent when the server is too old to allow any (contract ADR 0011). A caller tells its
+  administrator which of the two it is, so a client must not turn one into the other.
+
+action:
+  name: ping
+  config:
+    nodeId: conformance-node-1
+    auth: api-key
+    apiKey: epk_conformance_0123456789
+    feature: interactive-generation
+
+script:
+  - status: 200
+    contentType: application/vnd.epistola.v2+json
+    body:
+      status: up
+      timestamp: "2026-04-21T10:30:00Z"
+      details:
+        serverVersion: "2.2.0"
+        apiVersion: "2.2.0"
+        features: [interactive-generation]
+        formEmbedOrigins: []
+
+expect:
+  requestCount: 1
+  requests:
+    - method: POST
+      path: /api/ping
+      headers:
+        Authorization: ApiKey epk_conformance_0123456789
+  report:
+    supported: "true"
+    formEmbedOrigins: ""
