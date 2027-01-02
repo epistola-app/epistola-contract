@@ -56,16 +56,24 @@ generation-collect:
 
       ## Acknowledgment
 
-      Each result includes a `sequence` number. Pass the highest successfully
-      processed sequence as `acknowledgeUpTo` in the next poll to advance the cursor:
+      Each result includes a `sequence` number, and a batch is in `sequence` order. Pass
+      the sequence of the last result you successfully processed as `acknowledgeUpTo` in
+      the next poll to advance the cursor:
 
       1. First poll: omit `acknowledgeUpTo` (nothing to acknowledge yet).
-      2. Process results. Track the highest `sequence` you successfully handled.
+      2. Process results in order. Remember the `sequence` of the last one you handled.
       3. Next poll: `{ "acknowledgeUpTo": 508, "limit": 100 }`.
       4. Server advances per-partition cursors, returns results after 508.
 
       **Partial acknowledgment**: if you processed results 500-505 out of 500-509,
       set `acknowledgeUpTo: 505`. Results 506-509 are redelivered.
+
+      **Send the last one, not the highest one ever.** When this node takes over
+      partitions of another node, the next batch can hold results with a lower
+      `sequence` than one you acknowledged before. Acknowledge them with that lower
+      number. A client that keeps sending its highest number looks like one that failed
+      to handle the batch: it can be given the same results again, and get no newer ones
+      while they fill its `limit`.
 
       **After restart**: omit `acknowledgeUpTo`. The server resumes from the last
       acknowledged position. No data loss, no silent acknowledgment.

@@ -15,7 +15,8 @@ CollectRequest:
         - **First poll**: omit or set to null (nothing to acknowledge).
         - **Subsequent polls**: set to the `sequence` value of the last
           successfully processed result (or `lastSequence` from the meta line
-          if the entire batch was processed).
+          if the entire batch was processed). This can be lower than a value sent
+          before, when this node took over partitions of another node.
         - **After restart**: omit or set to null. The server delivers from the
           last acknowledged position — no data loss, no silent acknowledgment.
 
