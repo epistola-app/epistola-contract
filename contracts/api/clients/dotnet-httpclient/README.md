@@ -371,6 +371,10 @@ var status = generation.GetGenerationJobStatus("acme-corp", job.RequestId);
 if (status.Status == GenerationJobStatus.AwaitingInput) Redirect(status.Interactive.Url);
 ```
 
+To show the form in a frame on your own page instead, check first that the server lets it: an authenticated
+`ping` lists the allowed origins in `Details.FormEmbedOrigins`. The page then hears from the form with
+`postMessage` (see "Interactive generation" in the API description).
+
 Once the form is submitted, items carry the complete `Data` the document renders from, the person's
 input included, and `EditedFields`, the JSON Pointers where it differs from what you sent; a collect
 result carries the same (`result.Data`, `result.EditedFields`), on a failed render too. A cancelled

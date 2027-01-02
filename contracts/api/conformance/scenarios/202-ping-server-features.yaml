@@ -8,7 +8,8 @@ why: >
   A server may ignore a request member it does not know, so a caller checks `details.features`
   (contract ADR 0014) before it relies on one. The list grows with the contract: a newer server
   names a feature this client was not generated with, and the client must still find the one it asks
-  about rather than fail on the whole answer.
+  about rather than fail on the whole answer. The same answer names the pages that may show a form
+  in a frame (contract ADR 0011), in the order the server gave them.
 
 newerServer: the server's 2.x adds a feature
 
@@ -30,6 +31,7 @@ script:
         serverVersion: "2.2.0"
         apiVersion: "2.2.0"
         features: [time-travel, interactive-generation]
+        formEmbedOrigins: ["https://cases.example.org", "https://portal.example.org:8443"]
 
 expect:
   requestCount: 1
@@ -40,3 +42,4 @@ expect:
         Authorization: ApiKey epk_conformance_0123456789
   report:
     supported: "true"
+    formEmbedOrigins: "https://cases.example.org,https://portal.example.org:8443"

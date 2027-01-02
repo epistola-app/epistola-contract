@@ -536,6 +536,9 @@ InteractiveGenerationDto:
         out earlier keeps working until its own `urlExpiresAt`. Fetch one right before sending the
         person to the form, hand it only to the person it is meant for, and never store or forward
         it: a link that leaks into a log, a history or a message is dead within minutes.
+
+        It opens as a page of its own. A page on one of the origins in `PongDetailsDto.formEmbedOrigins`
+        may show it in a frame.
       example: "https://epistola.example.org/forms/k3J9fQ2xV7mN0pL8sR4tY6wZ1aB5cD3e"
     expiresAt:
       type: [string, "null"]

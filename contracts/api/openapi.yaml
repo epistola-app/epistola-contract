@@ -237,6 +237,16 @@ info:
       `generateDocument`, so rendering again, with or without a form, sends it back.
     - A cancelled job says why (`cancelReason`: `caller`, `user` or `expired`), and the collect
       stream delivers a `cancelled` result for a job with a form.
+    - The form is a page of its own, and refuses to be shown inside another one. A server may let the
+      pages of an application show its forms in a frame: an authenticated `ping` then lists their
+      origins in `details.formEmbedOrigins`. In a frame the form does not send the browser to
+      `interactive.returnUrl`. It tells the page around it with `postMessage`, to those origins only:
+      `{source: "epistola-form", type: "opened", requestId}` when it is shown, possibly more than once,
+      and `{source: "epistola-form", type: "closed", requestId, outcome}` when the person is done, with
+      `outcome` `submitted`, `cancelled`, `expired`, or `session-ended` when the person was away for too
+      long and needs a fresh link. Ignore an `outcome` or `type` you do not know, check the message's
+      origin, and check the job with `getGenerationJobStatus` before acting on it. A page that hears
+      nothing within a few seconds should open the form as a page of its own, with a fresh link.
 
     A server that does not support it ignores `interactive`, and its response carries none. One that
     does lists `interactive-generation` in the `features` of an authenticated `ping`.

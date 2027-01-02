@@ -198,7 +198,11 @@ def _ping(base_url: str, config: dict) -> None:
 
     if "feature" in config:
         features = (pong.details.features if pong.details else None) or []
-        _report(base_url, {"supported": "true" if ServerFeature(config["feature"]) in features else "false"})
+        origins = pong.details.form_embed_origins if pong.details else None
+        _report(base_url, {
+            "supported": "true" if ServerFeature(config["feature"]) in features else "false",
+            "formEmbedOrigins": "null" if origins is None else ",".join(origins),
+        })
 
 
 def _list_templates(base_url: str, config: dict) -> None:

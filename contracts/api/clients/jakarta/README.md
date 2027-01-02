@@ -468,6 +468,10 @@ switch (status.getStatus()) {
 }
 ```
 
+To show the form in a frame on your own page instead, check first that the server lets it: an authenticated
+`ping` lists the allowed origins in `getDetails().getFormEmbedOrigins()`. The page then hears from the form with
+`postMessage` (see "Interactive generation" in the API description).
+
 Items (and collect results, above) carry the complete `data` the document rendered from, as the
 person amended it, and `editedFields`, the JSON Pointers of the fields they changed. That `data` is
 valid input for a new request, so rendering again, to correct something or for a newer release,

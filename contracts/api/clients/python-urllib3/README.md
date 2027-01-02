@@ -269,6 +269,10 @@ generation.generate_document("acme", GenerateDocumentRequest(
 ))
 ```
 
+To show the form in a frame on your own page instead, check first that the server lets it: an authenticated
+`ping` lists the allowed origins in `details.form_embed_origins`. The page then hears from the form with
+`postMessage` (see "Interactive generation" in the API description).
+
 A form cancelled or left to expire ends the job `cancelled`, with `cancel_reason` `user`,
 `expired` or `caller`.
 

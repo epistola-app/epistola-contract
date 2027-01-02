@@ -143,7 +143,12 @@ public static class Driver
         if (OptStr(config, "feature") is { } feature)
         {
             var supported = pong.Details?.Features?.Contains(Parse<ServerFeature>(feature)) ?? false;
-            Report(baseUrl, new Dictionary<string, object> { ["supported"] = supported ? "true" : "false" });
+            var origins = pong.Details?.FormEmbedOrigins;
+            Report(baseUrl, new Dictionary<string, object>
+            {
+                ["supported"] = supported ? "true" : "false",
+                ["formEmbedOrigins"] = origins is null ? "null" : string.Join(",", origins),
+            });
         }
     }
 

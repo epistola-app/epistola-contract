@@ -513,6 +513,10 @@ when (status.status) {
 }
 ```
 
+To show the form in a frame on your own page instead, check first that the server lets it: an authenticated
+`ping` lists the allowed origins in `details.formEmbedOrigins`. The page then hears from the form with
+`postMessage` (see "Interactive generation" in the API description).
+
 Items (and collect results, see below) carry the complete `data` the document rendered from, as the
 person amended it, and `editedFields`, the JSON Pointers of the fields they changed. That `data` is
 valid input for a new request, so rendering again, to correct something or for a newer release,

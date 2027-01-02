@@ -355,6 +355,10 @@ const status = await generation.getGenerationJobStatus({ tenantKey: 'acme', requ
 if (status.status === GenerationJobStatus.AwaitingInput) redirect(status.interactive!.url!)
 ```
 
+To show the form in a frame on your own page instead, check first that the server lets it: an authenticated
+`ping` lists the allowed origins in `details.formEmbedOrigins`. The page then hears from the form with
+`postMessage` (see "Interactive generation" in the API description).
+
 Once the form is submitted, each item, and each collected result, carries the complete `data` the
 person confirmed and the JSON Pointers they changed in `editedFields`; both are null while the job
 awaits input. A form cancelled or left to expire arrives at the collector as a `cancelled` result
